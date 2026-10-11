@@ -1,0 +1,26 @@
+import Link from "next/link";
+import { Logo } from "./logo";
+
+export function SiteHeader() {
+  return (
+    <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
+        <Logo />
+        <nav className="flex items-center gap-1 text-sm font-medium sm:gap-2">
+          <Link href="/pros" className="hidden rounded-full px-3 py-2 text-ink-soft hover:text-ink sm:block">
+            Find a pro
+          </Link>
+          <Link href="/for-pros" className="hidden rounded-full px-3 py-2 text-ink-soft hover:text-ink sm:block">
+            For tradespeople
+          </Link>
+          <Link
+            href="/request"
+            className="rounded-full bg-ink px-4 py-2 text-white transition hover:bg-ink/85"
+          >
+            Get help now
+          </Link>
+        </nav>
+      </div>
+    </header>
+  );
+}
