@@ -17,10 +17,10 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: `${site.name}: plumbers and electricians in ${site.city}, today`,
+    default: `${site.name}: home services in ${site.city}, booked today`,
     template: `%s | ${site.name}`,
   },
-  description: `Book a vetted plumber or electrician in ${site.city}. Emergency call-outs, fixed prices for common jobs, and quotes from licensed, insured pros.`,
+  description: `Book vetted pros for everything your home needs in ${site.city}: plumbers, electricians, domestic workers, cleaners, gardeners, pool and security pros, and more. Fixed prices for common jobs, quotes for the rest, and emergency call-outs.`,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
