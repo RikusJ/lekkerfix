@@ -32,18 +32,32 @@ function fail(message) {
   exit(1);
 }
 
-async function ask(question) {
-  const rl = createInterface({ input: stdin, output: stdout });
-  try {
-    return (await rl.question(question)).trim();
-  } finally {
-    rl.close();
+// Answers piped in (not typed) are read from one shared reader, so a line
+// isn't lost between questions.
+let piped;
+async function readLine(question) {
+  if (stdin.isTTY) {
+    const rl = createInterface({ input: stdin, output: stdout });
+    try {
+      return await rl.question(question);
+    } finally {
+      rl.close();
+    }
   }
+  piped ??= createInterface({ input: stdin })[Symbol.asyncIterator]();
+  stdout.write(question);
+  const { value } = await piped.next();
+  stdout.write("\n");
+  return value ?? "";
+}
+
+async function ask(question) {
+  return (await readLine(question)).trim();
 }
 
 // Reads a line without showing what is typed.
 function askHidden(question) {
-  if (!stdin.isTTY) return ask(question);
+  if (!stdin.isTTY) return readLine(question);
   return new Promise((resolve) => {
     stdout.write(question);
     let value = "";
@@ -147,3 +161,4 @@ if (profileError) {
 
 console.log(`\nDone. ${email} is an admin.`);
 console.log(`Start the site with "npm run dev", then log in at ${env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"}/login`);
+exit(0);

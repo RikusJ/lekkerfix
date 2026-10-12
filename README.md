@@ -74,7 +74,7 @@ To make someone else an admin later, run `npm run create-admin` again with their
 - Row-level security is on for every table. Signed-out visitors can't read or write anything directly.
 - The public pages read approved businesses, active services and active categories on the server, with only public columns: never phone numbers, emails or admin notes.
 - Business owners edit their own business and services through their own session. Database triggers stop them changing their status, checks, admin notes or profile link.
-- Admins manage everything through their own session; the database checks they are an admin.
+- Admins work through their own session, so the database itself checks they are an admin. Only cancelling a request and deleting an account use the secret key, after the site has checked.
 - Customer requests, photos and quotes are only reached through server code, which decides who sees what: a business sees requests it can quote on, and a customer's contact details and address only once their quote is accepted.
 - `SUPABASE_SECRET_KEY` is only used on the server and must never be put in a `NEXT_PUBLIC_` variable.
 

@@ -121,7 +121,8 @@ export async function submitRequest(input: RequestInput): Promise<{ error: strin
       category: service.slug,
       title,
       problem: chosen,
-      description,
+      // A one-line description already is the title.
+      description: description === title ? "" : description,
       listing: listing
         ? {
             id: listing.id,
