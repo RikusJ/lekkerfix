@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Search } from "lucide-react";
 import { Logo } from "./logo";
 
 export function SiteHeader() {
@@ -7,11 +8,18 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
         <Logo />
         <nav className="flex items-center gap-1 text-sm font-medium sm:gap-2">
+          <Link
+            href="/pros"
+            aria-label="Find a pro"
+            className="grid size-10 place-items-center rounded-full text-ink-soft hover:bg-canvas hover:text-ink sm:hidden"
+          >
+            <Search className="size-5" />
+          </Link>
           <Link href="/pros" className="hidden rounded-full px-3 py-2 text-ink-soft hover:text-ink sm:block">
             Find a pro
           </Link>
           <Link href="/for-pros" className="hidden rounded-full px-3 py-2 text-ink-soft hover:text-ink sm:block">
-            For tradespeople
+            For pros
           </Link>
           <Link
             href="/request"

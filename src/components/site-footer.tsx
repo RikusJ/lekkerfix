@@ -1,31 +1,44 @@
 import Link from "next/link";
 import { Logo } from "./logo";
-import { liveTrades } from "@/lib/data";
+import { getService } from "@/lib/data";
 import { site } from "@/lib/config";
+import { prosHref, requestHref } from "@/lib/urls";
+
+const popular = ["plumbing", "electrical", "domestic-workers", "garden-services", "pool-services", "pest-control"];
+
+// "Electrician" -> "an electrician", "TV installer" -> "a TV installer".
+function withArticle(noun: string) {
+  const word = /^[A-Z]{2}/.test(noun) ? noun : noun.toLowerCase();
+  return `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
+}
 
 export function SiteFooter() {
+  const services = popular.map((slug) => getService(slug)).filter((s) => s !== undefined);
+
   return (
     <footer className="mt-auto bg-ink text-white/70">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3">
           <Logo light />
           <p className="max-w-xs text-sm">
-            Vetted plumbers and electricians in {site.city}, booked in minutes.
+            Vetted pros for every home service in {site.city}: repairs, cleaning, domestic workers, gardens, pools and
+            more, booked in minutes.
           </p>
         </div>
         <FooterCol title="For homeowners">
-          {liveTrades.map((t) => (
-            <Link key={t.slug} href={`/pros?trade=${t.slug}`}>
-              Find {/^[aeiou]/i.test(t.pro) ? "an" : "a"} {t.pro.toLowerCase()}
+          {services.map((s) => (
+            <Link key={s.slug} href={prosHref({ service: s.slug })}>
+              Find {withArticle(s.pro)}
             </Link>
           ))}
-          <Link href="/request?urgency=emergency">Emergency call-out</Link>
+          <Link href="/#services">All services</Link>
+          <Link href={requestHref({ urgency: "emergency" })}>Emergency call-out</Link>
           <Link href="/request">Get a quote</Link>
         </FooterCol>
-        <FooterCol title="For tradespeople">
+        <FooterCol title="For pros">
           <Link href="/for-pros">Run your business on {site.name}</Link>
           <Link href="/for-pros#pricing">Pricing</Link>
-          <Link href="/for-pros#join">Join the waitlist</Link>
+          <Link href="/for-pros#join">Apply to join</Link>
         </FooterCol>
         <FooterCol title="Company">
           <Link href="/#trust">How we vet pros</Link>
