@@ -51,6 +51,8 @@ export function isQuoteType(value: unknown): value is QuoteType {
 // The usual kind of quote for a service, so the form starts on it.
 export function defaultQuoteType(booking: BookingType, listingPriceType?: PriceType): QuoteType {
   if (listingPriceType === "fixed") return "fixed";
+  if (listingPriceType === "hourly") return "hourly";
+  if (listingPriceType === "from") return "estimate";
   if (booking === "visit") return "per_visit";
   if (booking === "callout") return "callout";
   return "estimate";

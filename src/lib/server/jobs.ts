@@ -550,7 +550,7 @@ export async function saveQuote(business: OwnBusiness, jobId: string, input: Quo
 }
 
 export async function withdrawQuote(business: OwnBusiness, jobId: string) {
-  if (!isUuid(jobId)) return;
+  if (business.status !== "approved" || !isUuid(jobId)) return;
   const db = createSecretClient();
   const { error } = await db
     .from("quotes")

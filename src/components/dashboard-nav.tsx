@@ -1,13 +1,26 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 export type NavItem = { href: string; label: string; icon: ReactNode; exact?: boolean };
 
+// Which item is current depends on the path, only known at request time on
+// some pages, so the menu shows with nothing highlighted until then.
 export function DashboardNav({ items }: { items: NavItem[] }) {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<NavList items={items} pathname="" />}>
+      <CurrentNav items={items} />
+    </Suspense>
+  );
+}
+
+function CurrentNav({ items }: { items: NavItem[] }) {
+  return <NavList items={items} pathname={usePathname()} />;
+}
+
+function NavList({ items, pathname }: { items: NavItem[]; pathname: string }) {
   return (
     <nav className="-mx-4 mt-2 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:overflow-visible lg:px-0">
       <ul className="flex w-max gap-1 lg:w-auto lg:flex-col">

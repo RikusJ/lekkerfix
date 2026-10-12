@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { Suspense, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CircleUserRound } from "lucide-react";
@@ -17,10 +17,24 @@ function hasSession() {
   });
 }
 
+// The path is only known at request time on some pages, so the link waits
+// for it behind <Suspense>, showing "Log in" until then.
 export function AccountLink() {
+  return (
+    <Suspense fallback={<Links signedIn={false} />}>
+      <CurrentAccountLink />
+    </Suspense>
+  );
+}
+
+function CurrentAccountLink() {
   // Re-read on every navigation: signing in or out ends on a new page.
   usePathname();
   const signedIn = useSyncExternalStore(noSubscribe, hasSession, () => false);
+  return <Links signedIn={signedIn} />;
+}
+
+function Links({ signedIn }: { signedIn: boolean }) {
   const href = signedIn ? "/dashboard" : "/login";
   const label = signedIn ? "Dashboard" : "Log in";
   return (
