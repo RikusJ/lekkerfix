@@ -1,14 +1,15 @@
 // Free-text search over the catalog: services (by name and keywords),
-// common problems, fixed-price jobs and pros. Typos are forgiven.
+// common problems, businesses' own listings and businesses. Typos are
+// forgiven.
 import { bestSimilarity, normalize, similarity } from "./fuzzy";
-import { pros, services } from "./catalog";
-import type { FixedJob, Pro, Service } from "./types";
+import { businessOf, getService } from "./data";
+import type { Business, Catalog, Listing, Service } from "./types";
 
 export type Suggestion =
   | { kind: "service"; service: Service; label: string; score: number }
   | { kind: "problem"; service: Service; label: string; score: number }
-  | { kind: "job"; service: Service; job: FixedJob; label: string; score: number }
-  | { kind: "pro"; pro: Pro; service: Service; label: string; score: number };
+  | { kind: "listing"; service: Service; listing: Listing; business: Business; label: string; score: number }
+  | { kind: "business"; business: Business; service: Service; label: string; score: number };
 
 const MIN_SCORE = 0.55;
 
@@ -54,16 +55,17 @@ function contentWords(query: string) {
 }
 
 // Every word a service is known by: its name and keywords, then (weighted
-// lower) its problems and jobs.
-const vocabulary = new Map<string, { main: string[]; extra: string[] }>();
+// lower) its problems. Kept per catalog object, so an edited service is
+// read afresh.
+const vocabulary = new WeakMap<Service, { main: string[]; extra: string[] }>();
 function serviceWords(s: Service) {
-  let words = vocabulary.get(s.slug);
+  let words = vocabulary.get(s);
   if (!words) {
     const split = (texts: string[]) => [...new Set(texts.flatMap((t) => normalize(t).split(" ")))].filter((w) => !FILLER.has(w));
     const main = split([s.name, s.pro, ...s.keywords]);
-    const extra = split([...s.problems, ...s.fixedJobs.map((j) => j.name)]).filter((w) => !main.includes(w));
+    const extra = split(s.problems).filter((w) => !main.includes(w));
     words = { main, extra };
-    vocabulary.set(s.slug, words);
+    vocabulary.set(s, words);
   }
   return words;
 }
@@ -110,14 +112,20 @@ function serviceScore(query: string, s: Service) {
   return Math.max(mainScore(query, s), spreadScore(query, s));
 }
 
+// Listing names by service, so "fix a dripping tap" finds Plumbing through
+// a business's own listing.
+function listingNames(catalog: Catalog, service: Service) {
+  return catalog.listings.filter((l) => l.service === service.slug).map((l) => l.name);
+}
+
 // Services that match the query, best first.
-export function matchServices(query: string, limit = 6): { service: Service; score: number }[] {
+export function matchServices(catalog: Catalog, query: string, limit = 6): { service: Service; score: number }[] {
   if (!query.trim()) return [];
-  const scored = services
+  const scored = catalog.services
     .map((service) => {
-      // A service also matches when one of its problems or jobs matches
-      // ("geyser leaking" finds Plumbing).
-      const viaProblem = bestSimilarity(query, [...service.problems, ...service.fixedJobs.map((j) => j.name)]) * 0.85;
+      // A service also matches when one of its problems or listings
+      // matches ("geyser leaking" finds Plumbing).
+      const viaProblem = bestSimilarity(query, [...service.problems, ...listingNames(catalog, service)]) * 0.85;
       return { service, score: Math.max(serviceScore(query, service), viaProblem), main: mainScore(query, service) };
     })
     .filter((x) => x.score >= MIN_SCORE)
@@ -134,22 +142,25 @@ export function matchServices(query: string, limit = 6): { service: Service; sco
     .map(({ service, score }) => ({ service, score }));
 }
 
-// Pros whose name or business name matches ("Thabo", "Mokoena Plumbing").
-export function matchPros(query: string, limit = 6): { pro: Pro; score: number }[] {
+// Businesses whose name or owner's name matches ("Thabo", "Mokoena Plumbing").
+export function matchBusinesses(catalog: Catalog, query: string, limit = 6): { business: Business; score: number }[] {
   if (normalize(query).length < 3) return [];
-  return pros
-    .map((pro) => ({ pro, score: Math.max(similarity(query, pro.business), similarity(query, pro.name)) }))
+  return catalog.businesses
+    .map((business) => ({
+      business,
+      score: Math.max(similarity(query, business.name), similarity(query, business.contactName)),
+    }))
     .filter((x) => x.score >= 0.75)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
 }
 
 // Mixed suggestions for the search box, best first.
-export function searchCatalog(query: string, limit = 8): Suggestion[] {
+export function searchCatalog(catalog: Catalog, query: string, limit = 8): Suggestion[] {
   if (!query.trim()) return [];
   const out: Suggestion[] = [];
 
-  for (const service of services) {
+  for (const service of catalog.services) {
     const score = serviceScore(query, service);
     if (score >= MIN_SCORE) out.push({ kind: "service", service, label: service.name, score: score + 0.05 });
 
@@ -158,15 +169,19 @@ export function searchCatalog(query: string, limit = 8): Suggestion[] {
       const s = similarity(query, problem);
       if (s >= 0.6) out.push({ kind: "problem", service, label: problem, score: s * 0.95 });
     }
-    for (const job of service.fixedJobs) {
-      const s = similarity(query, job.name);
-      if (s >= 0.6) out.push({ kind: "job", service, job, label: job.name, score: s * 0.93 });
-    }
   }
 
-  for (const { pro, score } of matchPros(query, 10)) {
-    const service = services.find((x) => x.slug === pro.service);
-    if (service) out.push({ kind: "pro", pro, service, label: pro.business, score: score * 0.9 });
+  for (const listing of catalog.listings) {
+    const s = similarity(query, listing.name);
+    if (s < 0.6) continue;
+    const service = getService(catalog, listing.service);
+    const business = businessOf(catalog, listing);
+    if (service && business) out.push({ kind: "listing", service, listing, business, label: listing.name, score: s * 0.93 });
+  }
+
+  for (const { business, score } of matchBusinesses(catalog, query, 10)) {
+    const service = getService(catalog, business.service);
+    if (service) out.push({ kind: "business", business, service, label: business.name, score: score * 0.9 });
   }
 
   out.sort((a, b) => b.score - a.score);
@@ -174,16 +189,16 @@ export function searchCatalog(query: string, limit = 8): Suggestion[] {
   // list Handyman for its "maintenance" keyword).
   const floor = out.length ? out[0].score - 0.3 : 0;
 
-  // One entry per label, and at most 3 problems or jobs per service so one
-  // trade doesn't crowd out the rest.
+  // One entry per label, and at most 3 problems or listings per service so
+  // one trade doesn't crowd out the rest.
   const seen = new Set<string>();
   const perService = new Map<string, number>();
   const result: Suggestion[] = [];
   for (const s of out) {
     if (s.score < floor) break;
-    const key = `${s.kind}:${s.label.toLowerCase()}`;
+    const key = s.kind === "listing" ? `listing:${s.listing.id}` : `${s.kind}:${s.label.toLowerCase()}`;
     if (seen.has(key)) continue;
-    if (s.kind === "problem" || s.kind === "job") {
+    if (s.kind === "problem" || s.kind === "listing") {
       const n = perService.get(s.service.slug) ?? 0;
       if (n >= 3) continue;
       perService.set(s.service.slug, n + 1);
@@ -220,16 +235,17 @@ function pairOverlap(a: string, b: string) {
   return (2 * hits) / total;
 }
 
-export function popularServices(limit = POPULAR_SERVICES.length) {
-  return POPULAR_SERVICES.slice(0, limit)
-    .map((slug) => services.find((s) => s.slug === slug))
-    .filter((s): s is Service => Boolean(s));
+// The popular services that exist, topped up with the rest of the list.
+export function popularServices(catalog: Catalog, limit = POPULAR_SERVICES.length) {
+  const popular = POPULAR_SERVICES.map((slug) => getService(catalog, slug)).filter((s): s is Service => Boolean(s));
+  const rest = catalog.services.filter((s) => !popular.includes(s));
+  return [...popular, ...rest].slice(0, limit);
 }
 
 // For a query nothing matches: the services nearest to it, or (close:
 // false) the popular services when nothing is even near, such as gibberish.
-export function closestServices(query: string, limit = 3): { list: Service[]; close: boolean } {
-  const scored = services
+export function closestServices(catalog: Catalog, query: string, limit = 3): { list: Service[]; close: boolean } {
+  const scored = catalog.services
     .map((service, i) => {
       const words = [service.name, service.pro, ...service.keywords];
       const fuzzy = bestSimilarity(query, [...words, ...service.problems]);
@@ -237,6 +253,6 @@ export function closestServices(query: string, limit = 3): { list: Service[]; cl
       return { service, i, score: Math.max(fuzzy, letters * 0.9) };
     })
     .sort((a, b) => b.score - a.score || a.i - b.i);
-  if ((scored[0]?.score ?? 0) < 0.45) return { list: popularServices(limit), close: false };
+  if ((scored[0]?.score ?? 0) < 0.45) return { list: popularServices(catalog, limit), close: false };
   return { list: scored.slice(0, limit).map((x) => x.service), close: true };
 }

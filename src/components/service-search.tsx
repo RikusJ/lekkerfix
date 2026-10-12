@@ -1,17 +1,20 @@
 "use client";
 
 // Free-text "What do you need?" box. Suggests services, common problems,
-// fixed-price jobs and pros as you type, and always lets you search for
-// exactly what you typed.
+// businesses' own listings and businesses as you type, and always lets you
+// search for exactly what you typed.
 import { useMemo, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import { Combobox, type ComboboxOption, type ComboboxSection } from "./combobox";
+import { useCatalog } from "./catalog-provider";
 import { ServiceIcon } from "./service-icon";
-import { formatMoney } from "@/lib/config";
+import { businessesFor } from "@/lib/data";
+import { listingPrice } from "@/lib/prices";
 import { closestServices, popularServices, searchCatalog, type Suggestion } from "@/lib/search";
-import type { Service } from "@/lib/types";
+import type { Catalog, Service } from "@/lib/types";
 
-export type ServiceSearchValue = { q: string; service?: string; job?: string; pro?: string };
+// listing: a business's listing id; pro: a business slug.
+export type ServiceSearchValue = { q: string; service?: string; listing?: string; pro?: string };
 
 type Props = {
   value: ServiceSearchValue;
@@ -28,34 +31,29 @@ type Props = {
 
 const SEARCH_KEY = "search";
 
-function priceText(s: { priceFrom: number; priceUnit: string }) {
-  return s.priceUnit === "quote"
-    ? `quotes from ${formatMoney(s.priceFrom)}`
-    : `from ${formatMoney(s.priceFrom)} ${s.priceUnit}`;
-}
-
 type Choice = { option: ComboboxOption; value: ServiceSearchValue };
 
 function icon(service: Service) {
   return <ServiceIcon icon={service.icon} className="size-5" />;
 }
 
-function serviceChoice(service: Service): Choice {
+function serviceChoice(catalog: Catalog, service: Service): Choice {
+  const listed = businessesFor(catalog, service.slug).length;
   return {
     option: {
       key: `service:${service.slug}`,
       label: service.name,
-      detail: `Service · ${priceText(service)}`,
+      detail: listed ? `Service · ${listed} ${listed === 1 ? "pro" : "pros"} listed` : "Service",
       icon: icon(service),
     },
     value: { q: service.name, service: service.slug },
   };
 }
 
-function suggestionChoice(s: Suggestion): Choice {
+function suggestionChoice(catalog: Catalog, s: Suggestion): Choice {
   switch (s.kind) {
     case "service":
-      return serviceChoice(s.service);
+      return serviceChoice(catalog, s.service);
     case "problem":
       return {
         option: {
@@ -66,25 +64,25 @@ function suggestionChoice(s: Suggestion): Choice {
         },
         value: { q: s.label, service: s.service.slug },
       };
-    case "job":
+    case "listing":
       return {
         option: {
-          key: `job:${s.service.slug}:${s.job.id}`,
-          label: s.job.name,
-          detail: `${s.service.name} · fixed price ${formatMoney(s.job.price)}`,
+          key: `listing:${s.listing.id}`,
+          label: s.listing.name,
+          detail: `${s.business.name} · ${listingPrice(s.listing)}`,
           icon: icon(s.service),
         },
-        value: { q: s.job.name, service: s.service.slug, job: s.job.id },
+        value: { q: s.listing.name, service: s.service.slug, listing: s.listing.id, pro: s.business.slug },
       };
-    case "pro":
+    case "business":
       return {
         option: {
-          key: `pro:${s.pro.slug}`,
-          label: s.pro.business,
+          key: `business:${s.business.slug}`,
+          label: s.business.name,
           detail: `Pro · ${s.service.name}`,
           icon: icon(s.service),
         },
-        value: { q: s.pro.business, service: s.pro.service, pro: s.pro.slug },
+        value: { q: s.business.name, service: s.business.service, pro: s.business.slug },
       };
   }
 }
@@ -101,6 +99,7 @@ export function ServiceSearch({
   inputClassName,
   autoFocus,
 }: Props) {
+  const catalog = useCatalog();
   const query = value.q.trim();
 
   // Rebuilt only when the text changes, not on every render of the parent.
@@ -111,7 +110,7 @@ export function ServiceSearch({
       return { key, heading, options: list.map((c) => c.option) };
     };
     if (!query) {
-      return { sections: [section("popular", popularServices().map(serviceChoice), "Popular")], note: undefined, choices };
+      return { sections: [section("popular", popularServices(catalog).map((service) => serviceChoice(catalog, service)), "Popular")], note: undefined, choices };
     }
     const searchFor: ComboboxOption = {
       key: SEARCH_KEY,
@@ -119,21 +118,21 @@ export function ServiceSearch({
       detail: "See every service and pro that matches",
       icon: <Search className="size-5" />,
     };
-    const matches = searchCatalog(query, 8).map(suggestionChoice);
+    const matches = searchCatalog(catalog, query, 8).map((s) => suggestionChoice(catalog, s));
     if (matches.length) {
       return { sections: [section("matches", matches), { key: "search", options: [searchFor] }], note: undefined, choices };
     }
-    const closest = closestServices(query);
+    const closest = closestServices(catalog, query);
     const note: ReactNode = "No exact match.";
     return {
       sections: [
         { key: "search", options: [searchFor] },
-        section("closest", closest.list.map(serviceChoice), closest.close ? "Closest services" : "Popular services"),
+        section("closest", closest.list.map((service) => serviceChoice(catalog, service)), closest.close ? "Closest services" : "Popular services"),
       ],
       note,
       choices,
     };
-  }, [query]);
+  }, [catalog, query]);
 
   function pick(key: string) {
     if (key === SEARCH_KEY) {

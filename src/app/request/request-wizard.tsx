@@ -1,44 +1,53 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Camera, Check, Info, MapPin, Siren, X } from "lucide-react";
-import { getPro, getService, groups, offers, services, servicesInGroup, type Service } from "@/lib/data";
 import {
-  fixedJobFor,
+  businessOf,
+  getBusiness,
+  getListing,
+  getService,
+  groups,
+  offers,
+  proNoun,
+  servicesInGroup,
+  withDistance,
+  type Business,
+  type Catalog,
+  type Listing,
+  type Service,
+} from "@/lib/data";
+import {
   frequencyOptions,
   hoursFromDuration,
   hoursText,
   isoDay,
-  newJobId,
-  proNoun,
-  saveJob,
   timeframeOptions,
   timeWindows,
   urgencyOptions,
   visitHourOptions,
-  visitPrice,
   whenText,
-  type Job,
-  type Urgency,
-  type VisitFrequency,
 } from "@/lib/jobs";
 import { formatMoney, site } from "@/lib/config";
 import { normalize } from "@/lib/fuzzy";
 import { getPlace, locationFromText, placeAt, resolvePlace } from "@/lib/places";
+import { listingPrice } from "@/lib/prices";
 import { matchServices } from "@/lib/search";
 import { readLocation } from "@/lib/urls";
-import type { LocationValue } from "@/lib/types";
+import type { LocationValue, Urgency, VisitFrequency } from "@/lib/types";
+import { useCatalog } from "@/components/catalog-provider";
 import { ServiceIcon } from "@/components/service-icon";
 import { ServiceSearch, type ServiceSearchValue } from "@/components/service-search";
 import { LocationInput } from "@/components/location-input";
+import { submitRequest, type RequestInput } from "./actions";
 
 const steps = ["Service", "Details", "When", "Where", "Check"] as const;
 
 type Draft = {
   service: string;
   problem: string;
-  fixedJobId?: string;
+  listingId?: string; // a business's listing being booked
   description: string;
   photos: string[];
   urgency: Urgency;
@@ -51,7 +60,7 @@ type Draft = {
   accessNotes: string;
   name: string;
   phone: string;
-  preferredPro?: string;
+  preferredPro?: string; // business slug
 };
 
 // What the "Tell the pro more" box asks for, per service where it helps.
@@ -112,15 +121,26 @@ function catchAllNote(q: string) {
   return `“${q}” isn't one of our listed services, so we'll send it to pros who take on odd jobs. Prefer a specific service? Pick one below.`;
 }
 
-function initialState(params: URLSearchParams) {
+// The listings to offer for a service: the chosen business's own, or a few
+// from everyone.
+function listingsFor(catalog: Catalog, service: Service, business?: Business) {
+  const list = catalog.listings.filter((l) => l.service === service.slug && (!business || l.businessId === business.id));
+  return business ? list : list.slice(0, 8);
+}
+
+function initialState(params: URLSearchParams, catalog: Catalog) {
   const q = params.get("q")?.trim() ?? "";
-  const pro = getPro(params.get("pro"));
+  const listed = getListing(catalog, params.get("listing"));
+  const pro = (listed && businessOf(catalog, listed)) ?? getBusiness(catalog, params.get("pro"));
   // "trade" is the older name for "service", still in old links.
-  const fromUrl = getService(params.get("service") ?? params.get("trade")) ?? getService(pro?.service);
-  const matched = !fromUrl && q ? matchServices(q)[0]?.service : undefined;
-  const guessed = !fromUrl && q ? (matched ?? getService(CATCH_ALL)) : undefined;
+  const fromUrl =
+    getService(catalog, params.get("service") ?? params.get("trade")) ??
+    getService(catalog, listed?.service) ??
+    getService(catalog, pro?.service);
+  const matched = !fromUrl && q ? matchServices(catalog, q)[0]?.service : undefined;
+  const guessed = !fromUrl && q ? (matched ?? getService(catalog, CATCH_ALL)) : undefined;
   const service = fromUrl ?? guessed;
-  const fixed = service?.fixedJobs.find((j) => j.id === params.get("job"));
+  const fixed = listed && listed.service === service?.slug ? listed : undefined;
   const hourOptions = visitHourOptions(service);
 
   let note: string | null = null;
@@ -128,13 +148,13 @@ function initialState(params: URLSearchParams) {
 
   const draft: Draft = {
     service: service?.slug ?? "",
-    problem: fixed?.name ?? "",
-    fixedJobId: fixed?.id,
+    problem: "",
+    listingId: fixed?.id,
     description: q && !(service && namesService(q, service)) ? q : "",
     photos: [],
     urgency: fitUrgency(service, params.get("urgency")),
     timeWindow: timeWindows[1],
-    frequency: fixed?.repeats ?? "once",
+    frequency: "once",
     date: "",
     hours: (fixed && hoursFromDuration(fixed.duration)) || hourOptions[0],
     location: readLocation(params) ?? { label: "" },
@@ -150,33 +170,29 @@ function initialState(params: URLSearchParams) {
 
 const noSubscribe = () => () => {};
 
-// The first sentence of what they wrote, as a title for the job.
-function firstSentence(text: string) {
-  const first = text.trim().split("\n")[0] ?? "";
-  const line = (first.match(/^[^.!?]+/)?.[0] ?? first).trim();
-  return line.length > 70 ? `${line.slice(0, 67).trimEnd()}...` : line;
-}
-
 export function RequestWizard() {
   const params = useSearchParams();
-  const router = useRouter();
+  const catalog = useCatalog();
   const cardRef = useRef<HTMLDivElement>(null);
-  const [init] = useState(() => initialState(params));
+  const [init] = useState(() => initialState(params, catalog));
   const [step, setStep] = useState(init.step);
   const [draft, setDraft] = useState(init.draft);
   const [search, setSearch] = useState(init.search);
   const [searchNote, setSearchNote] = useState(init.note);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, startSubmit] = useTransition();
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   // Today's date for the date picker, read in the browser only.
   const today = useSyncExternalStore(noSubscribe, () => isoDay(new Date()), () => "");
 
   const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  const service = getService(draft.service);
+  const service = getService(catalog, draft.service);
   const booking = service?.booking ?? "callout";
-  const fixed = fixedJobFor(draft);
+  // The listing being booked, if any. "fixed" when it has a set price.
+  const listing = getListing(catalog, draft.listingId);
+  const fixed = listing && listing.priceType !== "quote" ? listing : undefined;
   const emergency = draft.urgency === "emergency" && booking === "callout" && (!service || service.emergency);
-  const preferredPro = getPro(draft.preferredPro);
+  const preferredPro = getBusiness(catalog, draft.preferredPro);
   const plural = proNoun(service, true);
 
   const label = draft.location.label.trim();
@@ -187,32 +203,42 @@ export function RequestWizard() {
   // The suburb pros are matched on: the one typed, or the nearest to a
   // picked address or the person's current location.
   const placeName = point ? placeAt(label, point).name : typedPlace?.name;
+  // Listed businesses this request would go to right now.
+  const where = point ?? typedPlace;
+  const reach = preferredPro
+    ? 1
+    : service
+      ? withDistance(
+          catalog.businesses.filter((b) => offers(b, service.slug)),
+          where,
+        ).filter((r) => r.covers).length
+      : 0;
 
   const canContinue = [
     Boolean(service || search.q.trim()),
-    Boolean(fixed || draft.problem || draft.description.trim().length >= 3),
+    Boolean(listing || draft.problem || draft.description.trim().length >= 3),
     booking === "visit" ? Boolean(draft.date && draft.date >= today && draft.hours) : Boolean(draft.urgency),
     Boolean(label && draft.address.trim() && draft.name.trim() && draft.phone.trim()),
     true,
   ][step];
 
-  function chooseService(s: Service, pick: { fixedJobId?: string; problem?: string; preferredPro?: string } = {}) {
+  function chooseService(s: Service, pick: { listingId?: string; problem?: string; preferredPro?: string } = {}) {
     setDraft((d) => {
       const same = d.service === s.slug;
-      const keepFixed = pick.problem === undefined && same ? d.fixedJobId : undefined;
-      const fixedJob = s.fixedJobs.find((j) => j.id === (pick.fixedJobId ?? keepFixed));
+      const keepListing = pick.problem === undefined && same ? d.listingId : undefined;
+      const picked = getListing(catalog, pick.listingId ?? keepListing);
+      const chosen = picked?.service === s.slug ? picked : undefined;
       const hourOptions = visitHourOptions(s);
-      const pro = getPro(pick.preferredPro ?? d.preferredPro);
+      // A listing belongs to one business, so booking it asks them.
+      const pro = (chosen && businessOf(catalog, chosen)) ?? getBusiness(catalog, pick.preferredPro ?? d.preferredPro);
       return {
         ...d,
         service: s.slug,
-        fixedJobId: fixedJob?.id,
-        problem: fixedJob?.name ?? pick.problem ?? (same ? d.problem : ""),
+        listingId: chosen?.id,
+        problem: chosen ? "" : (pick.problem ?? (same ? d.problem : "")),
         urgency: fitUrgency(s, d.urgency),
-        // "Weekly pool clean" is booked as a weekly visit.
-        frequency: fixedJob?.repeats ?? d.frequency,
-        hours: fixedJob
-          ? (hoursFromDuration(fixedJob.duration) ?? hourOptions[0])
+        hours: chosen
+          ? (hoursFromDuration(chosen.duration) ?? hourOptions[0])
           : same && hourOptions.includes(d.hours)
             ? d.hours
             : hourOptions[0],
@@ -221,13 +247,17 @@ export function RequestWizard() {
     });
   }
 
+  function askEveryone() {
+    update({ preferredPro: undefined, listingId: undefined });
+  }
+
   function changeSearch(value: ServiceSearchValue) {
     setSearch(value);
     setSearchNote(null);
-    const s = getService(value.service);
+    const s = getService(catalog, value.service);
     if (!s) return;
     const problem = s.problems.includes(value.q) ? value.q : undefined;
-    chooseService(s, { fixedJobId: value.job, problem, preferredPro: value.pro });
+    chooseService(s, { listingId: value.listing, problem, preferredPro: value.pro });
   }
 
   // Free text: pick the closest service, or odd jobs when nothing fits, and
@@ -235,8 +265,8 @@ export function RequestWizard() {
   function matchTyped(value: ServiceSearchValue) {
     const q = value.q.trim();
     if (!q) return undefined;
-    const matched = matchServices(q)[0]?.service;
-    const best = matched ?? getService(CATCH_ALL);
+    const matched = matchServices(catalog, q)[0]?.service;
+    const best = matched ?? getService(catalog, CATCH_ALL);
     if (!best) return undefined;
     chooseService(best);
     if (!draft.description.trim() && !namesService(q, best)) update({ description: q });
@@ -246,7 +276,7 @@ export function RequestWizard() {
   }
 
   function submitSearch(value: ServiceSearchValue) {
-    if (value.service && getService(value.service)) goTo(1);
+    if (value.service && getService(catalog, value.service)) goTo(1);
     else matchTyped(value);
   }
 
@@ -286,41 +316,54 @@ export function RequestWizard() {
     if (!files) return;
     setPhotoError(null);
     const room = 6 - draft.photos.length;
-    const results = await Promise.allSettled([...files].slice(0, room).map(toThumbnail));
+    const results = await Promise.allSettled([...files].slice(0, room).map(toPhoto));
     const thumbs = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
     if (thumbs.length < results.length) setPhotoError("We couldn't read that photo. Try a JPG or PNG.");
     setDraft((d) => ({ ...d, photos: [...d.photos, ...thumbs].slice(0, 6) }));
   }
 
-  function buildJob(id: string, createdAt: string): Job {
-    const chosen = draft.problem && !/^something else/i.test(draft.problem) ? draft.problem : "";
+  function buildRequest(): RequestInput {
     const location = hasCoords ? draft.location : (locationFromText(label) ?? draft.location);
     return {
-      id,
-      createdAt,
       service: draft.service,
-      problem: fixed?.name ?? (chosen || firstSentence(draft.description) || draft.problem),
-      fixedJobId: fixed?.id,
+      listing: listing?.id,
+      pro: draft.preferredPro,
+      problem: draft.problem,
       description: draft.description.trim(),
       photos: draft.photos,
       ...(booking === "visit"
         ? { visit: { frequency: draft.frequency, date: draft.date, hours: draft.hours } }
-        : { urgency: draft.urgency, timeWindow: emergency ? undefined : draft.timeWindow }),
+        : { urgency: draft.urgency, timeWindow: emergency ? "" : draft.timeWindow }),
       location,
       address: draft.address.trim(),
       accessNotes: draft.accessNotes.trim(),
       name: draft.name.trim(),
       phone: draft.phone.trim(),
-      preferredPro: draft.preferredPro,
     };
+  }
+
+  // The "When" line for the summary, worded the way the request page shows it.
+  function whenPreview() {
+    const request = buildRequest();
+    return whenText(
+      {
+        visit: request.visit ? { ...request.visit, frequency: request.visit.frequency as VisitFrequency } : null,
+        urgency: (request.urgency as Urgency | undefined) ?? null,
+        timeWindow: request.timeWindow ?? "",
+        listing: listing ? { ...listing, id: listing.id } : null,
+      },
+      booking,
+    );
   }
 
   function submit() {
     if (!service) return;
-    setSubmitting(true);
-    const id = newJobId();
-    saveJob(buildJob(id, new Date().toISOString()));
-    router.push(`/jobs/${id}`);
+    setSubmitError(null);
+    startSubmit(async () => {
+      // On success this navigates to the new request's page.
+      const result = await submitRequest(buildRequest());
+      if (result?.error) setSubmitError(result.error);
+    });
   }
 
   const serviceTag = service && (
@@ -339,7 +382,7 @@ export function RequestWizard() {
     <div ref={cardRef} className="scroll-mt-20 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-line sm:p-8">
       {emergency && (
         <div className="-mx-5 -mt-5 mb-6 flex items-center gap-2 rounded-t-3xl bg-red-600 px-5 py-3 text-sm font-medium text-white sm:-mx-8 sm:-mt-8 sm:px-8">
-          <Siren className="size-4 shrink-0" /> Emergency request: we alert every available pro nearby at once.
+          <Siren className="size-4 shrink-0" /> Emergency request: pros nearby see it marked as urgent.
         </div>
       )}
 
@@ -364,7 +407,15 @@ export function RequestWizard() {
               <Check className="size-4 shrink-0 text-brand-600" />
               <span className="min-w-0 flex-1">
                 Selected: <span className="font-semibold">{service.name}</span>
-                {preferredPro && <span className="text-ink-soft"> with {preferredPro.business}</span>}
+                {preferredPro && (
+                  <span className="text-ink-soft">
+                    {" "}
+                    with {preferredPro.name} ·{" "}
+                    <button type="button" onClick={askEveryone} className="font-medium text-brand-700 hover:underline">
+                      Ask all pros instead
+                    </button>
+                  </span>
+                )}
               </span>
               {/* The main Continue is below the list of services, out of
                   sight on a laptop screen. */}
@@ -384,7 +435,7 @@ export function RequestWizard() {
               {emergency && (
                 <ServiceGroupTiles
                   title="Emergency call-outs"
-                  list={services.filter((s) => s.emergency)}
+                  list={catalog.services.filter((s) => s.emergency)}
                   selected={draft.service}
                   onPick={pickTile}
                 />
@@ -393,7 +444,7 @@ export function RequestWizard() {
                 <ServiceGroupTiles
                   key={g.slug}
                   title={g.name}
-                  list={servicesInGroup(g.slug)}
+                  list={servicesInGroup(catalog, g.slug)}
                   selected={draft.service}
                   onPick={pickTile}
                 />
@@ -407,8 +458,8 @@ export function RequestWizard() {
         <Step
           eyebrow={serviceTag}
           title={
-            fixed
-              ? "Your fixed-price job"
+            listing
+              ? "Your booking"
               : booking === "visit"
                 ? "What do you need done?"
                 : booking === "quote"
@@ -416,15 +467,16 @@ export function RequestWizard() {
                   : "What's the problem?"
           }
         >
-          {fixed ? (
+          {listing ? (
             <div className="rounded-2xl border border-brand-200 bg-brand-50 p-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="font-semibold">{fixed.name}</p>
-                  <p className="mt-1 text-sm text-ink-soft">{fixed.includes}</p>
-                  <p className="mt-1 text-sm text-ink-soft">{fixed.duration}</p>
+                  <p className="font-semibold">{listing.name}</p>
+                  {preferredPro && <p className="mt-1 text-sm">{preferredPro.name}</p>}
+                  {listing.description && <p className="mt-1 text-sm text-ink-soft">{listing.description}</p>}
+                  {listing.duration && <p className="mt-1 text-sm text-ink-soft">{listing.duration}</p>}
                 </div>
-                <p className="shrink-0 text-xl font-semibold">{formatMoney(fixed.price)}</p>
+                <p className="shrink-0 text-xl font-semibold">{listingPrice(listing)}</p>
               </div>
               <button
                 type="button"
@@ -443,27 +495,13 @@ export function RequestWizard() {
                   </Chip>
                 ))}
               </div>
-              {service.fixedJobs.length > 0 && (
-                <details className="text-sm" open={booking === "visit"}>
-                  <summary className="cursor-pointer font-medium text-brand-700">Or book a fixed-price job</summary>
-                  <div className="mt-3 grid gap-2">
-                    {service.fixedJobs.map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => chooseService(service, { fixedJobId: f.id })}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-left hover:border-ink/30"
-                      >
-                        <span className="min-w-0">
-                          <span className="block font-medium">{f.name}</span>
-                          <span className="block text-xs text-ink-soft">{f.duration}</span>
-                        </span>
-                        <span className="shrink-0 font-semibold">{formatMoney(f.price)}</span>
-                      </button>
-                    ))}
-                  </div>
-                </details>
-              )}
+              <ListingChoices
+                catalog={catalog}
+                list={listingsFor(catalog, service, preferredPro)}
+                showBusiness={!preferredPro}
+                open={booking === "visit"}
+                onPick={(l) => chooseService(service, { listingId: l.id })}
+              />
             </>
           )}
 
@@ -525,9 +563,7 @@ export function RequestWizard() {
             {urgencyChoices(service).map((u) => (
               <Choice key={u.value} selected={draft.urgency === u.value} onClick={() => update({ urgency: u.value })}>
                 <span className={`block font-semibold ${u.value === "emergency" ? "text-red-600" : ""}`}>{u.label}</span>
-                <span className="block text-sm text-ink-soft">
-                  {fixed && u.value === "emergency" ? "Someone out within 2 hours, at the same fixed price." : u.detail}
-                </span>
+                <span className="block text-sm text-ink-soft">{u.detail}</span>
               </Choice>
             ))}
           </div>
@@ -543,13 +579,11 @@ export function RequestWizard() {
         <Step eyebrow={serviceTag} title="When should they come?">
           <Group label="How often?">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {frequencyOptions
-                .filter((f) => !fixed?.repeats || f.value !== "once")
-                .map((f) => (
-                  <Choice key={f.value} selected={draft.frequency === f.value} onClick={() => update({ frequency: f.value })}>
-                    <span className="block text-sm font-semibold">{f.label}</span>
-                  </Choice>
-                ))}
+              {frequencyOptions.map((f) => (
+                <Choice key={f.value} selected={draft.frequency === f.value} onClick={() => update({ frequency: f.value })}>
+                  <span className="block text-sm font-semibold">{f.label}</span>
+                </Choice>
+              ))}
             </div>
           </Group>
           <div className="grid gap-6 sm:grid-cols-2">
@@ -562,9 +596,9 @@ export function RequestWizard() {
                 className="input"
               />
             </Field>
-            {fixed ? (
+            {listing?.duration ? (
               <Group label="How long?">
-                <p className="py-3 text-sm text-ink-soft">{fixed.duration}, as set by the fixed-price job.</p>
+                <p className="py-3 text-sm text-ink-soft">{listing.duration}, as listed.</p>
               </Group>
             ) : (
               <Group label="How long?">
@@ -581,7 +615,7 @@ export function RequestWizard() {
           {draft.date && today && draft.date < today && (
             <p className="text-sm text-red-600">Pick a date from today onwards.</p>
           )}
-          <VisitPriceHint service={service} hours={draft.hours} frequency={draft.frequency} fixedPrice={fixed?.price} />
+          <VisitPriceHint service={service} hours={draft.hours} frequency={draft.frequency} listing={listing} />
         </Step>
       )}
 
@@ -601,7 +635,7 @@ export function RequestWizard() {
           <p className="flex gap-3 rounded-2xl bg-canvas p-4 text-sm text-ink-soft">
             <Info className="mt-0.5 size-4 shrink-0 text-brand-600" />
             {fixed
-              ? `This is a fixed-price job, so no site visit is needed. Your ${proNoun(service)} confirms the start time.`
+              ? `This has a listed price, so no site visit should be needed. ${preferredPro?.name ?? `Your ${proNoun(service)}`} confirms the start time.`
               : `A ${proNoun(service)} may need to visit to measure up before giving a final price. You agree a time once you pick a quote.`}
           </p>
         </Step>
@@ -623,7 +657,7 @@ export function RequestWizard() {
               </p>
             ) : null}
           </div>
-          <Field label="Street address" hint="Only shared with the pro you book.">
+          <Field label="Street address" hint="Only shared with the pro whose quote you accept.">
             <input
               value={draft.address}
               onChange={(e) => update({ address: e.target.value })}
@@ -644,7 +678,7 @@ export function RequestWizard() {
             <Field label="Your name">
               <input value={draft.name} onChange={(e) => update({ name: e.target.value })} className="input" autoComplete="name" />
             </Field>
-            <Field label="Mobile number" hint="For updates about your booking.">
+            <Field label="Mobile number" hint="Shared with the pro you book, so they can call you.">
               <input
                 value={draft.phone}
                 onChange={(e) => update({ phone: e.target.value })}
@@ -663,29 +697,46 @@ export function RequestWizard() {
           <dl className="divide-y divide-line rounded-2xl border border-line">
             <Row label="Service">{service.name}</Row>
             <Row label={booking === "callout" ? "Problem" : booking === "quote" ? "Job" : "What"}>
-              {fixed ? `${fixed.name} (${formatMoney(fixed.price)} fixed)` : draft.problem || "Described below"}
+              {listing ? `${listing.name} (${listingPrice(listing)})` : draft.problem || "Described below"}
             </Row>
             {draft.description.trim() && <Row label="Details">{draft.description.trim()}</Row>}
             <Row label="Photos">{draft.photos.length ? `${draft.photos.length} added` : "None"}</Row>
-            <Row label="When">{whenText(buildJob("", ""))}</Row>
+            <Row label="When">{whenPreview()}</Row>
             <Row label="Where">
-              {draft.address}, {buildJob("", "").location.label}
+              {draft.address}, {buildRequest().location.label}
             </Row>
             {draft.accessNotes.trim() && <Row label="Access">{draft.accessNotes.trim()}</Row>}
             <Row label="Contact">
               {draft.name}, {draft.phone}
             </Row>
-            {preferredPro && <Row label="Requested pro">{preferredPro.business}</Row>}
+            {preferredPro && (
+              <Row label="Sent to">
+                {preferredPro.name}
+                {!listing && (
+                  <button type="button" onClick={askEveryone} className="ml-2 font-medium text-brand-700 hover:underline">
+                    Ask all pros instead
+                  </button>
+                )}
+              </Row>
+            )}
           </dl>
           <p className="text-sm text-ink-soft">
-            {fixed
-              ? `We'll match you with an available ${proNoun(service)}. You pay only when you confirm the booking.`
-              : booking === "visit"
-                ? `Available ${plural} near you will reply with their price per visit. Nothing is charged until you book one.`
-                : booking === "quote"
-                  ? `Local ${plural} will send estimates. The final price is confirmed with you before any work starts.`
-                  : `Local ${plural} will send you quotes. Nothing is charged until you accept one.`}
+            {preferredPro
+              ? `Only ${preferredPro.name} sees this. They confirm the price and time, and nothing is booked until you accept. You can ask other pros too at any time.`
+              : reach === 0
+                ? `No ${plural} cover your area yet. We'll keep your request open and new ${plural} who join will see it.`
+                : booking === "visit"
+                  ? `${reach} ${reach === 1 ? proNoun(service) : plural} near you will see this and reply with their price. Nothing is booked until you accept one.`
+                  : booking === "quote"
+                    ? `${reach} local ${reach === 1 ? proNoun(service) : plural} will see this and can send estimates. The final price is confirmed before any work starts.`
+                    : `${reach} local ${reach === 1 ? proNoun(service) : plural} will see this and can send quotes. Nothing is booked until you accept one.`}
           </p>
+          <p className="text-sm text-ink-soft">You pay the pro directly once the work is done.</p>
+          {submitError && (
+            <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+              {submitError}
+            </p>
+          )}
         </Step>
       )}
 
@@ -720,9 +771,11 @@ export function RequestWizard() {
             }`}
           >
             <Check className="size-4" />
-            {fixed
-              ? "Find my pro"
-              : emergency
+            {submitting
+              ? "Sending..."
+              : preferredPro
+                ? `Send to ${preferredPro.contactName.split(" ")[0]}`
+                : emergency
                 ? "Get help now"
                 : booking === "visit"
                   ? "See who's available"
@@ -780,30 +833,77 @@ function ServiceGroupTiles({
   );
 }
 
+// Listings to book instead of describing the job.
+function ListingChoices({
+  catalog,
+  list,
+  showBusiness,
+  open,
+  onPick,
+}: {
+  catalog: Catalog;
+  list: Listing[];
+  showBusiness: boolean;
+  open: boolean;
+  onPick: (listing: Listing) => void;
+}) {
+  if (!list.length) return null;
+  return (
+    <details className="text-sm" open={open}>
+      <summary className="cursor-pointer font-medium text-brand-700">Or book a listed service</summary>
+      <div className="mt-3 grid gap-2">
+        {list.map((l) => {
+          const details = [showBusiness ? businessOf(catalog, l)?.name : undefined, l.duration].filter(Boolean);
+          return (
+            <button
+              key={l.id}
+              type="button"
+              onClick={() => onPick(l)}
+              className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-left hover:border-ink/30"
+            >
+              <span className="min-w-0">
+                <span className="block font-medium">{l.name}</span>
+                {details.length > 0 && <span className="block truncate text-xs text-ink-soft">{details.join(" · ")}</span>}
+              </span>
+              <span className="shrink-0 font-semibold">{listingPrice(l)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
+// What a visit costs, when the listing being booked says.
 function VisitPriceHint({
   service,
   hours,
   frequency,
-  fixedPrice,
+  listing,
 }: {
   service: Service;
   hours: number;
   frequency: VisitFrequency;
-  fixedPrice?: number;
+  listing?: Listing;
 }) {
-  const perVisit = fixedPrice ?? visitPrice(service.priceFrom, service.priceUnit, service, hours);
   const perMonth = frequencyOptions.find((f) => f.value === frequency)?.perMonth ?? 0;
-  const plural = proNoun(service, true);
+  const price = listing?.price ?? null;
+  const perVisit =
+    price === null || !listing ? null : listing.priceType === "hourly" ? price * hours : price;
+  let text = `${proNoun(service, true).replace(/^./, (c) => c.toUpperCase())} reply with their price per visit.`;
+  if (listing && perVisit !== null) {
+    text =
+      listing.priceType === "hourly"
+        ? `${formatMoney(price ?? 0)} an hour, so about ${formatMoney(perVisit)} for ${hours} ${hours === 1 ? "hour" : "hours"}.`
+        : listing.priceType === "from"
+          ? `From ${formatMoney(perVisit)} per visit.`
+          : `${formatMoney(perVisit)} per visit.`;
+    if (perMonth > 0) text += ` That's roughly ${formatMoney(Math.round((perVisit * perMonth) / 10) * 10)} a month.`;
+  }
   return (
     <p className="flex gap-3 rounded-2xl bg-canvas p-4 text-sm text-ink-soft">
       <Info className="mt-0.5 size-4 shrink-0 text-brand-600" />
-      <span>
-        {fixedPrice
-          ? `Fixed price: ${formatMoney(fixedPrice)} per visit.`
-          : `${plural.charAt(0).toUpperCase()}${plural.slice(1)} near you charge from about ${formatMoney(perVisit)} for ${hours} ${hours === 1 ? "hour" : "hours"}.`}
-        {perMonth > 0 && ` That's roughly ${formatMoney(Math.round((perVisit * perMonth) / 10) * 10)} a month.`} Your
-        payment is only released after each visit.
-      </span>
+      <span>{text} You pay your pro directly after each visit.</span>
     </p>
   );
 }
@@ -903,13 +1003,26 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-// Shrinks a photo so a handful fit in localStorage.
-async function toThumbnail(file: File): Promise<string> {
+// The most a photo may be once encoded, matching the database's limit.
+const MAX_PHOTO_CHARS = 380_000;
+
+// Shrinks a photo to a JPEG small enough to send with the request, while
+// keeping enough detail for a pro to see the problem.
+async function toPhoto(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 480 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.7);
+  for (const [side, quality] of [
+    [1280, 0.75],
+    [1024, 0.7],
+    [800, 0.65],
+    [640, 0.6],
+  ] as const) {
+    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const url = canvas.toDataURL("image/jpeg", quality);
+    if (url.length <= MAX_PHOTO_CHARS) return url;
+  }
+  throw new Error("Photo too large");
 }

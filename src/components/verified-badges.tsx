@@ -1,14 +1,18 @@
 import { BadgeCheck, IdCard, ShieldCheck, UserCheck, type LucideIcon } from "lucide-react";
-import type { Pro } from "@/lib/data";
+import type { BusinessChecks } from "@/lib/types";
 
-// Only the checks this pro has passed. Trades with a register show the
-// licence; home help shows the background check.
-export function VerifiedBadges({ pro, compact = false }: { pro: Pro; compact?: boolean }) {
+type Checked = { checks: BusinessChecks; licence: string; insuredFor: string };
+
+// Only the checks the Fixora team has confirmed for this business. Trades
+// with a register show the licence; home help shows the background check.
+export function VerifiedBadges({ business, compact = false }: { business: Checked; compact?: boolean }) {
+  const { checks, licence, insuredFor } = business;
   const items: { icon: LucideIcon; label: string }[] = [];
-  if (pro.licence) items.push({ icon: BadgeCheck, label: compact ? "Licence checked" : pro.licence });
-  if (pro.insuredFor) items.push({ icon: ShieldCheck, label: compact ? "Insured" : `Insured: ${pro.insuredFor}` });
-  if (pro.backgroundChecked) items.push({ icon: UserCheck, label: "Background checked" });
-  items.push({ icon: IdCard, label: "ID verified" });
+  if (checks.licence) items.push({ icon: BadgeCheck, label: compact || !licence ? "Licence checked" : licence });
+  if (checks.insurance) items.push({ icon: ShieldCheck, label: compact || !insuredFor ? "Insured" : `Insured: ${insuredFor}` });
+  if (checks.background) items.push({ icon: UserCheck, label: "Background checked" });
+  if (checks.id) items.push({ icon: IdCard, label: "ID verified" });
+  if (!items.length) return null;
 
   return (
     <ul className="flex flex-wrap gap-2">

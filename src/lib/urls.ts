@@ -2,7 +2,7 @@
 import { getService } from "./data";
 import { normalize } from "./fuzzy";
 import { locationFromText } from "./places";
-import type { LocationValue } from "./types";
+import type { Catalog, LocationValue } from "./types";
 
 export type ProsQuery = {
   q?: string;
@@ -14,8 +14,8 @@ export type ProsQuery = {
 
 export type RequestQuery = {
   service?: string;
-  job?: string;
-  pro?: string;
+  listing?: string; // a business's listing id
+  pro?: string; // a business slug
   urgency?: string;
   q?: string;
   location?: LocationValue;
@@ -36,16 +36,17 @@ function withParams(path: string, params: URLSearchParams) {
 }
 
 // Text that only repeats the picked service's name adds nothing to a search.
-export function searchText(q: string | undefined, service: string | undefined) {
+export function searchText(q: string | undefined, service: string | undefined, catalog?: Catalog) {
   const text = q?.trim();
   if (!text) return undefined;
-  const picked = getService(service);
+  const picked = catalog && getService(catalog, service);
   return picked && [picked.name, picked.pro].some((n) => normalize(n) === normalize(text)) ? undefined : text;
 }
 
-export function prosHref({ q, service, location, emergency, sort }: ProsQuery = {}) {
+// Pass the catalog to drop search text that only names the chosen service.
+export function prosHref({ q, service, location, emergency, sort }: ProsQuery = {}, catalog?: Catalog) {
   const params = new URLSearchParams();
-  const text = searchText(q, service);
+  const text = searchText(q, service, catalog);
   if (text) params.set("q", text);
   if (service) params.set("service", service);
   setLocation(params, location);
@@ -54,10 +55,10 @@ export function prosHref({ q, service, location, emergency, sort }: ProsQuery = 
   return withParams("/pros", params);
 }
 
-export function requestHref({ service, job, pro, urgency, q, location }: RequestQuery = {}) {
+export function requestHref({ service, listing, pro, urgency, q, location }: RequestQuery = {}) {
   const params = new URLSearchParams();
   if (service) params.set("service", service);
-  if (job) params.set("job", job);
+  if (listing) params.set("listing", listing);
   if (pro) params.set("pro", pro);
   if (urgency) params.set("urgency", urgency);
   if (q?.trim()) params.set("q", q.trim());
