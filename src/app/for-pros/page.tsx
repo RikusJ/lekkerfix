@@ -1,37 +1,27 @@
 import type { Metadata } from "next";
-import {
-  ArrowRight,
-  BadgeCheck,
-  CalendarDays,
-  Check,
-  FileText,
-  Inbox,
-  Link2,
-  MapPin,
-  Smartphone,
-  Star,
-  Wallet,
-} from "lucide-react";
-import { formatMoney, site } from "@/lib/config";
+import Link from "next/link";
+import { ArrowRight, BadgeCheck, FileText, Inbox, Link2, ListChecks, MapPin, Phone, Smartphone, Tags } from "lucide-react";
+import { site } from "@/lib/config";
 import { groups, servicesInGroup } from "@/lib/data";
+import { getCatalog } from "@/lib/server/catalog";
 import { ServiceIcon } from "@/components/service-icon";
-import { WaitlistForm } from "./waitlist-form";
 
 export const metadata: Metadata = {
   title: "For pros",
-  description: `Quotes, bookings, invoices and payments in one app for tradespeople, cleaners, domestic workers, gardeners and every home-service pro in ${site.city}.`,
+  description: `List your services and prices, get requests from customers nearby and send quotes. For tradespeople, cleaners, domestic workers, gardeners and every home-service business in ${site.city}.`,
 };
 
 const features = [
-  { icon: Inbox, title: "Jobs near you", text: "Get requests with photos and details from customers close to where you work. Choose how far you travel, and turn on emergency alerts if you take urgent jobs." },
-  { icon: FileText, title: "Quotes in 60 seconds", text: "Build a quote from your saved prices on your phone, or set fixed prices people can book straight away. Customers accept and pay in one tap." },
-  { icon: CalendarDays, title: "Your calendar", text: "Every job and every weekly visit lands in your calendar with the address, access notes and travel time between jobs." },
-  { icon: Wallet, title: "Get paid faster", text: "Send the invoice from the job, take card on site or by link, and get paid out the next working day." },
-  { icon: Link2, title: "Your own booking link", text: "Share it with existing customers, on WhatsApp or your van. Bookings through your link are always free." },
-  { icon: Star, title: "Reviews that count", text: "Every review comes from a real, paid job, so your rating actually means something." },
+  { icon: Inbox, title: "Requests near you", text: "See requests with photos and details from customers inside the distance you travel, for the services you offer." },
+  { icon: Tags, title: "Your services, your prices", text: "List what you do with a fixed price, a starting price, an hourly rate or quote only. Customers can book a listed service straight away." },
+  { icon: FileText, title: "Quotes from your phone", text: "Send a fixed price, an estimate, a call-out fee or a rate per visit, with a note and when you can come." },
+  { icon: Phone, title: "Customer details once booked", text: "When a customer accepts your quote you get their name, number, address and access notes." },
+  { icon: Link2, title: "Your own profile page", text: "A page with your services, prices, areas and the checks we've confirmed, to share on WhatsApp or your van." },
+  { icon: ListChecks, title: "Everything in one list", text: "New requests, quotes you've sent and jobs you're booked for, in one place. Mark jobs done when you finish." },
 ];
 
-export default function ForProsPage() {
+export default async function ForProsPage() {
+  const catalog = await getCatalog();
   return (
     <>
       <section className="bg-ink text-white">
@@ -42,17 +32,17 @@ export default function ForProsPage() {
               Spend your day on the work, not on admin.
             </h1>
             <p className="mt-5 max-w-lg text-lg text-white/70">
-              Quotes, bookings, invoices and payments in one app for tradespeople, cleaners, domestic workers,
-              gardeners and every other home-service pro. Plus new customers from {site.city} homeowners who need help
-              today.
+              List your services and prices, get requests from {site.city} homeowners near you, and send quotes from
+              your phone. For tradespeople, cleaners, domestic workers, gardeners and every other home-service
+              business. Free to join.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#join" className="inline-flex items-center gap-2 rounded-full bg-brand-500 px-6 py-3 font-semibold hover:bg-brand-600">
-                Apply to join <ArrowRight className="size-4" />
-              </a>
-              <a href="#pricing" className="rounded-full px-6 py-3 font-semibold ring-1 ring-white/25 hover:bg-white/5">
-                See pricing
-              </a>
+              <Link href="/signup" className="inline-flex items-center gap-2 rounded-full bg-brand-500 px-6 py-3 font-semibold hover:bg-brand-600">
+                List your business <ArrowRight className="size-4" />
+              </Link>
+              <Link href="/login" className="rounded-full px-6 py-3 font-semibold ring-1 ring-white/25 hover:bg-white/5">
+                Log in
+              </Link>
             </div>
           </div>
           <PhoneMock />
@@ -60,8 +50,8 @@ export default function ForProsPage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-20">
-        <h2 className="text-3xl font-semibold tracking-tight">Everything a small business needs</h2>
-        <p className="mt-2 text-ink-soft">Built for the phone in your pocket, not a desk you never sit at.</p>
+        <h2 className="text-3xl font-semibold tracking-tight">Built for small businesses</h2>
+        <p className="mt-2 text-ink-soft">Made for the phone in your pocket, not a desk you never sit at.</p>
         <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {features.map(({ icon: Icon, title, text }) => (
             <div key={title} className="rounded-2xl border border-line p-6">
@@ -83,7 +73,7 @@ export default function ForProsPage() {
             <div key={g.slug}>
               <h3 className="font-semibold">{g.name}</h3>
               <ul className="mt-3 flex flex-wrap gap-2">
-                {servicesInGroup(g.slug).map((s) => (
+                {servicesInGroup(catalog, g.slug).map((s) => (
                   <li
                     key={s.slug}
                     className="inline-flex items-center gap-1.5 rounded-full bg-canvas px-3 py-1.5 text-sm text-ink-soft"
@@ -102,19 +92,19 @@ export default function ForProsPage() {
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 lg:grid-cols-2">
           <div>
             <BadgeCheck className="size-8 text-emerald-600" />
-            <h2 className="mt-4 text-3xl font-semibold tracking-tight">The verified badge customers look for</h2>
+            <h2 className="mt-4 text-3xl font-semibold tracking-tight">Checks customers can see</h2>
             <p className="mt-3 text-ink-soft">
-              We check your ID and run a criminal record check, plus your trade registration and insurance where your
-              work needs them. Then we show it on every quote you send. Customers choose verified pros first, so you win
-              more of the jobs you quote on.
+              Our team looks at every business before it goes live, and confirms your ID, plus your trade registration
+              and insurance where your work needs them. Each check we confirm shows on your profile and on every quote
+              you send.
             </p>
           </div>
           <ol className="space-y-3">
             {[
-              "Sign up, choose your services and how far you travel",
-              "Upload your ID, plus any trade registration and insurance",
-              "We verify you within 2 working days",
-              "Start receiving jobs and sending quotes",
+              "Sign up with your business, main service and how far you travel",
+              "Add your services and prices while we review your business",
+              "We get in touch to confirm your checks, then approve you",
+              "Start receiving requests and sending quotes",
             ].map((s, i) => (
               <li key={s} className="flex items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-line">
                 <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-sm font-semibold text-white">{i + 1}</span>
@@ -125,101 +115,29 @@ export default function ForProsPage() {
         </div>
       </section>
 
-      <section id="pricing" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20">
-        <h2 className="text-3xl font-semibold tracking-tight">Simple pricing. No lead fees for jobs you don&apos;t win.</h2>
-        <p className="mt-2 text-ink-soft">You only pay when {site.name} brings you a new customer who books.</p>
-        <div className="mt-10 grid gap-6 lg:grid-cols-2">
-          <Plan
-            name="Solo"
-            price="Free"
-            note="For one pro"
-            highlight
-            items={[
-              "All tools: quotes, calendar, invoices, payments",
-              "Your own booking link, free bookings forever",
-              "Profile on the marketplace with verified badge",
-              "100 free customer text messages a month",
-            ]}
-          />
-          <Plan
-            name="Team"
-            price={`${formatMoney(199)}`}
-            unit="per team member / month"
-            note="For teams and agencies"
-            items={[
-              "Everything in Solo",
-              "Assign jobs to your team and see where they are",
-              "Team calendar and timesheets",
-              "Reports on revenue and quotes won",
-            ]}
-          />
-        </div>
-        <div className="mt-6 grid gap-4 rounded-2xl bg-canvas p-6 text-sm sm:grid-cols-3">
-          <Fee title="New customer from the marketplace" value="10% of the first job" detail={`Capped at ${formatMoney(350)}. Repeat jobs from them are free.`} />
-          <Fee title="Customers from your own link" value="Free" detail="No commission, ever." />
-          <Fee title="Card payments" value="2.9% + R2" detail="Paid out the next working day." />
-        </div>
-      </section>
-
       <section id="join" className="scroll-mt-20 bg-brand-500">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 text-white lg:grid-cols-2">
           <div>
-            <h2 className="text-3xl font-semibold tracking-tight">Join the first pros on {site.name} in {site.city}</h2>
+            <h2 className="text-3xl font-semibold tracking-tight">Be one of the first pros on {site.name} in {site.city}</h2>
             <p className="mt-3 text-white/85">
-              Customers are booking every home service on {site.name} now, from electricians and builders to domestic
-              workers and nannies. Pros who join this year pay no marketplace fees for their first three months.
+              From electricians and builders to domestic workers and nannies. Joining is free: create your account,
+              add your services, and we&apos;ll review your business.
             </p>
           </div>
-          <WaitlistForm />
+          <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+            <Link
+              href="/signup"
+              className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 font-semibold text-brand-700 hover:bg-brand-50"
+            >
+              Create your business account <ArrowRight className="size-4" />
+            </Link>
+            <Link href="/login" className="rounded-full px-6 py-3 font-semibold ring-1 ring-white/40 hover:bg-white/10">
+              Log in
+            </Link>
+          </div>
         </div>
       </section>
     </>
-  );
-}
-
-function Plan({
-  name,
-  price,
-  unit,
-  note,
-  items,
-  highlight = false,
-}: {
-  name: string;
-  price: string;
-  unit?: string;
-  note: string;
-  items: string[];
-  highlight?: boolean;
-}) {
-  return (
-    <div className={`rounded-3xl p-8 ${highlight ? "bg-ink text-white" : "ring-1 ring-line"}`}>
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold">{name}</h3>
-        <span className={`rounded-full px-3 py-1 text-xs font-medium ${highlight ? "bg-white/10" : "bg-canvas text-ink-soft"}`}>{note}</span>
-      </div>
-      <p className="mt-4 text-4xl font-semibold">
-        {price}
-        {unit && <span className={`ml-2 text-sm font-normal ${highlight ? "text-white/60" : "text-ink-soft"}`}>{unit}</span>}
-      </p>
-      <ul className="mt-6 space-y-3 text-sm">
-        {items.map((i) => (
-          <li key={i} className="flex gap-2">
-            <Check className={`size-5 shrink-0 ${highlight ? "text-brand-500" : "text-emerald-600"}`} /> {i}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function Fee({ title, value, detail }: { title: string; value: string; detail: string }) {
-  return (
-    <div>
-      <p className="text-ink-soft">{title}</p>
-      <p className="mt-1 text-lg font-semibold">{value}</p>
-      <p className="text-ink-soft">{detail}</p>
-    </div>
   );
 }
 
@@ -238,8 +156,8 @@ function PhoneMock() {
           </span>
           <span>09:41</span>
         </div>
-        <p className="mt-4 text-sm text-white/60">Good morning, Thabo</p>
-        <p className="text-xl font-semibold">3 new jobs near you</p>
+        <p className="mt-4 text-sm text-white/60">Good morning</p>
+        <p className="text-xl font-semibold">3 new requests near you</p>
         <ul className="mt-4 space-y-2">
           {jobs.map((j) => (
             <li key={j.title} className="rounded-2xl bg-white/5 p-3">
@@ -258,7 +176,7 @@ function PhoneMock() {
           ))}
         </ul>
         <div className="mt-4 rounded-2xl bg-emerald-500/15 p-3 text-xs text-emerald-200">
-          Paid out yesterday: <span className="font-semibold text-white">{formatMoney(4860)}</span>
+          Quote accepted: <span className="font-semibold text-white">Blocked kitchen drain</span>
         </div>
       </div>
     </div>

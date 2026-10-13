@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
+import { useCatalog } from "@/components/catalog-provider";
 import { ServiceSearch, type ServiceSearchValue } from "@/components/service-search";
 import { LocationInput } from "@/components/location-input";
 import { locationFromText } from "@/lib/places";
@@ -17,6 +18,7 @@ const field =
 // suggestions as you type.
 export function HeroSearch() {
   const router = useRouter();
+  const catalog = useCatalog();
   const [what, setWhat] = useState<ServiceSearchValue>({ q: "" });
   const [where, setWhere] = useState<LocationValue>({ label: "" });
 
@@ -26,23 +28,23 @@ export function HeroSearch() {
   }
 
   function go(value: ServiceSearchValue = what) {
+    const location = locationToSend();
+    if (value.listing) {
+      router.push(requestHref({ service: value.service, listing: value.listing, pro: value.pro, location }));
+      return;
+    }
     if (value.pro) {
       router.push(`/pros/${value.pro}`);
       return;
     }
-    const location = locationToSend();
-    if (value.service && value.job) {
-      router.push(requestHref({ service: value.service, job: value.job, location }));
-      return;
-    }
-    router.push(prosHref({ q: value.q, service: value.service, location }));
+    router.push(prosHref({ q: value.q, service: value.service, location }, catalog));
   }
 
   function changeWhat(value: ServiceSearchValue) {
     setWhat(value);
     // Picking a pro opens their profile. Picking anything else moves on to
     // the location, unless it is already filled in.
-    if (value.pro) go(value);
+    if (value.pro && !value.listing) go(value);
     else if (value.service && !where.label.trim()) document.getElementById(WHERE_ID)?.focus();
   }
 

@@ -4,35 +4,47 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MapPinOff, Search, SearchX, Siren } from "lucide-react";
+import { useCatalog } from "@/components/catalog-provider";
 import { ServiceSearch, type ServiceSearchValue } from "@/components/service-search";
 import { LocationInput } from "@/components/location-input";
 import { ProCard } from "@/components/pro-card";
 import { ServiceIcon } from "@/components/service-icon";
-import { getService, offers, pros, services, withDistance, type Pro, type ProWithDistance, type Service } from "@/lib/data";
+import {
+  getService,
+  offers,
+  withDistance,
+  type Business,
+  type BusinessWithDistance,
+  type Catalog,
+  type Service,
+} from "@/lib/data";
 import { locationFromText, placeAt, suggestPlaces } from "@/lib/places";
-import { closestServices, matchPros, matchServices } from "@/lib/search";
+import { closestServices, matchBusinesses, matchServices } from "@/lib/search";
 import { prosHref, readLocation, requestHref, type ProsQuery } from "@/lib/urls";
 import type { LocationValue } from "@/lib/types";
 
 const sorts = {
   recommended: "Recommended",
   nearest: "Nearest",
-  rating: "Highest rated",
   price: "Lowest price",
+  newest: "Newest",
 } as const;
 type Sort = keyof typeof sorts;
 
-// Rating weighted by how many reviews back it up, and, once we know where
-// the job is, by distance: a pro 3 km away beats an equal one 15 km away.
-function recommendScore({ pro, km }: ProWithDistance) {
-  return (pro.rating * Math.log(pro.reviewCount + 1)) / (1 + (km ?? 0) / 10);
+// No reviews yet, so: the checks we've confirmed and whether they list
+// prices, and once we know where the job is, distance: a business 3 km
+// away beats an equal one 15 km away.
+function recommendScore({ business, km }: BusinessWithDistance) {
+  const checks = Object.values(business.checks).filter(Boolean).length;
+  const priced = business.priceFrom ? 0.5 : 0;
+  return (1 + checks * 0.25 + priced) / (1 + (km ?? 0) / 10);
 }
 
-const compare: Record<Sort, (a: ProWithDistance, b: ProWithDistance) => number> = {
+const compare: Record<Sort, (a: BusinessWithDistance, b: BusinessWithDistance) => number> = {
   recommended: (a, b) => recommendScore(b) - recommendScore(a),
   nearest: (a, b) => (a.km ?? 0) - (b.km ?? 0),
-  rating: (a, b) => b.pro.rating - a.pro.rating || b.pro.reviewCount - a.pro.reviewCount,
-  price: (a, b) => a.pro.priceFrom - b.pro.priceFrom,
+  price: (a, b) => (a.business.priceFrom?.amount ?? Infinity) - (b.business.priceFrom?.amount ?? Infinity),
+  newest: (a, b) => b.business.joined.localeCompare(a.business.joined),
 };
 
 const FALLBACK_COUNT = 6;
@@ -46,10 +58,11 @@ function coords(location?: LocationValue) {
 export function ProSearch() {
   const params = useSearchParams();
   const router = useRouter();
+  const catalog = useCatalog();
 
   const q = params.get("q")?.trim() ?? "";
   // "trade" is the older name for "service", still in old links and bookmarks.
-  const service = getService(params.get("service") ?? params.get("trade"));
+  const service = getService(catalog, params.get("service") ?? params.get("trade"));
   const location = readLocation(params);
   const point = coords(location);
   const emergency = params.get("emergency") === "1";
@@ -67,20 +80,21 @@ export function ProSearch() {
   const href = (patch: ProsQuery) => prosHref({ ...current, ...patch });
 
   // Which services the results are for, best match first.
-  const matches = q ? matchServices(q).map((m) => m.service) : [];
+  const matches = q ? matchServices(catalog, q).map((m) => m.service) : [];
   const chips = service && !matches.some((s) => s.slug === service.slug) ? [service, ...matches] : matches;
   const inView: Service[] = service ? [service] : matches;
-  // Nothing matches a service: maybe it's a pro's name ("Thabo").
-  const named: Pro[] = q && !inView.length ? matchPros(q).map((m) => m.pro) : [];
+  // Nothing matches a service: maybe it's a business's name ("Thabo").
+  const named: Business[] = q && !inView.length ? matchBusinesses(catalog, q).map((m) => m.business) : [];
   const noMatch = Boolean(q) && !inView.length && !named.length;
 
+  const all = catalog.businesses;
   const list = named.length
     ? named
     : inView.length
-      ? pros.filter((p) => inView.some((s) => offers(p, s.slug)))
+      ? all.filter((b) => inView.some((s) => offers(b, s.slug)))
       : noMatch
         ? []
-        : pros;
+        : all;
   const emergencyOffered = inView.length ? inView.some((s) => s.emergency) : !named.length;
   const filtered = emergency && emergencyOffered ? list.filter((p) => p.emergency) : list;
 
@@ -93,8 +107,8 @@ export function ProSearch() {
   // Pros for the best-matching service first, then the chosen order within
   // each service, so a loose extra match ("Window cleaning" for "solar")
   // never outranks the main one.
-  const relevance = (r: ProWithDistance) => {
-    const i = inView.findIndex((s) => offers(r.pro, s.slug));
+  const relevance = (r: BusinessWithDistance) => {
+    const i = inView.findIndex((s) => offers(r.business, s.slug));
     return i < 0 ? inView.length : i;
   };
   const order = fallback && sort === "recommended" ? compare.nearest : compare[sort];
@@ -124,7 +138,7 @@ export function ProSearch() {
 
       {unknownPlace && <UnknownPlace label={unknownPlace.label} href={href} />}
 
-      {!q && <ServiceRow selected={service?.slug} href={href} />}
+      {!q && <ServiceRow services={catalog.services} selected={service?.slug} href={href} />}
 
       {q && chips.length > 0 && (
         <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -146,7 +160,7 @@ export function ProSearch() {
       )}
 
       {noMatch ? (
-        <NoMatch query={q} location={location} href={href} />
+        <NoMatch catalog={catalog} query={q} location={location} href={href} />
       ) : (
         <>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -181,15 +195,17 @@ export function ProSearch() {
 
           <div className="mt-3 grid gap-4">
             {rows.map((r) => (
-              <ProCard key={r.pro.slug} pro={r.pro} km={r.km} />
+              <ProCard key={r.business.slug} business={r.business} km={r.km} />
             ))}
           </div>
 
           {rows.length === 0 && (
             <div className="rounded-3xl border border-dashed border-line p-8 text-center sm:p-10">
-              <p className="font-semibold">No pros match those filters yet.</p>
-              <p className="mt-1 text-sm text-ink-soft">
-                Post your job anyway and we&apos;ll find someone who can help.
+              <p className="font-semibold">
+                {all.length ? "No pros match those filters yet." : "No pros are listed yet."}
+              </p>
+              <p className="mx-auto mt-1 max-w-md text-sm text-ink-soft">
+                Post your job anyway. It goes to every pro who covers your area, including new ones as they join.
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 {emergency && (
@@ -306,6 +322,7 @@ function SearchBar({
   sort?: string;
 }) {
   const router = useRouter();
+  const catalog = useCatalog();
   const [what, setWhat] = useState(() => initialWhat(q, service));
   const [where, setWhere] = useState<LocationValue>(() => location ?? { label: "" });
 
@@ -326,23 +343,26 @@ function SearchBar({
   }
 
   function go(value: ServiceSearchValue = what) {
+    const next = locationToSend();
+    if (value.listing) {
+      router.push(requestHref({ service: value.service, listing: value.listing, pro: value.pro, location: next }));
+      return;
+    }
     if (value.pro) {
       router.push(`/pros/${value.pro}`);
       return;
     }
-    const next = locationToSend();
-    if (value.service && value.job) {
-      router.push(requestHref({ service: value.service, job: value.job, location: next }));
-      return;
-    }
     router.replace(
-      prosHref({
-        q: value.q,
-        service: getService(value.service)?.slug,
-        location: next,
-        emergency,
-        sort: sort === "nearest" && !coords(next) ? undefined : sort,
-      }),
+      prosHref(
+        {
+          q: value.q,
+          service: getService(catalog, value.service)?.slug,
+          location: next,
+          emergency,
+          sort: sort === "nearest" && !coords(next) ? undefined : sort,
+        },
+        catalog,
+      ),
       { scroll: false },
     );
   }
@@ -411,7 +431,15 @@ function Chip({
 
 // Every service, for browsing without a search: one swipeable row on a
 // phone, wrapped onto several lines on bigger screens.
-function ServiceRow({ selected, href }: { selected?: string; href: (patch: ProsQuery) => string }) {
+function ServiceRow({
+  services,
+  selected,
+  href,
+}: {
+  services: Service[];
+  selected?: string;
+  href: (patch: ProsQuery) => string;
+}) {
   const scroller = useRef<HTMLDivElement>(null);
 
   // Bring the selected chip into view on narrow screens.
@@ -479,21 +507,23 @@ function UnknownPlace({ label, href }: { label: string; href: (patch: ProsQuery)
 }
 
 function NoMatch({
+  catalog,
   query,
   location,
   href,
 }: {
+  catalog: Catalog;
   query: string;
   location?: LocationValue;
   href: (patch: ProsQuery) => string;
 }) {
-  const closest = closestServices(query, 6);
+  const closest = closestServices(catalog, query, 6);
   return (
     <div className="mt-8 rounded-3xl border border-dashed border-line p-6 text-center sm:p-10">
       <SearchX className="mx-auto size-8 text-ink-soft" />
       <h2 className="mt-3 text-lg font-semibold [overflow-wrap:anywhere]">We couldn&apos;t find “{query}”</h2>
       <p className="mt-1 text-sm text-ink-soft">
-        {closest.close ? "These are the closest services we offer." : "These are the services people book most."}
+        {closest.close ? "These are the closest services on Fixora." : "These are the services people ask for most."}
       </p>
       <ul className="mt-5 grid gap-2 text-left sm:grid-cols-2 lg:grid-cols-3">
         {closest.list.map((s) => (

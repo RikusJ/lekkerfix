@@ -1,0 +1,576 @@
+import "server-only";
+import { distanceKm } from "@/lib/places";
+import { createSecretClient } from "@/lib/supabase/server";
+import type {
+  BookedListing,
+  Business,
+  Catalog,
+  CustomerJob,
+  JobStatus,
+  JobSummary,
+  Lead,
+  OwnBusiness,
+  PriceType,
+  Quote,
+  QuoteBusiness,
+  QuoteStatus,
+  QuoteType,
+  Urgency,
+  VisitFrequency,
+} from "@/lib/types";
+
+// Customers don't have accounts: a request's id is its private link, so all
+// of this runs with the secret key and decides here who sees what.
+
+const SUMMARY_COLUMNS =
+  "id, number, category, title, problem, description, listing_id, listing_name, listing_price, listing_price_type, listing_duration, business_id, urgency, time_window, visit_frequency, visit_date, visit_hours, location_label, lat, lng, status, accepted_quote_id, created_at";
+const PRIVATE_COLUMNS = "address, access_notes, customer_name, customer_phone";
+
+type JobRow = {
+  id: string;
+  number: number;
+  category: string;
+  title: string;
+  problem: string;
+  description: string;
+  listing_id: string | null;
+  listing_name: string | null;
+  listing_price: number | null;
+  listing_price_type: PriceType | null;
+  listing_duration: string | null;
+  business_id: string | null;
+  urgency: Urgency | null;
+  time_window: string;
+  visit_frequency: VisitFrequency | null;
+  visit_date: string | null;
+  visit_hours: number | string | null;
+  location_label: string;
+  lat: number | null;
+  lng: number | null;
+  status: JobStatus;
+  accepted_quote_id: string | null;
+  created_at: string;
+};
+
+type PrivateRow = { address: string; access_notes: string; customer_name: string; customer_phone: string };
+
+const QUOTE_COLUMNS = "id, job_id, business_id, price_type, price, price_max, message, available, status, created_at";
+
+type QuoteRow = {
+  id: string;
+  job_id: string;
+  business_id: string;
+  price_type: QuoteType;
+  price: number;
+  price_max: number | null;
+  message: string;
+  available: string;
+  status: QuoteStatus;
+  created_at: string;
+};
+
+const QUOTE_BUSINESS_COLUMNS =
+  "id, slug, name, contact_name, color, base_label, lat, lng, years_experience, licence, insured_for, id_checked, background_checked, licence_checked, insurance_checked, status, phone";
+
+type QuoteBusinessRow = {
+  id: string;
+  slug: string;
+  name: string;
+  contact_name: string;
+  color: string;
+  base_label: string;
+  lat: number | null;
+  lng: number | null;
+  years_experience: number | null;
+  licence: string;
+  insured_for: string;
+  id_checked: boolean;
+  background_checked: boolean;
+  licence_checked: boolean;
+  insurance_checked: boolean;
+  status: string;
+  phone: string;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID.test(value);
+}
+
+function fail(what: string, error: { message: string }): never {
+  throw new Error(`${what}: ${error.message}`);
+}
+
+function toSummary(row: JobRow, photos: string[] = []): JobSummary {
+  const listing: BookedListing | null = row.listing_name
+    ? {
+        id: row.listing_id,
+        name: row.listing_name,
+        price: row.listing_price,
+        priceType: row.listing_price_type ?? "quote",
+        duration: row.listing_duration ?? "",
+      }
+    : null;
+  return {
+    id: row.id,
+    number: row.number,
+    service: row.category,
+    title: row.title,
+    problem: row.problem,
+    description: row.description,
+    listing,
+    urgency: row.urgency,
+    timeWindow: row.time_window,
+    visit:
+      row.visit_frequency && row.visit_date
+        ? { frequency: row.visit_frequency, date: row.visit_date, hours: Number(row.visit_hours ?? 0) }
+        : null,
+    location:
+      row.lat !== null && row.lng !== null
+        ? { label: row.location_label, lat: row.lat, lng: row.lng }
+        : { label: row.location_label },
+    status: row.status,
+    photos,
+    createdAt: row.created_at,
+  };
+}
+
+function toQuote(row: QuoteRow): Quote {
+  return {
+    id: row.id,
+    status: row.status,
+    priceType: row.price_type,
+    price: row.price,
+    priceMax: row.price_max,
+    message: row.message,
+    available: row.available,
+    createdAt: row.created_at,
+  };
+}
+
+function toQuoteBusiness(row: QuoteBusinessRow): QuoteBusiness {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    contactName: row.contact_name,
+    color: row.color,
+    base: row.base_label,
+    lat: row.lat,
+    lng: row.lng,
+    yearsExperience: row.years_experience,
+    licence: row.licence,
+    insuredFor: row.insured_for,
+    checks: {
+      id: row.id_checked,
+      background: row.background_checked,
+      licence: row.licence_checked,
+      insurance: row.insurance_checked,
+    },
+    listed: row.status === "approved",
+  };
+}
+
+async function photosOf(jobId: string) {
+  const db = createSecretClient();
+  const { data, error } = await db.from("job_photos").select("data_url").eq("job_id", jobId).order("position");
+  if (error) fail("Couldn't load photos", error);
+  return (data as { data_url: string }[]).map((p) => p.data_url);
+}
+
+// --- Creating a request ------------------------------------------------------
+
+export type NewJob = {
+  category: string;
+  title: string;
+  problem: string;
+  description: string;
+  listing: (BookedListing & { id: string; businessId: string }) | null;
+  businessId: string | null;
+  urgency: Urgency | null;
+  timeWindow: string;
+  visit: { frequency: VisitFrequency; date: string; hours: number } | null;
+  location: { label: string; lat?: number; lng?: number };
+  address: string;
+  accessNotes: string;
+  name: string;
+  phone: string;
+  photos: string[];
+};
+
+export async function createJob(job: NewJob) {
+  const db = createSecretClient();
+  const { data, error } = await db
+    .from("jobs")
+    .insert({
+      category: job.category,
+      title: job.title,
+      problem: job.problem,
+      description: job.description,
+      listing_id: job.listing?.id ?? null,
+      listing_name: job.listing?.name ?? null,
+      listing_price: job.listing?.price ?? null,
+      listing_price_type: job.listing?.priceType ?? null,
+      listing_duration: job.listing?.duration ?? null,
+      business_id: job.businessId,
+      urgency: job.urgency,
+      time_window: job.timeWindow,
+      visit_frequency: job.visit?.frequency ?? null,
+      visit_date: job.visit?.date ?? null,
+      visit_hours: job.visit?.hours ?? null,
+      location_label: job.location.label,
+      lat: job.location.lat ?? null,
+      lng: job.location.lng ?? null,
+      address: job.address,
+      access_notes: job.accessNotes,
+      customer_name: job.name,
+      customer_phone: job.phone,
+    })
+    .select("id")
+    .single();
+  if (error) fail("Couldn't save the request", error);
+  const id = (data as { id: string }).id;
+
+  if (job.photos.length) {
+    const { error: photoError } = await db
+      .from("job_photos")
+      .insert(job.photos.map((data_url, position) => ({ job_id: id, position, data_url })));
+    // The request matters more than its photos: keep it either way.
+    if (photoError) console.error(`Couldn't save photos for request ${id}: ${photoError.message}`);
+  }
+  return id;
+}
+
+// A listing a customer is booking, if it is still on offer.
+export async function bookableListing(id: string) {
+  if (!isUuid(id)) return null;
+  const db = createSecretClient();
+  const { data } = await db
+    .from("listings")
+    .select("id, business_id, category, name, price_type, price, duration, active")
+    .eq("id", id)
+    .maybeSingle();
+  const row = data as {
+    id: string;
+    business_id: string;
+    category: string;
+    name: string;
+    price_type: PriceType;
+    price: number | null;
+    duration: string;
+    active: boolean;
+  } | null;
+  if (!row?.active) return null;
+  return {
+    id: row.id,
+    businessId: row.business_id,
+    service: row.category,
+    name: row.name,
+    priceType: row.price_type,
+    price: row.price,
+    duration: row.duration,
+  };
+}
+
+// --- Who gets a request --------------------------------------------------------
+
+type Coverage = Pick<Business, "id" | "services" | "lat" | "lng" | "radiusKm">;
+
+function distanceTo(job: Pick<JobRow, "lat" | "lng">, business: Pick<Coverage, "lat" | "lng">) {
+  if (job.lat === null || job.lng === null || business.lat === null || business.lng === null) return undefined;
+  return Math.round(distanceKm({ lat: job.lat, lng: job.lng }, { lat: business.lat, lng: business.lng }) * 10) / 10;
+}
+
+// A business sees a request for a service it offers, inside its travel
+// radius, unless the customer asked a different business.
+function covers(business: Coverage, job: Pick<JobRow, "category" | "business_id" | "lat" | "lng">) {
+  if (job.business_id) return job.business_id === business.id;
+  if (!business.services.includes(job.category)) return false;
+  const km = distanceTo(job, business);
+  return km === undefined || km <= business.radiusKm;
+}
+
+// How many listed businesses a request goes to.
+export function matchingCount(catalog: Catalog, job: Pick<JobRow, "category" | "business_id" | "lat" | "lng">) {
+  return catalog.businesses.filter((b) => covers(b, job)).length;
+}
+
+// --- The customer's view -------------------------------------------------------
+
+export async function getCustomerJob(id: string, catalog: Catalog): Promise<CustomerJob | null> {
+  if (!isUuid(id)) return null;
+  const db = createSecretClient();
+  const { data, error } = await db.from("jobs").select(`${SUMMARY_COLUMNS}, ${PRIVATE_COLUMNS}`).eq("id", id).maybeSingle();
+  if (error) fail("Couldn't load the request", error);
+  if (!data) return null;
+  const row = data as JobRow & PrivateRow;
+
+  const [photos, quotes] = await Promise.all([
+    photosOf(id),
+    db.from("quotes").select(QUOTE_COLUMNS).eq("job_id", id).in("status", ["sent", "accepted"]).order("created_at"),
+  ]);
+  if (quotes.error) fail("Couldn't load quotes", quotes.error);
+  const quoteRows = quotes.data as QuoteRow[];
+
+  const ids = [...new Set([...quoteRows.map((q) => q.business_id), ...(row.business_id ? [row.business_id] : [])])];
+  const businesses = ids.length
+    ? await db.from("businesses").select(QUOTE_BUSINESS_COLUMNS).in("id", ids)
+    : { data: [] as QuoteBusinessRow[], error: null };
+  if (businesses.error) fail("Couldn't load businesses", businesses.error);
+  const byId = new Map((businesses.data as QuoteBusinessRow[]).map((b) => [b.id, b]));
+  const requested = row.business_id ? byId.get(row.business_id) : undefined;
+
+  return {
+    ...toSummary(row, photos),
+    address: row.address,
+    accessNotes: row.access_notes,
+    name: row.customer_name,
+    phone: row.customer_phone,
+    requested: requested ? { slug: requested.slug, name: requested.name } : null,
+    matching: matchingCount(catalog, row),
+    quotes: quoteRows.flatMap((q) => {
+      const business = byId.get(q.business_id);
+      // A suspended business's open quotes are no longer offered.
+      if (!business || (business.status !== "approved" && q.status !== "accepted")) return [];
+      return [
+        {
+          ...toQuote(q),
+          business: toQuoteBusiness(business),
+          phone: q.status === "accepted" ? business.phone : undefined,
+        },
+      ];
+    }),
+  };
+}
+
+export async function acceptQuote(jobId: string, quoteId: string) {
+  if (!isUuid(jobId) || !isUuid(quoteId)) return false;
+  const db = createSecretClient();
+  const { data, error } = await db.rpc("accept_quote", { p_job_id: jobId, p_quote_id: quoteId });
+  if (error) fail("Couldn't book the quote", error);
+  return data === true;
+}
+
+export async function cancelJob(jobId: string) {
+  if (!isUuid(jobId)) return false;
+  const db = createSecretClient();
+  const { data, error } = await db
+    .from("jobs")
+    .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+    .eq("id", jobId)
+    .eq("status", "open")
+    .select("id");
+  if (error) fail("Couldn't cancel the request", error);
+  return (data ?? []).length > 0;
+}
+
+// Sends a request made to one business to every business that covers it.
+export async function openToEveryone(jobId: string) {
+  if (!isUuid(jobId)) return false;
+  const db = createSecretClient();
+  const { data, error } = await db
+    .from("jobs")
+    .update({ business_id: null })
+    .eq("id", jobId)
+    .eq("status", "open")
+    .select("id");
+  if (error) fail("Couldn't update the request", error);
+  return (data ?? []).length > 0;
+}
+
+// --- The business's view -------------------------------------------------------
+
+// What a business offers and where, for matching requests: its main
+// service plus the services of its active listings.
+async function coverageOf(business: OwnBusiness): Promise<Coverage> {
+  const db = createSecretClient();
+  const { data, error } = await db.from("listings").select("category").eq("business_id", business.id).eq("active", true);
+  if (error) fail("Couldn't load your services", error);
+  const services = [...new Set([business.service, ...(data as { category: string }[]).map((l) => l.category)])];
+  return { id: business.id, services, lat: business.lat, lng: business.lng, radiusKm: business.radiusKm };
+}
+
+function firstName(name: string) {
+  return name.trim().split(/\s+/)[0] ?? "";
+}
+
+function toLead(
+  row: JobRow & Partial<PrivateRow>,
+  coverage: Coverage,
+  mine: QuoteRow | undefined,
+  quoteCount: number,
+  photos: string[] = [],
+): Lead {
+  const bookedWithMe = Boolean(mine && row.accepted_quote_id === mine.id && mine.status === "accepted");
+  return {
+    ...toSummary(row, photos),
+    km: distanceTo(row, coverage),
+    customerFirstName: firstName(row.customer_name ?? ""),
+    direct: row.business_id === coverage.id,
+    myQuote: mine ? toQuote(mine) : null,
+    quoteCount,
+    contact:
+      bookedWithMe && row.customer_name !== undefined
+        ? {
+            name: row.customer_name,
+            phone: row.customer_phone ?? "",
+            address: row.address ?? "",
+            accessNotes: row.access_notes ?? "",
+          }
+        : null,
+  };
+}
+
+export type LeadLists = { open: Lead[]; quoted: Lead[]; booked: Lead[]; closed: Lead[] };
+
+// Requests for a business: new ones it can quote on, ones it has quoted,
+// and ones it is booked for.
+export async function leadsFor(business: OwnBusiness): Promise<LeadLists> {
+  const lists: LeadLists = { open: [], quoted: [], booked: [], closed: [] };
+  if (business.status !== "approved") return lists;
+  const db = createSecretClient();
+  const coverage = await coverageOf(business);
+
+  const [openJobs, myQuotes] = await Promise.all([
+    db
+      .from("jobs")
+      .select(`${SUMMARY_COLUMNS}, customer_name`)
+      .eq("status", "open")
+      .in("category", coverage.services)
+      .order("created_at", { ascending: false })
+      .limit(200),
+    db.from("quotes").select(QUOTE_COLUMNS).eq("business_id", business.id).order("created_at", { ascending: false }).limit(200),
+  ]);
+  if (openJobs.error) fail("Couldn't load requests", openJobs.error);
+  if (myQuotes.error) fail("Couldn't load your quotes", myQuotes.error);
+
+  const quotes = myQuotes.data as QuoteRow[];
+  const quotedIds = quotes.map((q) => q.job_id);
+  const quotedJobs = quotedIds.length
+    ? await db.from("jobs").select(`${SUMMARY_COLUMNS}, ${PRIVATE_COLUMNS}`).in("id", quotedIds)
+    : { data: [] as (JobRow & PrivateRow)[], error: null };
+  if (quotedJobs.error) fail("Couldn't load your requests", quotedJobs.error);
+
+  // Requests asked of this business directly, in a service it no longer lists.
+  const direct = await db
+    .from("jobs")
+    .select(`${SUMMARY_COLUMNS}, customer_name`)
+    .eq("status", "open")
+    .eq("business_id", business.id)
+    .limit(100);
+  if (direct.error) fail("Couldn't load requests", direct.error);
+
+  const candidates = new Map<string, JobRow & Partial<PrivateRow>>();
+  for (const row of [...(openJobs.data as JobRow[]), ...(direct.data as JobRow[])]) {
+    if (covers(coverage, row)) candidates.set(row.id, row);
+  }
+  const allIds = [...new Set([...candidates.keys(), ...quotedIds])];
+  const counts = await quoteCounts(allIds);
+  const mineByJob = new Map(quotes.map((q) => [q.job_id, q]));
+
+  for (const row of candidates.values()) {
+    if (mineByJob.has(row.id)) continue;
+    lists.open.push(toLead(row, coverage, undefined, counts.get(row.id) ?? 0));
+  }
+  for (const row of quotedJobs.data as (JobRow & PrivateRow)[]) {
+    const mine = mineByJob.get(row.id);
+    const lead = toLead(row, coverage, mine, counts.get(row.id) ?? 0);
+    if (lead.contact) lists.booked.push(lead);
+    else if (row.status === "open" && mine?.status === "sent") lists.quoted.push(lead);
+    else lists.closed.push(lead);
+  }
+  const newest = (a: Lead, b: Lead) => b.createdAt.localeCompare(a.createdAt);
+  lists.open.sort(newest);
+  lists.quoted.sort(newest);
+  lists.booked.sort((a, b) => Number(a.status === "done") - Number(b.status === "done") || newest(a, b));
+  lists.closed.sort(newest);
+  return lists;
+}
+
+async function quoteCounts(jobIds: string[]) {
+  const counts = new Map<string, number>();
+  if (!jobIds.length) return counts;
+  const db = createSecretClient();
+  const { data, error } = await db.from("quotes").select("job_id").in("job_id", jobIds).in("status", ["sent", "accepted"]);
+  if (error) fail("Couldn't count quotes", error);
+  for (const { job_id } of data as { job_id: string }[]) counts.set(job_id, (counts.get(job_id) ?? 0) + 1);
+  return counts;
+}
+
+// One request as a business sees it, or null when it isn't theirs to see.
+export async function leadFor(business: OwnBusiness, jobId: string): Promise<Lead | null> {
+  if (business.status !== "approved" || !isUuid(jobId)) return null;
+  const db = createSecretClient();
+  const [job, mine, coverage] = await Promise.all([
+    db.from("jobs").select(`${SUMMARY_COLUMNS}, ${PRIVATE_COLUMNS}`).eq("id", jobId).maybeSingle(),
+    db.from("quotes").select(QUOTE_COLUMNS).eq("job_id", jobId).eq("business_id", business.id).maybeSingle(),
+    coverageOf(business),
+  ]);
+  if (job.error) fail("Couldn't load the request", job.error);
+  if (mine.error) fail("Couldn't load your quote", mine.error);
+  const row = job.data as (JobRow & PrivateRow) | null;
+  const quote = (mine.data as QuoteRow | null) ?? undefined;
+  if (!row) return null;
+  // New requests only while open and in their area; anything they quoted on stays visible.
+  if (!quote && !(row.status === "open" && covers(coverage, row))) return null;
+  const [photos, counts] = await Promise.all([photosOf(jobId), quoteCounts([jobId])]);
+  return toLead(row, coverage, quote, counts.get(jobId) ?? 0, photos);
+}
+
+export type QuoteInput = {
+  priceType: QuoteType;
+  price: number;
+  priceMax: number | null;
+  message: string;
+  available: string;
+};
+
+// Sends a quote, or updates one the customer hasn't answered yet.
+export async function saveQuote(business: OwnBusiness, jobId: string, input: QuoteInput) {
+  const lead = await leadFor(business, jobId);
+  if (!lead || lead.status !== "open") return "This request is no longer open.";
+  if (lead.myQuote && lead.myQuote.status !== "sent" && lead.myQuote.status !== "withdrawn") {
+    return "The customer has already answered this quote.";
+  }
+  const db = createSecretClient();
+  const values = {
+    price_type: input.priceType,
+    price: input.price,
+    price_max: input.priceMax,
+    message: input.message,
+    available: input.available,
+    status: "sent" as const,
+  };
+  const { error } = lead.myQuote
+    ? await db.from("quotes").update(values).eq("id", lead.myQuote.id).in("status", ["sent", "withdrawn"])
+    : await db.from("quotes").insert({ ...values, job_id: jobId, business_id: business.id });
+  if (error) fail("Couldn't save the quote", error);
+  return null;
+}
+
+export async function withdrawQuote(business: OwnBusiness, jobId: string) {
+  if (business.status !== "approved" || !isUuid(jobId)) return;
+  const db = createSecretClient();
+  const { error } = await db
+    .from("quotes")
+    .update({ status: "withdrawn" })
+    .eq("job_id", jobId)
+    .eq("business_id", business.id)
+    .eq("status", "sent");
+  if (error) fail("Couldn't withdraw the quote", error);
+}
+
+// The booked business marks the work as finished.
+export async function markDone(business: OwnBusiness, jobId: string) {
+  const lead = await leadFor(business, jobId);
+  if (!lead?.contact || lead.status !== "booked") return false;
+  const db = createSecretClient();
+  const { error } = await db
+    .from("jobs")
+    .update({ status: "done", done_at: new Date().toISOString() })
+    .eq("id", jobId)
+    .eq("status", "booked");
+  if (error) fail("Couldn't update the request", error);
+  return true;
+}

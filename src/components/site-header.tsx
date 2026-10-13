@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Search } from "lucide-react";
+import { AccountLink } from "./account-link";
 import { Logo } from "./logo";
 
 export function SiteHeader() {
@@ -18,9 +19,10 @@ export function SiteHeader() {
           <Link href="/pros" className="hidden rounded-full px-3 py-2 text-ink-soft hover:text-ink sm:block">
             Find a pro
           </Link>
-          <Link href="/for-pros" className="hidden rounded-full px-3 py-2 text-ink-soft hover:text-ink sm:block">
+          <Link href="/for-pros" className="hidden rounded-full px-3 py-2 text-ink-soft hover:text-ink md:block">
             For pros
           </Link>
+          <AccountLink />
           <Link
             href="/request"
             className="rounded-full bg-ink px-4 py-2 text-white transition hover:bg-ink/85"

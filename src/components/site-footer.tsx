@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { Logo } from "./logo";
-import { getService } from "@/lib/data";
 import { site } from "@/lib/config";
+import { popularServices } from "@/lib/search";
+import { getCatalog } from "@/lib/server/catalog";
 import { prosHref, requestHref } from "@/lib/urls";
-
-const popular = ["plumbing", "electrical", "domestic-workers", "garden-services", "pool-services", "pest-control"];
 
 // "Electrician" -> "an electrician", "TV installer" -> "a TV installer".
 function withArticle(noun: string) {
@@ -12,8 +11,8 @@ function withArticle(noun: string) {
   return `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
 }
 
-export function SiteFooter() {
-  const services = popular.map((slug) => getService(slug)).filter((s) => s !== undefined);
+export async function SiteFooter() {
+  const services = popularServices(await getCatalog(), 6);
 
   return (
     <footer className="mt-auto bg-ink text-white/70">
@@ -21,8 +20,8 @@ export function SiteFooter() {
         <div className="space-y-3">
           <Logo light />
           <p className="max-w-xs text-sm">
-            Vetted pros for every home service in {site.city}: repairs, cleaning, domestic workers, gardens, pools and
-            more, booked in minutes.
+            Vetted local businesses for every home service in {site.city}: repairs, cleaning, domestic workers,
+            gardens, pools and more.
           </p>
         </div>
         <FooterCol title="For homeowners">
@@ -37,8 +36,8 @@ export function SiteFooter() {
         </FooterCol>
         <FooterCol title="For pros">
           <Link href="/for-pros">Run your business on {site.name}</Link>
-          <Link href="/for-pros#pricing">Pricing</Link>
-          <Link href="/for-pros#join">Apply to join</Link>
+          <Link href="/signup">List your business</Link>
+          <Link href="/login">Log in</Link>
         </FooterCol>
         <FooterCol title="Company">
           <Link href="/#trust">How we vet pros</Link>
@@ -47,7 +46,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-white/10">
         <p className="mx-auto max-w-6xl px-4 py-6 text-xs">
-          © 2026 {site.name}. Prototype: pros, prices and reviews shown are sample data.
+          © 2026 {site.name}
         </p>
       </div>
     </footer>

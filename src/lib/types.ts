@@ -1,5 +1,6 @@
-// Shared shapes for the catalog of services, the pros who offer them and
-// the places they work. Content lives in src/lib/catalog/.
+// Shared shapes for service categories, the businesses that offer them and
+// the places they work. Categories, businesses and listings come from the
+// database (see src/lib/server/catalog.ts); places live in src/lib/places.ts.
 
 export type ServiceGroup = "repairs" | "home-help" | "outdoor" | "install" | "moving";
 
@@ -9,18 +10,10 @@ export type ServiceGroup = "repairs" | "home-help" | "outdoor" | "install" | "mo
 // - quote:   priced per job after photos or a site visit (painting, removals, paving)
 export type BookingType = "callout" | "visit" | "quote";
 
-export type FixedJob = {
-  id: string; // unique within its service, kebab-case
-  name: string;
-  price: number; // in the site currency, whole units
-  duration: string; // "About 1 hour", "4 hours", "Half a day"
-  includes: string;
-  // Booked as a regular visit (visit services only), priced per visit.
-  repeats?: "weekly" | "fortnightly" | "monthly";
-};
-
+// A service category, such as Plumbing or Domestic workers. Admins manage
+// the list; each business picks the ones it offers.
 export type Service = {
-  slug: string; // kebab-case, unique across the catalog
+  slug: string; // kebab-case, unique
   name: string; // "Plumbing", "Domestic workers"
   pro: string; // singular person noun: "Plumber", "Domestic worker"
   group: ServiceGroup;
@@ -30,49 +23,65 @@ export type Service = {
   // local terms ("maid", "helper", "char", "electrition").
   keywords: string[];
   booking: BookingType;
-  emergency: boolean; // offers emergency call-outs
-  problems: string[]; // 5 to 8 common problems or requests; last one is "Something else"
-  fixedJobs: FixedJob[]; // 2 to 4 jobs bookable at a set price
-  priceFrom: number; // lowest typical price, for cards
-  priceUnit: string; // what priceFrom buys: "call-out", "per visit", "per hour", "quote"
+  emergency: boolean; // emergency call-outs make sense for it
+  problems: string[]; // common problems or requests; the last one is "Something else"
 };
 
-export type Review = {
-  name: string; // "Lerato K."
-  suburb: string;
-  rating: number; // 1 to 5
-  date: string; // "2 Oct 2026"
-  job: string;
-  text: string;
-};
+// fixed: bookable at a set price; from: a starting price; hourly: per hour;
+// quote: priced per job.
+export type PriceType = "fixed" | "from" | "hourly" | "quote";
 
-export type Pro = {
-  slug: string; // unique, kebab-case from the person's name
+// One of a business's own services, with its price.
+export type Listing = {
+  id: string;
+  businessId: string;
+  service: string; // category slug
   name: string;
-  business: string;
-  service: string; // primary service slug
-  alsoServices?: string[]; // other service slugs they offer
-  rating: number;
-  reviewCount: number;
-  jobsDone: number;
-  yearsExperience: number;
-  priceFrom: number;
-  priceUnit: string; // "call-out", "per full day", "per visit", "per hour", "quote"
-  hourlyRate?: number; // for callout services: labour per hour after the call-out
-  responseMins: number;
-  emergency: boolean;
-  nextAvailable: string; // "Today, 14:00 to 16:00", "Tomorrow, 08:00 to 10:00"
-  base: string; // must be a place name from src/lib/places.ts
-  lat: number;
-  lng: number;
-  radiusKm: number; // how far from base they travel
-  licence?: string; // trade registration, where the trade has one
-  insuredFor?: string; // "R5 million public liability"
-  backgroundChecked: boolean; // criminal record check, required for home help
-  languages: string[];
+  description: string;
+  priceType: PriceType;
+  price: number | null; // null for quote
+  duration: string; // "About 1 hour", "Half a day"
+};
+
+// The checks an admin has confirmed for a business.
+export type BusinessChecks = {
+  id: boolean;
+  background: boolean;
+  licence: boolean;
+  insurance: boolean;
+};
+
+// A business as the public sees it: approved, with no private details.
+export type Business = {
+  id: string;
+  slug: string;
+  name: string; // business name
+  contactName: string; // the person behind it
+  service: string; // main category slug
+  services: string[]; // every category offered, main one first
   bio: string;
+  base: string; // where they work from
+  lat: number | null;
+  lng: number | null;
+  radiusKm: number; // how far from base they travel
+  yearsExperience: number | null;
+  languages: string[];
+  licence: string;
+  insuredFor: string;
+  emergency: boolean;
+  checks: BusinessChecks;
   color: string; // Tailwind bg-* class for the avatar
-  reviews: Review[];
+  joined: string; // ISO date
+  // Lowest listed price, for cards. Missing when every listing is a quote.
+  priceFrom?: { amount: number; type: Exclude<PriceType, "quote"> };
+};
+
+// Everything public, loaded once and shared by the whole site.
+export type Catalog = {
+  configured: boolean; // false until Supabase keys are set
+  services: Service[];
+  businesses: Business[];
+  listings: Listing[];
 };
 
 export type Place = {
@@ -92,37 +101,180 @@ export type LocationValue = {
 };
 
 // Icon keys mapped to lucide icons in src/components/service-icon.tsx.
-export type ServiceIcon =
-  | "droplets"
-  | "plug"
-  | "hammer"
-  | "key"
-  | "washing-machine"
-  | "house"
-  | "paint-roller"
-  | "ruler"
-  | "grid"
-  | "glass"
-  | "sparkles"
-  | "spray-can"
-  | "sofa"
-  | "app-window"
-  | "bug"
-  | "trees"
-  | "waves"
-  | "axe"
-  | "brick-wall"
-  | "snowflake"
-  | "sun"
-  | "door-open"
-  | "cctv"
-  | "tv"
-  | "truck"
-  | "trash"
-  | "hard-hat"
-  | "umbrella"
-  | "baby"
-  | "paw-print"
-  | "flame"
-  | "tank"
-  | "hand-helping";
+export const serviceIcons = [
+  "droplets",
+  "plug",
+  "hammer",
+  "key",
+  "washing-machine",
+  "house",
+  "paint-roller",
+  "ruler",
+  "grid",
+  "glass",
+  "sparkles",
+  "spray-can",
+  "sofa",
+  "app-window",
+  "bug",
+  "trees",
+  "waves",
+  "axe",
+  "brick-wall",
+  "snowflake",
+  "sun",
+  "door-open",
+  "cctv",
+  "tv",
+  "truck",
+  "trash",
+  "hard-hat",
+  "umbrella",
+  "baby",
+  "paw-print",
+  "flame",
+  "tank",
+  "hand-helping",
+] as const;
+
+export type ServiceIcon = (typeof serviceIcons)[number];
+
+// --- Accounts and dashboards -------------------------------------------------
+
+export type BusinessStatus = "pending" | "approved" | "suspended";
+
+// A business with everything its owner and admins can see.
+export type OwnBusiness = {
+  id: string;
+  ownerId: string;
+  slug: string;
+  name: string;
+  contactName: string;
+  phone: string;
+  email: string;
+  service: string; // main category slug
+  bio: string;
+  base: string;
+  lat: number | null;
+  lng: number | null;
+  radiusKm: number;
+  yearsExperience: number | null;
+  languages: string[];
+  licence: string;
+  insuredFor: string;
+  emergency: boolean;
+  color: string;
+  status: BusinessStatus;
+  checks: BusinessChecks;
+  note: string; // a message from the Fixora team, shown to the owner
+  approvedAt: string | null;
+  createdAt: string;
+};
+
+// A listing as its owner and admins see it, including hidden ones.
+export type OwnListing = Listing & { active: boolean; position: number };
+
+export type Role = "user" | "admin";
+
+export type Account = {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  business: OwnBusiness | null;
+};
+
+// --- Requests and quotes -----------------------------------------------------
+
+// Callout services use emergency/today/week/flexible; quote services use
+// asap/week/month/flexible. Visit services pick a date instead.
+export type Urgency = "emergency" | "today" | "asap" | "week" | "month" | "flexible";
+
+export type VisitFrequency = "once" | "weekly" | "fortnightly" | "monthly";
+
+export type Visit = { frequency: VisitFrequency; date: string; hours: number };
+
+export type JobStatus = "open" | "booked" | "done" | "cancelled";
+
+// fixed: the full price; estimate: price to priceMax, confirmed on site;
+// callout: call-out fee, labour and parts on top; per_visit; hourly.
+export type QuoteType = "fixed" | "estimate" | "callout" | "per_visit" | "hourly";
+
+export type QuoteStatus = "sent" | "accepted" | "declined" | "withdrawn";
+
+// A listing as booked, copied onto the request.
+export type BookedListing = {
+  id: string | null; // null once the business deletes the listing
+  name: string;
+  price: number | null;
+  priceType: PriceType;
+  duration: string;
+};
+
+// The parts of a request everyone involved can see.
+export type JobSummary = {
+  id: string;
+  number: number;
+  service: string; // category slug
+  title: string;
+  problem: string;
+  description: string;
+  listing: BookedListing | null;
+  urgency: Urgency | null;
+  timeWindow: string;
+  visit: Visit | null;
+  location: LocationValue; // suburb or area, never the street address
+  status: JobStatus;
+  photos: string[];
+  createdAt: string;
+};
+
+// A business as shown on a quote: public details only.
+export type QuoteBusiness = {
+  id: string;
+  slug: string;
+  name: string;
+  contactName: string;
+  color: string;
+  base: string;
+  lat: number | null;
+  lng: number | null;
+  yearsExperience: number | null;
+  licence: string;
+  insuredFor: string;
+  checks: BusinessChecks;
+  listed: boolean; // approved and on the site
+};
+
+export type Quote = {
+  id: string;
+  status: QuoteStatus;
+  priceType: QuoteType;
+  price: number;
+  priceMax: number | null;
+  message: string;
+  available: string;
+  createdAt: string;
+};
+
+// What the customer sees on their request's page.
+export type CustomerJob = JobSummary & {
+  address: string;
+  accessNotes: string;
+  name: string;
+  phone: string;
+  requested: { slug: string; name: string } | null; // the business they asked for
+  matching: number; // businesses the request was sent to
+  quotes: (Quote & { business: QuoteBusiness; phone?: string })[]; // phone once booked
+};
+
+// What a business sees of a request.
+export type Lead = JobSummary & {
+  km?: number;
+  customerFirstName: string;
+  direct: boolean; // the customer asked for this business
+  myQuote: Quote | null;
+  quoteCount: number;
+  // Shared once the customer books this business.
+  contact: { name: string; phone: string; address: string; accessNotes: string } | null;
+};

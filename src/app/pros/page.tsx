@@ -12,7 +12,8 @@ export default function ProsPage() {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
       <h1 className="text-2xl font-semibold tracking-tight sm:text-4xl">Find a pro in {site.city}</h1>
       <p className="mt-2 text-ink-soft">
-        Repairs, cleaning, domestic workers, gardens and more. Every pro is ID-verified.
+        Repairs, cleaning, domestic workers, gardens and more. Every business is checked by our team before it&apos;s
+        listed.
       </p>
       <Suspense
         fallback={

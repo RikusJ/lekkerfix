@@ -5,7 +5,7 @@ export default function NotFound() {
     <div className="mx-auto max-w-xl px-4 py-24 text-center">
       <p className="text-sm font-semibold text-brand-600">404</p>
       <h1 className="mt-2 text-3xl font-semibold tracking-tight">We couldn&apos;t find that page</h1>
-      <p className="mt-3 text-ink-soft">The link may be old, or the pro may no longer be listed.</p>
+      <p className="mt-3 text-ink-soft">The link may be old or incomplete, or the business may no longer be listed.</p>
       <Link href="/" className="mt-8 inline-block rounded-full bg-ink px-6 py-3 font-semibold text-white">
         Back to home
       </Link>

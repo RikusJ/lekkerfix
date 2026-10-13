@@ -1,69 +1,117 @@
 # Fixora
 
-Fixora is "Fresha for home services": homeowners book vetted pros for everything a home needs, from plumbers and electricians to domestic workers, nannies, cleaners, builders, gardeners, pool technicians, security installers and movers. Pros run quotes, bookings, invoices and payments in one place.
+Fixora is "Fresha for home services": homeowners find and book checked local businesses for everything a home needs, from plumbers and electricians to domestic workers, nannies, cleaners, builders, gardeners, pool technicians, security installers and movers.
 
-This repository holds the customer website. It is a clickable prototype: services, pros, prices and reviews are sample data in `src/lib/catalog/`, jobs are saved in the browser's localStorage, and payments are simulated. No backend yet.
+Real businesses sign up, are approved by the Fixora team, and list their own services and prices. Customers search, book a listed service or post a request, compare quotes and book. Everything is stored in [Supabase](https://supabase.com) (Postgres and Supabase Auth).
 
-## What's in it
+## How it works
 
-| Page | Path |
-| --- | --- |
-| Home: search (what and where), emergency call-out, every service by group, domestic workers, fixed-price jobs, trust | `/` |
-| Job request: service, problem and photos, urgency, address, review | `/request` |
-| Your job: quotes arrive, accept and pay, booking status | `/jobs/[id]` |
-| Find a pro: search any service, near any suburb or address, emergency only; sort | `/pros` |
-| Pro profile: badges, fixed prices, where they work, reviews, request a quote | `/pros/[slug]` |
-| For pros: features, services, verification, pricing, apply to join | `/for-pros` |
+1. **A business signs up** at `/signup` with its name, main service, where it works from and how far it travels. It starts as *pending* and isn't shown on the site yet.
+2. **An admin reviews it** at `/admin/businesses`, ticks the checks they've confirmed (ID, background, licence, insurance) and approves it. Only confirmed checks are shown to customers.
+3. **The business adds its services and prices** at `/business/services`: a fixed price, a starting price, an hourly rate or quote only. Approved businesses and their services appear in search, on the home page and on their profile at `/pros/[slug]`.
+4. **A customer books or asks for quotes** at `/request`. Customers don't need an account: their request gets a private link (`/jobs/[id]`) where quotes appear. A request goes to every approved business that offers the service and travels to the customer's area, or only to the business they picked.
+5. **Businesses quote** from `/business`. When the customer accepts a quote, that business gets the customer's name, number and address, and the other quotes close. The customer pays the business directly; online payments aren't built yet.
 
-## Services
+## Pages
 
-Every service is live. They are grouped like this:
+| Who | What | Path |
+| --- | --- | --- |
+| Everyone | Home: search, services by group, listed services, newest businesses | `/` |
+| Everyone | Find a pro: any service, near any suburb or address | `/pros` |
+| Everyone | Business profile: services and prices, checks, areas covered | `/pros/[slug]` |
+| Customers | Ask for help: service, details and photos, when, where | `/request` |
+| Customers | Your request: quotes, accept, cancel, ask more pros | `/jobs/[id]` |
+| Businesses | Sign up, log in, reset password | `/signup`, `/login`, `/forgot-password` |
+| Businesses | Requests and quotes, services and prices, business profile | `/business` |
+| Admin | Approve and check businesses, edit service categories, see requests and accounts | `/admin` |
 
-| Group | Services |
-| --- | --- |
-| Repairs and trades | Plumbing, electrical, handyman, locksmith, appliance repair, roofing, painting, carpentry, tiling and flooring, glass and glazing, building and renovations, damp proofing and waterproofing |
-| Cleaning and home help | Domestic workers (maids and helpers), deep cleaning, carpet and upholstery cleaning, window cleaning, pest control, nannies and carers, pet care, odd jobs and errands |
-| Garden and outdoor | Garden services, pool services, tree felling, paving, boreholes and water tanks |
-| Installs and tech | Air conditioning, solar and backup power, gate and garage doors, security and CCTV, TV installation, gas installation |
-| Moving and removals | Removals, rubbish removal |
+## Set up (Windows PowerShell)
 
-The catalog lives in `src/lib/catalog/`:
+You need Node.js 20 or newer and a free Supabase account.
 
-- `index.ts`: the groups, plus `services` and `pros` gathered from the files below.
-- `repairs.ts`: repair and trade services and their sample pros.
-- `home.ts`: home help, outdoor, installs and moving, and their sample pros.
+### 1. Create the Supabase project
 
-Each service has a booking type (`callout`, `visit` or `quote`), search keywords (including common misspellings and local words such as "maid", "char" or "electrition"), common problems, fixed-price jobs and a "from" price. The shapes are in `src/lib/types.ts`. To add a service, add it to one of the catalog files with a unique slug and an icon key from `src/components/service-icon.tsx`.
+1. Go to [supabase.com/dashboard](https://supabase.com/dashboard) and create a new project. Pick the region closest to your customers and save the database password somewhere safe.
+2. In the project, open **SQL Editor**, click **New query**, and run the two files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
+
+   ```powershell
+   Get-Content supabase\migrations\20261012150000_initial_schema.sql -Raw | Set-Clipboard
+   ```
+
+   Paste it into the SQL Editor and click **Run**. Then do the same with the second file, which adds the service categories:
+
+   ```powershell
+   Get-Content supabase\migrations\20261012150100_service_categories.sql -Raw | Set-Clipboard
+   ```
+
+   Both are safe to run again later.
+3. Open **Authentication > URL Configuration**. Set **Site URL** to `http://localhost:3000` (your real domain once the site is live) and add `http://localhost:3000/**` under **Redirect URLs**.
+4. While you're testing, you can turn off **Confirm email** under **Authentication > Sign In / Providers > Email**, so a new business account can log in straight away. Turn it back on before you launch, and set up your own email sender under **Authentication > Emails > SMTP Settings**: Supabase's built-in sender only sends a few emails an hour.
+
+### 2. Connect the site to it
+
+```powershell
+Copy-Item .env.example .env.local
+notepad .env.local
+```
+
+Fill in the three values from **Project Settings > API Keys** and **Project Settings > Data API**, and save. `.env.local` is never committed. The secret key gives full access to the database, so keep it private.
+
+### 3. Install, create your admin account, and run
+
+```powershell
+npm install
+npm run create-admin
+npm run dev
+```
+
+`create-admin` asks for your email, name and a password, creates the account (or makes an existing account an admin) and confirms the email. Then open http://localhost:3000/login and log in: admins land on `/admin`.
+
+To make someone else an admin later, run `npm run create-admin` again with their email.
+
+## Who can see what
+
+- Row-level security is on for every table. Signed-out visitors can't read or write anything directly.
+- The public pages read approved businesses, active services and active categories on the server, with only public columns: never phone numbers, emails or admin notes.
+- Business owners edit their own business and services through their own session. Database triggers stop them changing their status, checks, admin notes or profile link.
+- Admins work through their own session, so the database itself checks they are an admin. Only cancelling a request and deleting an account use the secret key, after the site has checked.
+- Customer requests, photos and quotes are only reached through server code, which decides who sees what: a business sees requests it can quote on, and a customer's contact details and address only once their quote is accepted.
+- `SUPABASE_SECRET_KEY` is only used on the server and must never be put in a `NEXT_PUBLIC_` variable.
+
+## Not built yet
+
+- Online payments: customers pay businesses directly for now.
+- Email and SMS notifications about new requests, quotes and bookings. Customers keep their request's link; businesses check `/business`.
+- Reviews.
+- Photos are stored in the database, shrunk in the browser to under 400 KB each. Move them to Supabase Storage before traffic grows.
 
 ## Search
 
-The "What do you need?" box is free text, not a fixed list. As you type it suggests services, common problems ("geyser leaking"), fixed-price jobs and pros, and you can always search for exactly what you typed. Matching forgives typos and half-typed words, so "electrictions", "plumer" or "mayd" still find the right service, and extra words it doesn't know ("tap brake", "garden boy") don't stop a match. A need that fits no service is posted under "Odd jobs and errands", so anything can be requested. See `src/lib/search.ts` and `src/lib/fuzzy.ts`, and the box itself in `src/components/service-search.tsx`.
+The "What do you need?" box is free text, not a fixed list. As you type it suggests services, common problems ("geyser leaking"), businesses' own listed services and businesses by name, and you can always search for exactly what you typed. Matching forgives typos and half-typed words, so "electrictions", "plumer" or "mayd" still find the right service. A need that fits no service is posted under "Odd jobs and errands", so anything can be requested. See `src/lib/search.ts` and `src/lib/fuzzy.ts`, and the box itself in `src/components/service-search.tsx`.
+
+Service categories (name, keywords people type, common problems, booking type) are edited by admins at `/admin/services`, and start from the list in `supabase/migrations/20261012150100_service_categories.sql`.
 
 ## Locations
 
 The "Where?" box is free text too. It suggests:
 
-- Suburbs from a local list of about 110 places in the launch area (`src/lib/places.ts`), closest names first, with typos forgiven ("rondebsch"), other names ("CBD", "Stellies") and postal codes ("7700"). A typed address that names a suburb ("12 Main Road, Claremont") is placed in that suburb.
+- Suburbs from a local list of about 110 places in the launch area (`src/lib/places.ts`), closest names first, with typos forgiven ("rondebsch"), other names ("CBD", "Stellies") and postal codes ("7700").
 - Street addresses from [Photon](https://photon.komoot.io) (OpenStreetMap), limited to the launch area. If Photon is unreachable, suburb suggestions still work.
 - Your current location, from the browser.
 
-A picked location carries coordinates, so pros are sorted by real distance and filtered by how far each one travels. In production, swap Photon for Google Places (autocomplete plus place details); the geocoder settings are in `src/lib/config.ts`, and the box is `src/components/location-input.tsx`.
-
-Searches travel between pages in the URL (`q`, `service`, `loc`, `lat`, `lng`, `emergency`, `sort`), built and read in `src/lib/urls.ts`.
-
-## Run it
-
-```bash
-npm install
-npm run dev
-```
-
-Then open http://localhost:3000.
+A picked location carries coordinates, so businesses are sorted by real distance and filtered by how far each one travels. In production, swap Photon for Google Places; the geocoder settings are in `src/lib/config.ts`, and the box is `src/components/location-input.tsx`.
 
 ## Settings
 
-The launch city, currency and geocoder are placeholders in `src/lib/config.ts` (Cape Town, rand, Photon). Change them there and the site follows; suburbs are in `src/lib/places.ts` and sample services and pros in `src/lib/catalog/`.
+The launch city, currency and geocoder are placeholders in `src/lib/config.ts` (Cape Town, rand, Photon). Change them there and the site follows; suburbs are in `src/lib/places.ts`.
+
+## Code map
+
+- `supabase/migrations/`: tables, access rules, triggers and the starting service categories.
+- `src/lib/server/`: everything that talks to Supabase (`catalog.ts` for the public catalog, `auth.ts`, `jobs.ts` for requests and quotes, plus the dashboards' data).
+- `src/lib/supabase/`: the Supabase clients and environment settings. `src/proxy.ts` keeps sign-ins fresh.
+- `src/app/`: pages. `business/` and `admin/` are the dashboards.
 
 ## Stack
 
-Next.js 16 (App Router), TypeScript, Tailwind CSS 4, lucide-react icons. Planned next: Supabase (Postgres, auth, storage) for jobs and pros, Google Places for addresses, and Stripe Connect for payments and payouts.
+Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS 4, lucide-react icons, Supabase (Postgres and Auth).

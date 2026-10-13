@@ -1,0 +1,27 @@
+import type { ReactNode } from "react";
+import type { Metadata } from "next";
+import { Inbox, LayoutDashboard, Store, Tag } from "lucide-react";
+import { DashboardShell } from "@/components/dashboard-shell";
+
+export const metadata: Metadata = {
+  title: "Your business",
+  robots: { index: false },
+};
+
+// No session read here, so the menu shows straight away. Each page checks
+// who is signed in behind its loading.tsx.
+export default function BusinessLayout({ children }: { children: ReactNode }) {
+  return (
+    <DashboardShell
+      title="Your business"
+      nav={[
+        { href: "/business", label: "Overview", icon: <LayoutDashboard />, exact: true },
+        { href: "/business/requests", label: "Requests", icon: <Inbox /> },
+        { href: "/business/services", label: "Services", icon: <Tag /> },
+        { href: "/business/profile", label: "Profile", icon: <Store /> },
+      ]}
+    >
+      {children}
+    </DashboardShell>
+  );
+}
