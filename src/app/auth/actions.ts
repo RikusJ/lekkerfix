@@ -1,17 +1,17 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getCatalog } from "@/lib/server/catalog";
-import { safeNext } from "@/lib/server/auth";
-import { readBusinessFields } from "@/lib/server/business-form";
-import { insertBusiness } from "@/lib/server/businesses";
+import { site } from "@/lib/config";
+import { ADMIN_NOT_DELETABLE, deleteOwnAccount, getAccount, safeNext } from "@/lib/server/auth";
+import { CATALOG_TAG } from "@/lib/server/catalog";
 import { EMAIL, text, typedValues, type FormState } from "@/lib/server/form";
+import { MIN_PASSWORD, signUpWithBusiness } from "@/lib/server/signup";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { createSecretClient, createUserClient } from "@/lib/supabase/server";
+import { createUserClient } from "@/lib/supabase/server";
 
 const NOT_SET_UP = "Accounts aren't switched on yet: Supabase still needs to be connected (see README.md).";
-const MIN_PASSWORD = 8;
 
 // Where links in sign-up and password emails come back to.
 async function origin() {
@@ -44,53 +44,18 @@ export async function logIn(_: FormState, form: FormData): Promise<FormState> {
   redirect(safeNext(form.get("next"), profile?.role === "admin" ? "/admin" : "/business"));
 }
 
+// The same sign-up runs for the app's API, in src/lib/server/signup.ts.
 export async function signUpBusiness(_: FormState, form: FormData): Promise<FormState> {
   if (!isSupabaseConfigured()) return { error: NOT_SET_UP };
-  const catalog = await getCatalog();
   const email = text(form, "email", 200).toLowerCase();
   form.set("email", email);
-  const { fields, errors } = readBusinessFields(form, catalog);
-  if (!EMAIL.test(email)) errors.email = "Add the email address you'll log in with.";
-  if (password(form).length < MIN_PASSWORD) errors.password = `Use at least ${MIN_PASSWORD} characters.`;
   const values = typedValues(form);
-  if (Object.keys(errors).length) return { error: "Please check the highlighted fields.", fields: errors, values };
 
   const supabase = await createUserClient();
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password: password(form),
-    options: {
-      data: { full_name: fields.contact_name },
-      emailRedirectTo: `${await origin()}/auth/callback?next=/business`,
-    },
-  });
-  if (error) {
-    if (error.code === "user_already_exists" || error.code === "email_exists") {
-      return { error: "There's already an account with this email. Log in instead.", values };
-    }
-    if (error.code === "weak_password") return { error: error.message, fields: { password: error.message }, values };
-    if (error.status === 429) return { error: "Too many sign-ups from here. Wait a minute and try again.", values };
-    return { error: `We couldn't create your account: ${error.message}`, values };
-  }
-  // With email confirmation on, an email that's already registered comes
-  // back as a user with no identities instead of an error.
-  const user = data.user;
-  if (!user || user.identities?.length === 0) {
-    return { error: "There's already an account with this email. Log in instead.", values };
-  }
+  const result = await signUpWithBusiness(supabase, form, `${await origin()}/auth/callback?next=/business`);
+  if ("error" in result) return { error: result.error, fields: result.fields, values };
 
-  // The account may not have a session until the email is confirmed, so
-  // the business is created with the secret key.
-  const db = createSecretClient();
-  const created = await insertBusiness(db, user.id, fields);
-  if (created.error) {
-    // Leave no half-made account behind, so they can simply try again.
-    await db.auth.admin.deleteUser(user.id);
-    if (data.session) await supabase.auth.signOut();
-    return { error: `We couldn't save your business: ${created.error.message}`, values };
-  }
-
-  if (data.session) redirect("/business?welcome=1");
+  if (result.session) redirect("/business?welcome=1");
   redirect(`/signup/check-email?email=${encodeURIComponent(email)}`);
 }
 
@@ -131,4 +96,23 @@ export async function logOut() {
     await supabase.auth.signOut();
   }
   redirect("/");
+}
+
+// Deletes the signed-in person's own account (see /account/delete), then
+// signs them out and sends them home.
+export async function deleteMyAccount(_: FormState, form: FormData): Promise<FormState> {
+  if (!isSupabaseConfigured()) return { error: NOT_SET_UP };
+  const account = await getAccount();
+  if (!account) return { error: "You've been logged out. Log in again to delete your account." };
+  if (text(form, "confirm", 20) !== "DELETE") return { error: "Type DELETE in capital letters to confirm." };
+  try {
+    if (!(await deleteOwnAccount(account))) return { error: ADMIN_NOT_DELETABLE };
+  } catch (error) {
+    console.error(error);
+    return { error: `We couldn't delete your account. Please try again, or email ${site.supportEmail}.` };
+  }
+  updateTag(CATALOG_TAG);
+  // The login is gone, so this only clears the session cookies.
+  await (await createUserClient()).auth.signOut();
+  redirect("/?notice=account-deleted");
 }

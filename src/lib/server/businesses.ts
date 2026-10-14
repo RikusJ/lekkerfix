@@ -73,7 +73,9 @@ export function toOwnBusiness(row: OwnBusinessRow): OwnBusiness {
 
 export const OWN_LISTING_COLUMNS = `${LISTING_COLUMNS}, active, position`;
 
-export function toOwnListing(row: ListingRow & { active: boolean; position: number }): OwnListing {
+export type OwnListingRow = ListingRow & { active: boolean; position: number };
+
+export function toOwnListing(row: OwnListingRow): OwnListing {
   return { ...toListing(row), active: row.active, position: row.position };
 }
 
@@ -108,7 +110,8 @@ export type BusinessFields = {
 };
 
 // Creates a business with a web address made from its name, adding a
-// number when the name is taken ("mokoena-plumbing-2").
+// number when the name is taken ("mokoena-plumbing-2"). Sign-up passes the
+// secret key's client; setting up a business later passes the owner's own.
 export async function insertBusiness(db: SupabaseClient, ownerId: string, fields: BusinessFields) {
   const base = slugify(fields.name);
   const color = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
@@ -118,12 +121,22 @@ export async function insertBusiness(db: SupabaseClient, ownerId: string, fields
     const { data, error } = await db
       .from("businesses")
       .insert({ ...fields, owner_id: ownerId, slug, color })
-      .select("id, slug")
+      .select(OWN_BUSINESS_COLUMNS)
       .single();
-    if (!error) return { business: data as { id: string; slug: string }, error: null };
+    if (!error) return { business: toOwnBusiness(data as unknown as OwnBusinessRow), error: null };
     // Another business has this address: try the next one. Any other
     // problem, including this owner already having a business, stops here.
     if (error.code !== "23505" || !/slug/.test(error.message)) return { business: null, error };
   }
   return { business: null, error: { message: "Couldn't find a free web address for this business name." } };
+}
+
+// Saves an owner's changes to their business, as the owner: database
+// triggers keep the status, checks and web address as they were. The
+// business is null when row level security hides it from this person.
+export async function updateBusiness(db: SupabaseClient, businessId: string, fields: BusinessFields) {
+  const { data, error } = await db.from("businesses").update({ ...fields }).eq("id", businessId).select(OWN_BUSINESS_COLUMNS);
+  if (error) return { business: null, error };
+  const row = (data as unknown as OwnBusinessRow[] | null)?.[0];
+  return { business: row ? toOwnBusiness(row) : null, error: null };
 }

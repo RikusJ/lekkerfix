@@ -4,9 +4,11 @@ import { Trash2 } from "lucide-react";
 import { DashboardHeading, Panel } from "@/components/dashboard-shell";
 import { getService } from "@/lib/data";
 import { requireAccount } from "@/lib/server/auth";
-import { listingValues, ownListing } from "@/lib/server/business-dashboard";
+import { listingValues } from "@/lib/server/business-dashboard";
 import { getCatalog } from "@/lib/server/catalog";
 import { isUuid } from "@/lib/server/jobs";
+import { ownListing } from "@/lib/server/listings";
+import { createUserClient } from "@/lib/supabase/server";
 import { deleteListing } from "../../actions";
 import { BackLink } from "../../back-link";
 import { SetupBusiness } from "../../setup-business";
@@ -25,7 +27,7 @@ export default async function EditServicePage({ params }: Props) {
   if (!business) return <SetupBusiness account={account} />;
   if (!isUuid(id)) notFound();
 
-  const [catalog, listing] = await Promise.all([getCatalog(), ownListing(business.id, id)]);
+  const [catalog, listing] = await Promise.all([getCatalog(), ownListing(await createUserClient(), business.id, id)]);
   if (!listing) notFound();
   const examples = listingExamples(getService(catalog, business.service));
 

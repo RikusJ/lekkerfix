@@ -549,16 +549,19 @@ export async function saveQuote(business: OwnBusiness, jobId: string, input: Quo
   return null;
 }
 
+// False when there was no unanswered quote to withdraw.
 export async function withdrawQuote(business: OwnBusiness, jobId: string) {
-  if (business.status !== "approved" || !isUuid(jobId)) return;
+  if (business.status !== "approved" || !isUuid(jobId)) return false;
   const db = createSecretClient();
-  const { error } = await db
+  const { data, error } = await db
     .from("quotes")
     .update({ status: "withdrawn" })
     .eq("job_id", jobId)
     .eq("business_id", business.id)
-    .eq("status", "sent");
+    .eq("status", "sent")
+    .select("id");
   if (error) fail("Couldn't withdraw the quote", error);
+  return (data ?? []).length > 0;
 }
 
 // The booked business marks the work as finished.

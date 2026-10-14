@@ -3,6 +3,7 @@
 import { useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Camera, Check, Info, MapPin, Siren, X } from "lucide-react";
+import type { RequestInput } from "@/lib/api/contract";
 import {
   businessOf,
   getBusiness,
@@ -40,7 +41,7 @@ import { useCatalog } from "@/components/catalog-provider";
 import { ServiceIcon } from "@/components/service-icon";
 import { ServiceSearch, type ServiceSearchValue } from "@/components/service-search";
 import { LocationInput } from "@/components/location-input";
-import { submitRequest, type RequestInput } from "./actions";
+import { submitRequest } from "./actions";
 
 const steps = ["Service", "Details", "When", "Where", "Check"] as const;
 

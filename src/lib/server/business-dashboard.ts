@@ -1,45 +1,13 @@
 import "server-only";
 import { getService } from "@/lib/data";
 import { isPriceType, isQuoteType } from "@/lib/prices";
-import { createUserClient } from "@/lib/supabase/server";
 import type { Catalog, OwnBusiness, OwnListing, PriceType, QuoteType } from "@/lib/types";
-import { OWN_LISTING_COLUMNS, toOwnListing } from "./businesses";
-import type { ListingRow } from "./catalog";
-import { checked, int, text } from "./form";
+import { checked, int, text, type Fields } from "./form";
 import type { QuoteInput } from "./jobs";
 
-// Data and form checks for the business dashboard (src/app/business).
-
-// Enough for a full price list, small enough to keep pages quick.
-export const MAX_LISTINGS = 30;
-
-type OwnListingRow = ListingRow & { active: boolean; position: number };
-
-// Every listing of the signed-in owner's business, hidden ones included.
-// Runs as the owner, so row level security applies.
-export async function ownListings(businessId: string): Promise<OwnListing[]> {
-  const db = await createUserClient();
-  const { data, error } = await db
-    .from("listings")
-    .select(OWN_LISTING_COLUMNS)
-    .eq("business_id", businessId)
-    .order("position")
-    .order("created_at");
-  if (error) throw new Error(`Couldn't load your services: ${error.message}`);
-  return ((data ?? []) as unknown as OwnListingRow[]).map(toOwnListing);
-}
-
-export async function ownListing(businessId: string, id: string): Promise<OwnListing | null> {
-  const db = await createUserClient();
-  const { data, error } = await db
-    .from("listings")
-    .select(OWN_LISTING_COLUMNS)
-    .eq("business_id", businessId)
-    .eq("id", id)
-    .maybeSingle();
-  if (error) throw new Error(`Couldn't load this service: ${error.message}`);
-  return data ? toOwnListing(data as unknown as OwnListingRow) : null;
-}
+// Form values and form checks for the business dashboard (src/app/business).
+// The checks also read the app's JSON (src/app/api/v1). Listings themselves
+// are read and changed in listings.ts.
 
 // A business's details as form values, named like the form's fields.
 export function businessValues(business: OwnBusiness): Record<string, string> {
@@ -84,8 +52,8 @@ export type ListingFields = {
   active: boolean;
 };
 
-// Reads and checks the add or edit service form.
-export function readListingFields(form: FormData, catalog: Catalog) {
+// Reads and checks the add or edit service form, or the app's ListingInput.
+export function readListingFields(form: Fields, catalog: Catalog) {
   const errors: Record<string, string> = {};
   const category = text(form, "service", 60);
   const name = text(form, "name", 80);
@@ -112,8 +80,8 @@ export function readListingFields(form: FormData, catalog: Catalog) {
   return { fields, errors };
 }
 
-// Reads and checks the quote form.
-export function readQuoteInput(form: FormData) {
+// Reads and checks the quote form, or the app's QuoteInput.
+export function readQuoteInput(form: Fields) {
   const errors: Record<string, string> = {};
   const type = text(form, "priceType", 20);
   const priceType: QuoteType = isQuoteType(type) ? type : "fixed";

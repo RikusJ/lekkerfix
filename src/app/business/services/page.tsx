@@ -6,8 +6,9 @@ import { FormMessage } from "@/components/form";
 import { getService } from "@/lib/data";
 import { listingPrice, priceTypeOptions } from "@/lib/prices";
 import { requireAccount } from "@/lib/server/auth";
-import { MAX_LISTINGS, ownListings } from "@/lib/server/business-dashboard";
 import { getCatalog } from "@/lib/server/catalog";
+import { MAX_LISTINGS, ownListings } from "@/lib/server/listings";
+import { createUserClient } from "@/lib/supabase/server";
 import type { OwnListing, Service } from "@/lib/types";
 import { deleteListing, moveListing, setListingActive } from "../actions";
 import { SetupBusiness } from "../setup-business";
@@ -30,7 +31,11 @@ export default async function ServicesPage({ searchParams }: Props) {
   const business = account.business;
   if (!business) return <SetupBusiness account={account} />;
 
-  const [params, catalog, listings] = await Promise.all([searchParams, getCatalog(), ownListings(business.id)]);
+  const [params, catalog, listings] = await Promise.all([
+    searchParams,
+    getCatalog(),
+    ownListings(await createUserClient(), business.id),
+  ]);
   const services = new Map(catalog.services.map((s) => [s.slug, s]));
   const done =
     typeof params.done === "string" && Object.hasOwn(doneMessages, params.done) ? doneMessages[params.done] : undefined;

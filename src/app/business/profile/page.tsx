@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { BadgeCheck, Circle, CircleCheck, IdCard, ShieldCheck, UserCheck, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Circle, CircleCheck, IdCard, ShieldCheck, Trash2, UserCheck, type LucideIcon } from "lucide-react";
 import { DashboardHeading, Panel } from "@/components/dashboard-shell";
 import { SetupNotice } from "@/components/setup-notice";
 import { site } from "@/lib/config";
@@ -10,6 +10,7 @@ import { getCatalog } from "@/lib/server/catalog";
 import type { BusinessChecks, OwnBusiness } from "@/lib/types";
 import { BusinessForm } from "../business-form";
 import { SetupBusiness } from "../setup-business";
+import { smallButton } from "../styles";
 
 export const metadata: Metadata = { title: "Business profile" };
 
@@ -101,6 +102,16 @@ export default async function BusinessProfilePage() {
           </Panel>
         </aside>
       </div>
+
+      <Panel className="mt-6">
+        <h2 className="text-lg font-semibold">Delete my account</h2>
+        <p className="mt-1 text-sm text-ink-soft">
+          Removes your login, this business, its services and your quotes. It can&apos;t be undone.
+        </p>
+        <Link href="/account/delete" className={`mt-4 ${smallButton} text-red-700 ring-1 ring-red-200 hover:bg-red-50`}>
+          <Trash2 /> Delete my account
+        </Link>
+      </Panel>
     </>
   );
 }

@@ -1,0 +1,143 @@
+import "server-only";
+import type { RequestInput } from "@/lib/api/contract";
+import { getBusiness, getService, offers } from "@/lib/data";
+import { isFrequency, isUrgency, timeframeOptions, timeWindows, urgencyOptions } from "@/lib/jobs";
+import { locationFromText } from "@/lib/places";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import type { Urgency, VisitFrequency } from "@/lib/types";
+import { getCatalog } from "./catalog";
+import { bookableListing, createJob, type NewJob } from "./jobs";
+
+// A customer's new request, from the website's form or the app. Everything
+// is checked again here: both run on the customer's device, so none of it
+// can be trusted as is.
+
+const MAX_PHOTOS = 6;
+const MAX_PHOTO_CHARS = 400_000;
+const PHOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
+function clean(value: unknown, max: number) {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+function coordinate(value: unknown, limit: number) {
+  return typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= limit ? value : undefined;
+}
+
+// The first sentence of what they wrote, as a title for the request.
+function firstSentence(text: string) {
+  const first = text.trim().split("\n")[0] ?? "";
+  const line = (first.match(/^[^.!?]+/)?.[0] ?? first).trim();
+  return line.length > 70 ? `${line.slice(0, 67).trimEnd()}...` : line;
+}
+
+// Today in the launch city (UTC+2), as YYYY-MM-DD.
+function localToday() {
+  return new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+// The new request's id, or what to tell the customer, with the HTTP status
+// the app's API answers with.
+export type CreateRequestResult = { id: string } | { error: string; status: 400 | 500 | 503 };
+
+export async function createRequest(input: RequestInput): Promise<CreateRequestResult> {
+  const invalid = (error: string) => ({ error, status: 400 as const });
+  if (!isSupabaseConfigured()) {
+    return { error: "Requests can't be sent yet: Supabase still needs to be connected (see README.md).", status: 503 };
+  }
+  const catalog = await getCatalog();
+  const service = getService(catalog, clean(input.service, 60));
+  if (!service) return invalid("Choose a service first.");
+
+  // A listing must still be on offer, from a listed business, for this service.
+  const listingId = clean(input.listing, 40);
+  const listing = listingId ? await bookableListing(listingId) : null;
+  const listingBusiness = listing ? catalog.businesses.find((b) => b.id === listing.businessId) : undefined;
+  if (listingId && (!listing || !listingBusiness || listing.service !== service.slug)) {
+    return invalid("That service is no longer listed. Go back and choose another, or describe what you need.");
+  }
+  const asked = listingBusiness ?? getBusiness(catalog, clean(input.pro, 80));
+  const business = asked && offers(asked, service.slug) ? asked : undefined;
+
+  const problem = clean(input.problem, 120);
+  const description = clean(input.description, 4000);
+  const chosen = problem && !/^something else/i.test(problem) ? problem : "";
+  const title = (listing?.name ?? (chosen || firstSentence(description))).slice(0, 120);
+  if (!title) return invalid("Tell us a little about what you need.");
+
+  let urgency: Urgency | null = null;
+  let timeWindow = "";
+  let visit: NewJob["visit"] = null;
+  if (service.booking === "visit") {
+    const v = input.visit;
+    const frequency = v?.frequency;
+    const date = clean(v?.date, 10);
+    const hours = typeof v?.hours === "number" && Number.isFinite(v.hours) ? Math.round(v.hours * 2) / 2 : 0;
+    if (!isFrequency(frequency) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || hours <= 0 || hours > 24) {
+      return invalid("Choose when they should come.");
+    }
+    if (date < localToday()) return invalid("Pick a date from today onwards.");
+    visit = { frequency: frequency as VisitFrequency, date, hours };
+  } else {
+    const choices = service.booking === "quote" ? timeframeOptions : urgencyOptions;
+    const wanted = input.urgency;
+    if (!isUrgency(wanted) || !choices.some((u) => u.value === wanted)) return invalid("Choose how soon you need it.");
+    if (wanted === "emergency" && !service.emergency) return invalid("This service doesn't take emergency call-outs.");
+    urgency = wanted;
+    const window = clean(input.timeWindow, 60);
+    timeWindow = urgency === "emergency" ? "" : timeWindows.includes(window) ? window : timeWindows[1];
+  }
+
+  const label = clean(input.location?.label, 200);
+  const lat = coordinate(input.location?.lat, 90);
+  const lng = coordinate(input.location?.lng, 180);
+  const location = lat !== undefined && lng !== undefined ? { label, lat, lng } : (locationFromText(label) ?? { label });
+  const address = clean(input.address, 200);
+  const name = clean(input.name, 80);
+  const phone = clean(input.phone, 30);
+  if (!label) return invalid("Add your suburb or area.");
+  if (!address) return invalid("Add your street address. Only the pro you book sees it.");
+  if (!name) return invalid("Add your name.");
+  if (phone.replace(/\D/g, "").length < 9) return invalid("Add a mobile number the pro can reach you on.");
+
+  // The website and the app shrink photos before sending them, so one that
+  // is too big or not a picture means something went wrong on the way.
+  const photos = Array.isArray(input.photos) ? (input.photos as unknown[]) : [];
+  const usable = (p: unknown): p is string => typeof p === "string" && p.length <= MAX_PHOTO_CHARS && PHOTO.test(p);
+  if (photos.length > MAX_PHOTOS) return invalid(`Add up to ${MAX_PHOTOS} photos.`);
+  if (!photos.every(usable)) return invalid("One of the photos is too big or isn't a JPG or PNG. Remove it and try again.");
+
+  try {
+    const id = await createJob({
+      category: service.slug,
+      title,
+      problem: chosen,
+      // A one-line description already is the title.
+      description: description === title ? "" : description,
+      listing: listing
+        ? {
+            id: listing.id,
+            businessId: listing.businessId,
+            name: listing.name,
+            price: listing.price,
+            priceType: listing.priceType,
+            duration: listing.duration,
+          }
+        : null,
+      businessId: business?.id ?? null,
+      urgency,
+      timeWindow,
+      visit,
+      location,
+      address,
+      accessNotes: clean(input.accessNotes, 400),
+      name,
+      phone,
+      photos,
+    });
+    return { id };
+  } catch (error) {
+    console.error(error);
+    return { error: "We couldn't send your request. Please try again in a moment.", status: 500 };
+  }
+}

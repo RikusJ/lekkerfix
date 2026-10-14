@@ -5,9 +5,10 @@ import { Panel } from "@/components/dashboard-shell";
 import { site } from "@/lib/config";
 import { getService } from "@/lib/data";
 import { requireAccount } from "@/lib/server/auth";
-import { ownListings } from "@/lib/server/business-dashboard";
 import { getCatalog } from "@/lib/server/catalog";
 import { leadsFor } from "@/lib/server/jobs";
+import { ownListings } from "@/lib/server/listings";
+import { createUserClient } from "@/lib/supabase/server";
 import type { OwnBusiness, OwnListing } from "@/lib/types";
 import { LeadList } from "./lead-card";
 import { SetupBusiness } from "./setup-business";
@@ -25,7 +26,7 @@ export default async function BusinessOverviewPage({ searchParams }: Props) {
   const [params, catalog, listings, leads] = await Promise.all([
     searchParams,
     getCatalog(),
-    ownListings(business.id),
+    ownListings(await createUserClient(), business.id),
     business.status === "approved" ? leadsFor(business) : null,
   ]);
   const service = getService(catalog, business.service);
