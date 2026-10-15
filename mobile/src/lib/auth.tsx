@@ -5,10 +5,12 @@
 //   const { session, account, loading, signIn, signOut } = useAuth();
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as WebBrowser from "expo-web-browser";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import type { Account } from "@shared/types";
 import { ApiError, OFFLINE_MESSAGE, api, errorMessage, setUnauthorizedHandler } from "./api";
-import { API_URL } from "./env";
+import { siteUrl } from "./env";
+import { colors } from "./theme";
 import { AUTH_STORAGE_KEY, supabase } from "./supabase";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -31,9 +33,10 @@ type AuthValue = {
   refreshAccount: () => Promise<Account | null>;
   // For sign-up: POST /signup returns the new session's tokens.
   setSessionFromTokens: (tokens: Tokens) => Promise<Account | null>;
-  // Emails a link to choose a new password, which opens the website.
-  // Resolves to the message to show; throws an ApiError.
-  resetPassword: (email: string) => Promise<string>;
+  // Opens the website's "Forgot your password?" page in a browser tab. The
+  // reset has to start in the browser: the website finishes it there
+  // (PKCE), so a reset asked for from the app itself couldn't be completed.
+  openPasswordReset: () => Promise<void>;
   // DELETE /me, then signs the phone out. Throws an ApiError.
   deleteAccount: () => Promise<void>;
 };
@@ -153,16 +156,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadAccount],
   );
 
-  const resetPassword = useCallback(async (email: string) => {
-    const address = email.trim().toLowerCase();
-    if (!EMAIL.test(address)) throw new ApiError(400, "Enter the email address you log in with.");
-    const { error } = await supabase.auth.resetPasswordForEmail(address, {
-      redirectTo: `${API_URL}/auth/callback?next=/account/password`,
-    });
-    if (error && isAuthRetryableFetchError(error)) throw new ApiError(0, OFFLINE_MESSAGE);
-    if (error?.status === 429) throw new ApiError(429, "Too many emails sent. Wait a few minutes and try again.");
-    // Same answer whether or not the account exists, like the website.
-    return `If there's an account for ${address}, we've emailed it a link to choose a new password.`;
+  const openPasswordReset = useCallback(async () => {
+    await WebBrowser.openBrowserAsync(siteUrl("/forgot-password"), { toolbarColor: colors.white, controlsColor: colors.brand600 });
   }, []);
 
   const deleteAccount = useCallback(async () => {
@@ -180,7 +175,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut: signOutLocally,
       refreshAccount,
       setSessionFromTokens,
-      resetPassword,
+      openPasswordReset,
       deleteAccount,
     }),
     [
@@ -193,7 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOutLocally,
       refreshAccount,
       setSessionFromTokens,
-      resetPassword,
+      openPasswordReset,
       deleteAccount,
     ],
   );

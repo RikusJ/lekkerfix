@@ -54,6 +54,11 @@ export async function signUpWithBusiness(
   // the business is created with the secret key.
   const db = createSecretClient();
   const created = await insertBusiness(db, user.id, fields);
+  // Signing up again before confirming the email: Supabase sends the link
+  // again, and the business from the first time is still there. Keep both.
+  if (created.error && "code" in created.error && created.error.code === "23505" && /owner/.test(created.error.message)) {
+    return { email, session: data.session };
+  }
   if (created.error) {
     // Leave no half-made account behind, so they can simply try again.
     await db.auth.admin.deleteUser(user.id);

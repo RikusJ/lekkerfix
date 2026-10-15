@@ -1,0 +1,51 @@
+// The app's screens and the links between them (expo-router paths). The
+// search params match the website's (src/lib/urls.ts), so a search or
+// request can be passed between screens the same way:
+//
+//   router.push(findHref({ q, service, location }));
+//   router.push(requestHref({ service, pro, location }));   // from @shared/urls: "/request?..." is the app's path too
+//   const location = readLocation(searchParams(useLocalSearchParams()));
+import { prosHref, type ProsQuery } from "@shared/urls";
+import type { Catalog } from "@shared/types";
+
+export { readLocation, requestHref, type ProsQuery, type RequestQuery } from "@shared/urls";
+
+// The "Find a pro" tab with a search: q, service, loc/lat/lng, emergency, sort.
+export function findHref(query: ProsQuery = {}, catalog?: Catalog) {
+  return prosHref(query, catalog).replace(/^\/pros/, "/find");
+}
+
+export const proHref = (slug: string) => `/pros/${encodeURIComponent(slug)}`;
+// A customer's request (the website's /jobs/[id]).
+export const jobHref = (id: string) => `/jobs/${encodeURIComponent(id)}`;
+
+export const businessHref = {
+  home: "/business", // the business tab
+  login: "/business/login",
+  signup: "/business/signup",
+  forgotPassword: "/business/forgot-password",
+  lead: (id: string) => `/business/leads/${encodeURIComponent(id)}`,
+  services: "/business/services",
+  newService: "/business/services/new",
+  service: (id: string) => `/business/services/${encodeURIComponent(id)}`,
+  profile: "/business/profile",
+  account: "/business/account",
+} as const;
+
+type Params = Record<string, string | string[] | undefined>;
+
+// useLocalSearchParams() as URLSearchParams, for readLocation() and the like.
+export function searchParams(params: Params) {
+  const out = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) value.forEach((v) => out.append(key, v));
+    else if (value !== undefined) out.set(key, value);
+  }
+  return out;
+}
+
+// One search param as a string ("" when missing): expo-router gives an
+// array when a param is repeated.
+export function param(value: string | string[] | undefined) {
+  return (Array.isArray(value) ? value[0] : value) ?? "";
+}

@@ -23,6 +23,7 @@ Real businesses sign up, are approved by the Fixora team, and list their own ser
 | Customers | Your request: quotes, accept, cancel, ask more pros | `/jobs/[id]` |
 | Businesses | Sign up, log in, reset password | `/signup`, `/login`, `/forgot-password` |
 | Businesses | Requests and quotes, services and prices, business profile | `/business` |
+| Businesses | Delete their account (also in the app) | `/account/delete` |
 | Admin | Approve and check businesses, edit service categories, see requests and accounts | `/admin` |
 
 ## Set up (Windows PowerShell)
@@ -78,6 +79,14 @@ To make someone else an admin later, run `npm run create-admin` again with their
 - Customer requests, photos and quotes are only reached through server code, which decides who sees what: a business sees requests it can quote on, and a customer's contact details and address only once their quote is accepted.
 - `SUPABASE_SECRET_KEY` is only used on the server and must never be put in a `NEXT_PUBLIC_` variable.
 
+## The app's API
+
+The Android app (`mobile/`) talks to the website through a JSON API under `/api/v1`. `src/lib/api/contract.ts` lists every endpoint with what it takes and returns. It runs the same checks and changes as the website's forms, from the same code in `src/lib/server/`.
+
+- Customers need no account, as on the website: a request's id is its private link.
+- Business endpoints need `Authorization: Bearer <access token>` from the app's Supabase sign-in. They act as that person, so row level security applies. The API never reads cookies, so it allows calls from any origin (CORS).
+- `DELETE /api/v1/me` deletes the signed-in account with its business, services and quotes, like `/account/delete` on the website. Google Play asks for both.
+
 ## Not built yet
 
 - Online payments: customers pay businesses directly for now.
@@ -111,6 +120,7 @@ The launch city, currency and geocoder are placeholders in `src/lib/config.ts` (
 - `src/lib/server/`: everything that talks to Supabase (`catalog.ts` for the public catalog, `auth.ts`, `jobs.ts` for requests and quotes, plus the dashboards' data).
 - `src/lib/supabase/`: the Supabase clients and environment settings. `src/proxy.ts` keeps sign-ins fresh.
 - `src/app/`: pages. `business/` and `admin/` are the dashboards.
+- `src/app/api/v1/`: the JSON API the Android app uses, described in `src/lib/api/contract.ts`.
 
 ## Stack
 
