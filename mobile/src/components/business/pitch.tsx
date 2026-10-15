@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { ArrowRight, BadgeCheck, FileText, Inbox, Link2, Phone, Tags, type LucideIcon } from "lucide-react-native";
 import { site } from "@shared/config";
+import { PrivacyLink } from "@/components/privacy-link";
 import { Button, Card, Screen, Text } from "@/components/ui";
 import { businessHref } from "@/lib/routes";
 import { colors, radii } from "@/lib/theme";
@@ -117,6 +118,9 @@ export function Pitch({ flash }: { flash: Flash | null }) {
         <Button variant="secondary" onPress={() => router.push(businessHref.login)} fullWidth>
           Log in
         </Button>
+        <Text size="xs" color="inkSoft" align="center">
+          How we handle your details: <PrivacyLink size="xs" />.
+        </Text>
       </View>
     </Screen>
   );

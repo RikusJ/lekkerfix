@@ -121,7 +121,7 @@ export default async function RequestPage({ params }: Props) {
           <Booked lead={lead} contact={lead.contact} />
         ) : canQuote ? (
           <QuotePanel
-            jobId={lead.id}
+            leadId={lead.id}
             quote={lead.myQuote}
             customer={customer}
             initial={quoteDefaults(lead, booking)}
@@ -232,7 +232,7 @@ function Booked({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["cont
       </dl>
       {!done && (
         <form action={markJobDone} className="mt-5">
-          <input type="hidden" name="jobId" value={lead.id} />
+          <input type="hidden" name="leadId" value={lead.id} />
           <SubmitButton pendingText="Saving…">Mark as done</SubmitButton>
         </form>
       )}

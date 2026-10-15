@@ -42,6 +42,7 @@ export async function SiteFooter() {
         <FooterCol title="Company">
           <Link href="/#trust">How we vet pros</Link>
           <a href={`mailto:${site.supportEmail}`}>Contact us</a>
+          <Link href="/privacy">Privacy policy</Link>
         </FooterCol>
       </div>
       <div className="border-t border-white/10">

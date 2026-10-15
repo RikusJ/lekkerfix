@@ -10,8 +10,8 @@ import { getCustomerJob } from "@/lib/server/jobs";
 
 export const NOT_FOUND = "We can't find that request.";
 
-export async function customerJob(id: string) {
-  return getCustomerJob(id, await getCatalog());
+export async function customerJob(id: string, withPhotos = true) {
+  return getCustomerJob(id, await getCatalog(), withPhotos);
 }
 
 // A change the customer makes, answered with the request as it is now.
@@ -20,7 +20,7 @@ export async function customerJob(id: string) {
 export function jobChange(stale: string, change: (id: string, request: NextRequest) => Promise<boolean | Response>) {
   return handler(async (request, context: IdContext) => {
     const id = await pathId(context, NOT_FOUND);
-    if (!(await customerJob(id))) return fail(404, NOT_FOUND);
+    if (!(await customerJob(id, false))) return fail(404, NOT_FOUND);
     const changed = await change(id, request);
     if (changed instanceof Response) return changed;
     if (!changed) return fail(409, stale);

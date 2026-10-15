@@ -11,7 +11,8 @@
 //   current access token.
 // - Customers don't have accounts: a request's id is its private link, the
 //   same as /jobs/[id] on the website. The app keeps the ids of requests made
-//   on the phone.
+//   on the phone. Businesses see a request as a Lead with an id of its own.
+// - Sending a request or signing up too often answers 429.
 
 import type {
   Account,
@@ -39,7 +40,7 @@ export type CatalogResponse = Catalog;
 
 // --- Customer requests (no account; the id is the private link) -----------------
 
-// POST /api/v1/requests -> 201 CreatedRequest
+// POST /api/v1/requests -> 201 CreatedRequest (429 after too many)
 export type RequestInput = {
   service: string; // category slug
   listing?: string; // listing id, when booking a listed service
@@ -55,10 +56,15 @@ export type RequestInput = {
   accessNotes: string;
   name: string;
   phone: string;
+  // Optional: a new random uuid for each request. Sending again with the
+  // same key (after a lost answer) returns the first request's id instead
+  // of making a second one.
+  key?: string;
 };
 export type CreatedRequest = { id: string };
 
 // GET /api/v1/requests/:id -> CustomerJob
+//   ?photos=0 leaves out the photos (photos: []), for checking for news.
 // POST /api/v1/requests/:id/accept { quoteId } -> CustomerJob (409 when it can't be accepted any more)
 // POST /api/v1/requests/:id/cancel -> CustomerJob (409 when it can't be cancelled any more)
 // POST /api/v1/requests/:id/ask-everyone -> CustomerJob (409 when no longer open)
@@ -86,7 +92,7 @@ export type BusinessInput = {
   emergency?: boolean;
 };
 
-// POST /api/v1/signup -> 201 SignupResult
+// POST /api/v1/signup -> 201 SignupResult (429 after too many)
 // Creates the login and the (pending) business together, like /signup.
 export type SignupInput = BusinessInput & { email: string; password: string };
 export type SignupResult = {

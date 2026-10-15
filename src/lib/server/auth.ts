@@ -38,17 +38,19 @@ export const getAccount = cache(async (): Promise<Account | null> => {
 });
 
 // The person behind an access token sent by the app (src/app/api/v1), read
-// exactly as getAccount reads a cookie session, with a client that acts as
-// them. Null when the token is missing, expired, signed out or not real.
+// as getAccount reads a cookie session, with a client that acts as them.
+// Null when the token is missing, expired, signed out or not real. Asks
+// Supabase Auth every time (getUser, not getClaims), so a token stops
+// working as soon as its owner logs out or changes their password.
 export async function getAccountFromToken(token: string) {
   if (!token || !isSupabaseConfigured()) return null;
   const db = createTokenClient(token);
-  const { data, error } = await db.auth.getClaims(token);
+  const { data, error } = await db.auth.getUser(token);
   // Supabase being unreachable isn't a reason to log the app out.
   if (error && (isAuthRetryableFetchError(error) || (error.status ?? 0) >= 500)) throw error;
-  const id = data?.claims?.sub;
-  if (!id) return null;
-  const { account, profile, error: readError } = await readAccount(db, id, data.claims.email);
+  const user = data?.user;
+  if (!user) return null;
+  const { account, profile, error: readError } = await readAccount(db, user.id, user.email);
   if (readError) throw new Error(`Couldn't load the account: ${readError.message}`);
   // Every login has a profile. Without one, the account was deleted while
   // this token was still valid.

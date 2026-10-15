@@ -1,7 +1,7 @@
 // The requests made on this phone, newest first, each with how it stands
 // now. Customers don't have accounts, so a request from the website can be
 // added here with its link.
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { router, useFocusEffect } from "expo-router";
@@ -13,11 +13,15 @@ import { statusTones } from "@/components/customer/job-view";
 import { Badge, Button, EmptyState, LoadingView, Screen, ServiceIcon, Text, TextField, confirm } from "@/components/ui";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { useCatalog } from "@/lib/catalog";
-import { addMyRequest, removeMyRequest, useMyRequests, type MyRequest } from "@/lib/my-requests";
+import { addMyRequest, jobsSeenSince, removeMyRequest, useMyRequests, type MyRequest } from "@/lib/my-requests";
 import { jobHref, requestHref } from "@/lib/routes";
 import { colors, radii, touchTarget } from "@/lib/theme";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+// Checking again when the tab shows waits this long; pull down to check now.
+const RECHECK_MS = 60_000;
+// Requests checked at the same time.
+const AT_ONCE = 4;
 
 // What the list knows about each request now.
 type Live = { job?: CustomerJob; missing?: boolean; failed?: boolean };
@@ -28,27 +32,43 @@ export default function MyRequestsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const sorted = [...requests].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const ids = requests.map((r) => r.id).join(",");
+  // When the list was last checked, and which requests it had then.
+  const checked = useRef({ at: 0, ids: "" });
 
+  // Checks every request, without its photos (the list doesn't show them)
+  // and a few at a time, to go easy on mobile data.
   const check = useCallback(async () => {
+    checked.current = { at: Date.now(), ids };
     const list = ids ? ids.split(",") : [];
-    const results = await Promise.all(
-      list.map(async (id): Promise<[string, Live]> => {
-        try {
-          return [id, { job: await api.getRequest(id) }];
-        } catch (e) {
-          return [id, e instanceof ApiError && e.status === 404 ? { missing: true } : { failed: true }];
-        }
-      }),
-    );
+    const results: [string, Live][] = [];
+    for (let i = 0; i < list.length; i += AT_ONCE) {
+      const batch = await Promise.all(
+        list.slice(i, i + AT_ONCE).map(async (id): Promise<[string, Live]> => {
+          try {
+            return [id, { job: await api.getRequest(id, { photos: false }) }];
+          } catch (e) {
+            return [id, e instanceof ApiError && e.status === 404 ? { missing: true } : { failed: true }];
+          }
+        }),
+      );
+      results.push(...batch);
+    }
     // A failed check keeps what was known before.
     setLive((before) => Object.fromEntries(results.map(([id, now]) => [id, now.failed && before[id]?.job ? before[id] : now])));
   }, [ids]);
 
-  // Check every request when the tab shows.
+  // Check the requests when the tab shows: straight away when the list has
+  // changed, otherwise at most once a minute. In between, show what the
+  // request page found, such as a booking just made there.
   useFocusEffect(
     useCallback(() => {
+      if (checked.current.ids === ids && Date.now() - checked.current.at < RECHECK_MS) {
+        const fresh = jobsSeenSince(checked.current.at);
+        if (fresh.length) setLive((before) => ({ ...before, ...Object.fromEntries(fresh.map((job) => [job.id, { job }])) }));
+        return;
+      }
       void check();
-    }, [check]),
+    }, [check, ids]),
   );
 
   async function pull() {

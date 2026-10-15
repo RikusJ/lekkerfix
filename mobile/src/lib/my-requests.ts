@@ -6,6 +6,7 @@
 //   await addMyRequest({ id, title, service, createdAt });
 import { useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { CustomerJob } from "@shared/types";
 
 const STORAGE_KEY = "fixora.myRequests.v1";
 
@@ -83,4 +84,17 @@ const getSnapshot = () => snapshot;
 
 export function useMyRequests() {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+// The latest answer the request page had for each request (without its
+// photos), so My requests can show it without asking Fixora again.
+const seen = new Map<string, { job: CustomerJob; at: number }>();
+
+export function rememberJob(job: CustomerJob) {
+  seen.set(job.id, { job: { ...job, photos: [] }, at: Date.now() });
+}
+
+// The requests the request page has shown since `at` (a Date.now() time).
+export function jobsSeenSince(at: number) {
+  return [...seen.values()].filter((s) => s.at > at).map((s) => s.job);
 }

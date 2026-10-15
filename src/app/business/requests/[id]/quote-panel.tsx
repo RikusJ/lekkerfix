@@ -22,13 +22,13 @@ const priceLabels: Record<QuoteType, string> = {
 // The business's quote on an open request: the form to send one, or the
 // one already sent with Edit and Withdraw.
 export function QuotePanel({
-  jobId,
+  leadId,
   quote,
   initial,
   customer,
   note,
 }: {
-  jobId: string;
+  leadId: string;
   quote: Quote | null;
   initial: Record<string, string>;
   customer: string;
@@ -76,7 +76,7 @@ export function QuotePanel({
             <Pencil /> Edit quote
           </button>
           <form action={withdrawMyQuote}>
-            <input type="hidden" name="jobId" value={jobId} />
+            <input type="hidden" name="leadId" value={leadId} />
             <ActionButton icon={<Undo2 />}>Withdraw</ActionButton>
           </form>
         </div>
@@ -86,7 +86,7 @@ export function QuotePanel({
 
   return (
     <QuoteForm
-      jobId={jobId}
+      leadId={leadId}
       initial={initial}
       customer={customer}
       note={note}
@@ -107,7 +107,7 @@ export function QuotePanel({
 }
 
 function QuoteForm({
-  jobId,
+  leadId,
   initial,
   customer,
   note,
@@ -117,7 +117,7 @@ function QuoteForm({
   onCancel,
   onSent,
 }: {
-  jobId: string;
+  leadId: string;
   initial: Record<string, string>;
   customer: string;
   note?: string;
@@ -146,7 +146,7 @@ function QuoteForm({
       {note && <p className="mt-3 rounded-2xl bg-brand-50 px-4 py-3 text-sm ring-1 ring-brand-100">{note}</p>}
 
       <form action={action} className="mt-5 space-y-6">
-        <input type="hidden" name="jobId" value={jobId} />
+        <input type="hidden" name="leadId" value={leadId} />
 
         <ChoiceCards
           legend="Kind of price"

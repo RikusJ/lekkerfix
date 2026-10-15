@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { signUpBusiness } from "@/app/auth/actions";
 import { Field, FormMessage, SubmitButton } from "@/components/form";
 import { LocationField } from "@/components/location-field";
@@ -68,6 +69,13 @@ export function SignupForm({ services }: { services: Service[] }) {
         </SubmitButton>
         <p className="mt-3 text-center text-xs text-ink-soft">
           We check every business before it appears on Fixora. You can set up your services while you wait.
+        </p>
+        <p className="mt-2 text-center text-xs text-ink-soft">
+          How we handle your details:{" "}
+          <Link href="/privacy" target="_blank" className="font-medium text-brand-700 hover:underline">
+            privacy policy
+          </Link>
+          .
         </p>
       </div>
     </form>

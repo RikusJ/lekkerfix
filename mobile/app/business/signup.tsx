@@ -25,6 +25,7 @@ import {
 import { setFlash } from "@/components/business/flash";
 import { FormSection, TextLink } from "@/components/business/form-bits";
 import { showBusinessTab } from "@/components/business/navigation";
+import { PrivacyLink } from "@/components/privacy-link";
 import { Button, Card, Notice, Screen, Text, TextField, Title } from "@/components/ui";
 import { api, errorMessage, fieldErrors } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -210,6 +211,9 @@ export default function SignupScreen() {
         </Button>
         <Text size="xs" color="inkSoft" align="center">
           We check every business before it appears on Fixora. You can set up your services while you wait.
+        </Text>
+        <Text size="xs" color="inkSoft" align="center">
+          How we handle your details: <PrivacyLink size="xs" />.
         </Text>
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", columnGap: 4 }}>

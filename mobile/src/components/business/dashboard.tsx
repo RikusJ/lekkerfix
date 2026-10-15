@@ -33,7 +33,7 @@ import type { Flash } from "./flash";
 import { CanvasNotice } from "./form-bits";
 import { LeadList } from "./lead-card";
 import { LeadTabs } from "./lead-tabs";
-import { useResource } from "./use-resource";
+import { useOnForeground, useResource } from "./use-resource";
 
 export function Dashboard({ account, business, flash }: { account: Account; business: OwnBusiness; flash: Flash | null }) {
   const { refreshAccount } = useAuth();
@@ -42,6 +42,8 @@ export function Dashboard({ account, business, flash }: { account: Account; busi
   const listings = useResource(api.getListings);
   const [refreshing, setRefreshing] = useState(false);
   const service = getService(catalog, business.service);
+  // Back in front: pick up an approval (or a pause) as well as new requests.
+  useOnForeground(() => void refreshAccount());
 
   async function refresh() {
     setRefreshing(true);

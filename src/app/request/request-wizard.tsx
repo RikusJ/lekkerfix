@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore, useTransition } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Camera, Check, Info, MapPin, Siren, X } from "lucide-react";
 import type { RequestInput } from "@/lib/api/contract";
@@ -183,8 +184,10 @@ export function RequestWizard() {
   const [submitting, startSubmit] = useTransition();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  // Today's date for the date picker, read in the browser only.
+  // Today's date for the date picker, read in the browser only, and the
+  // last day a visit can be booked for (a year ahead).
   const today = useSyncExternalStore(noSubscribe, () => isoDay(new Date()), () => "");
+  const lastDay = useSyncExternalStore(noSubscribe, () => isoDay(new Date(Date.now() + 365 * 86_400_000)), () => "");
 
   const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const service = getService(catalog, draft.service);
@@ -218,7 +221,7 @@ export function RequestWizard() {
   const canContinue = [
     Boolean(service || search.q.trim()),
     Boolean(listing || draft.problem || draft.description.trim().length >= 3),
-    booking === "visit" ? Boolean(draft.date && draft.date >= today && draft.hours) : Boolean(draft.urgency),
+    booking === "visit" ? Boolean(draft.date && draft.date >= today && draft.date <= lastDay && draft.hours) : Boolean(draft.urgency),
     Boolean(label && draft.address.trim() && draft.name.trim() && draft.phone.trim()),
     true,
   ][step];
@@ -592,6 +595,7 @@ export function RequestWizard() {
               <input
                 type="date"
                 min={today || undefined}
+                max={lastDay || undefined}
                 value={draft.date}
                 onChange={(e) => update({ date: e.target.value })}
                 className="input"
@@ -615,6 +619,9 @@ export function RequestWizard() {
           </div>
           {draft.date && today && draft.date < today && (
             <p className="text-sm text-red-600">Pick a date from today onwards.</p>
+          )}
+          {draft.date && lastDay && draft.date > lastDay && (
+            <p className="text-sm text-red-600">Pick a date within the next year.</p>
           )}
           <VisitPriceHint service={service} hours={draft.hours} frequency={draft.frequency} listing={listing} />
         </Step>
@@ -733,6 +740,13 @@ export function RequestWizard() {
                     : `${reach} local ${reach === 1 ? proNoun(service) : plural} will see this and can send quotes. Nothing is booked until you accept one.`}
           </p>
           <p className="text-sm text-ink-soft">You pay the pro directly once the work is done.</p>
+          <p className="text-xs text-ink-soft">
+            Only the pro you book gets your name, number and address. See our{" "}
+            <Link href="/privacy" target="_blank" className="font-medium text-brand-700 hover:underline">
+              privacy policy
+            </Link>
+            .
+          </p>
           {submitError && (
             <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
               {submitError}

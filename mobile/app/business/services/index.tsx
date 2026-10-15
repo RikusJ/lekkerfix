@@ -1,7 +1,7 @@
 // The business's price list (the website's /business/services): each
 // service with its price, shown or hidden, moved up and down, edited or
 // deleted, and a button to add one, up to the API's maximum.
-import { useState } from "react";
+import { useState, type SetStateAction } from "react";
 import { Switch, View } from "react-native";
 import { router } from "expo-router";
 import { ArrowDown, ArrowUp, CircleAlert, Pencil, Plus, Tag, Trash2 } from "lucide-react-native";
@@ -30,7 +30,8 @@ function Services({ business }: { business: OwnBusiness }) {
   const res = useResource(api.getListings);
   const [flash, clearFlash] = useFlash("services");
   const [error, setError] = useState<string | null>(null);
-  // The listing an action is running for, so its row shows it.
+  // The action running, as "<listing id>:<action>", so its row shows it.
+  // One at a time: the others wait until it's done.
   const [busy, setBusy] = useState<string | null>(null);
 
   if (res.loading) {
@@ -52,13 +53,14 @@ function Services({ business }: { business: OwnBusiness }) {
   const services = new Map(catalog.services.map((s) => [s.slug, s]));
   const full = listings.length >= max;
 
-  async function run(key: string, change: () => Promise<ListingsResponse | null>, done?: string) {
+  // `change` answers with the new list, or how to change the list as it is
+  // by then (not as it was when the button was pressed).
+  async function run(key: string, change: () => Promise<SetStateAction<ListingsResponse | null>>, done?: string) {
     setError(null);
     clearFlash();
     setBusy(key);
     try {
-      const next = await change();
-      if (next) res.setData(next);
+      res.setData(await change());
       if (done) setFlash("services", { tone: "success", text: done });
       void refreshCatalog();
     } catch (e) {
@@ -68,10 +70,8 @@ function Services({ business }: { business: OwnBusiness }) {
     }
   }
 
-  const replace = (listing: OwnListing): ListingsResponse => ({
-    max,
-    listings: listings.map((l) => (l.id === listing.id ? listing : l)),
-  });
+  const replace = (listing: OwnListing) => (now: ListingsResponse | null) =>
+    now && { ...now, listings: now.listings.map((l) => (l.id === listing.id ? listing : l)) };
 
   const actions: RowActions = {
     busy,
@@ -89,7 +89,7 @@ function Services({ business }: { business: OwnBusiness }) {
         `${l.id}:delete`,
         async () => {
           await api.deleteListing(l.id);
-          return { max, listings: listings.filter((x) => x.id !== l.id) };
+          return (now: ListingsResponse | null) => now && { ...now, listings: now.listings.filter((x) => x.id !== l.id) };
         },
         "The service is deleted.",
       );
@@ -175,7 +175,7 @@ function ListingRow({
   actions: RowActions;
 }) {
   const { busy } = actions;
-  const anyBusy = busy !== null && busy.startsWith(`${listing.id}:`);
+  const anyBusy = busy !== null;
   return (
     <Card style={{ opacity: listing.active ? 1 : 0.85, gap: 8 }} testID={`listing-${listing.id}`}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>

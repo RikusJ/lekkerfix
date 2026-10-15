@@ -139,33 +139,33 @@ export async function deleteListing(form: FormData) {
 // business may see, and that the business is approved.
 
 export async function sendQuote(_: FormState, form: FormData): Promise<FormState> {
-  const jobId = text(form, "jobId", 40);
-  const { business } = await ownBusiness(isUuid(jobId) ? `/business/requests/${jobId}` : "/business/requests");
+  const leadId = text(form, "leadId", 40);
+  const { business } = await ownBusiness(isUuid(leadId) ? `/business/requests/${leadId}` : "/business/requests");
   if (!business) return { error: NO_BUSINESS };
-  if (!isUuid(jobId)) return { error: "We can't find this request." };
+  if (!isUuid(leadId)) return { error: "We can't find this request." };
 
   const { input, errors } = readQuoteInput(form);
   const values = typedValues(form);
   if (Object.keys(errors).length) return { error: CHECK_FIELDS, fields: errors, values };
 
-  const error = await saveQuote(business, jobId, input);
+  const error = await saveQuote(business, leadId, input);
   if (error) return { error, values };
   refresh();
   return { ok: "Your quote is sent. The customer sees it on their request page.", values };
 }
 
 export async function withdrawMyQuote(form: FormData) {
-  const jobId = text(form, "jobId", 40);
+  const leadId = text(form, "leadId", 40);
   const { business } = await ownBusiness("/business/requests");
-  if (business?.status !== "approved" || !isUuid(jobId)) return;
-  await withdrawQuote(business, jobId);
+  if (business?.status !== "approved" || !isUuid(leadId)) return;
+  await withdrawQuote(business, leadId);
   refresh();
 }
 
 export async function markJobDone(form: FormData) {
-  const jobId = text(form, "jobId", 40);
+  const leadId = text(form, "leadId", 40);
   const { business } = await ownBusiness("/business/requests");
-  if (!business || !isUuid(jobId)) return;
-  await markDone(business, jobId);
+  if (!business || !isUuid(leadId)) return;
+  await markDone(business, leadId);
   refresh();
 }

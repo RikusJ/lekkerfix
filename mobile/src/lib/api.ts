@@ -37,10 +37,18 @@ import type {
 import { API_URL } from "./env";
 import { supabase } from "./supabase";
 
+// How long a call may take: 20 seconds, plus a second for every 50 KB it
+// sends (a request with photos can be 2 MB, slow to send on a weak
+// connection), up to 2 minutes.
 const TIMEOUT_MS = 20_000;
+const MAX_TIMEOUT_MS = 120_000;
+const BYTES_PER_SECOND = 50_000;
+// A body this big is mostly photos.
+const BIG_BODY = 200_000;
 
 export const OFFLINE_MESSAGE = "You seem to be offline. Check your connection and try again.";
 export const TIMEOUT_MESSAGE = "Fixora is taking too long to answer. Check your connection and try again.";
+export const UPLOAD_TIMEOUT_MESSAGE = "Sending is taking too long. Try again with a better connection, or with fewer photos.";
 
 export class ApiError extends Error {
   // The HTTP status, or 0 when Fixora couldn't be reached at all.
@@ -113,13 +121,18 @@ async function request<T>(path: string, { method = "GET", body, auth = false }: 
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (auth) headers.Authorization = `Bearer ${await accessToken()}`;
+  const payload = body === undefined ? undefined : JSON.stringify(body);
+  const size = payload?.length ?? 0;
 
   const controller = new AbortController();
   let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, TIMEOUT_MS);
+  const timer = setTimeout(
+    () => {
+      timedOut = true;
+      controller.abort();
+    },
+    Math.min(TIMEOUT_MS + (size / BYTES_PER_SECOND) * 1000, MAX_TIMEOUT_MS),
+  );
 
   let res: Response;
   let data: unknown = null;
@@ -127,7 +140,7 @@ async function request<T>(path: string, { method = "GET", body, auth = false }: 
     res = await fetch(`${API_URL}/api/v1${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: payload,
       signal: controller.signal,
     });
     const text = await res.text();
@@ -139,7 +152,7 @@ async function request<T>(path: string, { method = "GET", body, auth = false }: 
       }
     }
   } catch {
-    throw new ApiError(0, timedOut ? TIMEOUT_MESSAGE : OFFLINE_MESSAGE);
+    throw new ApiError(0, !timedOut ? OFFLINE_MESSAGE : size > BIG_BODY ? UPLOAD_TIMEOUT_MESSAGE : TIMEOUT_MESSAGE);
   } finally {
     clearTimeout(timer);
   }
@@ -163,9 +176,13 @@ export const api = {
 
   // --- Customer requests (no account; the id is the private link) -------------
 
-  // 201 with the new request's id. Keep it with addMyRequest().
+  // 201 with the new request's id. Keep it with addMyRequest(). Send the
+  // same input.key again when trying again, so a request that arrived but
+  // whose answer was lost isn't made twice.
   createRequest: (input: RequestInput) => request<CreatedRequest>("/requests", { method: "POST", body: input }),
-  getRequest: (requestId: string) => request<CustomerJobResponse>(`/requests/${id(requestId)}`),
+  // photos: false leaves out the photos (photos: []), for checking for news.
+  getRequest: (requestId: string, { photos = true } = {}) =>
+    request<CustomerJobResponse>(`/requests/${id(requestId)}${photos ? "" : "?photos=0"}`),
   // 409 when it can't be accepted any more.
   acceptQuote: (requestId: string, quoteId: string) =>
     request<CustomerJobResponse>(`/requests/${id(requestId)}/accept`, {

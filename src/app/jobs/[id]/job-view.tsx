@@ -194,9 +194,11 @@ function Offers({ job, service }: { job: CustomerJob; service?: Service }) {
 
   const waiting = requested
     ? `Sent to ${requested.name} only. You'll see their reply here.`
-    : job.matching > 0
-      ? `Sent to ${job.matching} ${job.matching === 1 ? proNoun(service) : plural} near you. Quotes appear here as they come in.`
-      : `No ${plural} cover your area for this yet. Your request stays open, and new ${plural} who join will see it.`;
+    : job.requestedGone
+      ? `The pro you asked is no longer on Fixora. Ask other ${plural} instead.`
+      : job.matching > 0
+        ? `Sent to ${job.matching} ${job.matching === 1 ? proNoun(service) : plural} near you. Quotes appear here as they come in.`
+        : `No ${plural} cover your area for this yet. Your request stays open, and new ${plural} who join will see it.`;
 
   return (
     <section className="space-y-4">
@@ -231,7 +233,7 @@ function Offers({ job, service }: { job: CustomerJob; service?: Service }) {
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
-        {requested ? (
+        {requested || job.requestedGone ? (
           <button
             type="button"
             disabled={pending}

@@ -268,9 +268,11 @@ export function Offers({
 
   const waiting = requested
     ? `Sent to ${requested.name} only. You'll see their reply here.`
-    : job.matching > 0
-      ? `Sent to ${job.matching} ${job.matching === 1 ? proNoun(service) : plural} near you. Quotes appear here as they come in.`
-      : `No ${plural} cover your area for this yet. Your request stays open, and new ${plural} who join will see it.`;
+    : job.requestedGone
+      ? `The pro you asked is no longer on Fixora. Ask other ${plural} instead.`
+      : job.matching > 0
+        ? `Sent to ${job.matching} ${job.matching === 1 ? proNoun(service) : plural} near you. Quotes appear here as they come in.`
+        : `No ${plural} cover your area for this yet. Your request stays open, and new ${plural} who join will see it.`;
 
   return (
     <View style={{ gap: 16 }} testID="job-offers">
@@ -299,7 +301,7 @@ export function Offers({
       </View>
 
       <View style={{ gap: 8 }}>
-        {requested ? (
+        {requested || job.requestedGone ? (
           <Button variant="secondary" icon={Users} onPress={onAskEveryone} disabled={pending} fullWidth testID="job-ask-everyone">
             {`Ask other ${plural} too`}
           </Button>

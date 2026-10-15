@@ -10,9 +10,11 @@ import type { Account } from "@shared/types";
 import { signOutOnPurpose } from "@/components/business/flash";
 import { showBusinessTab } from "@/components/business/navigation";
 import { RequireAccount } from "@/components/business/require-business";
+import { openPrivacyPolicy } from "@/components/privacy-link";
 import { Button, Card, Notice, Screen, Text, TextField } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useCatalogState } from "@/lib/catalog";
 import { colors, radii } from "@/lib/theme";
 
 const removed = [
@@ -28,6 +30,7 @@ export default function AccountScreen() {
 
 function AccountDetails({ account }: { account: Account }) {
   const { signOut, openPasswordReset } = useAuth();
+  const { refresh: refreshCatalog } = useCatalogState();
   const [leaving, setLeaving] = useState(false);
 
   async function logOut() {
@@ -35,6 +38,8 @@ function AccountDetails({ account }: { account: Account }) {
     try {
       await signOutOnPurpose(signOut, { tone: "info", text: "You're logged out." });
       showBusinessTab();
+      // Home and Find show the business as customers see it again.
+      void refreshCatalog();
     } finally {
       setLeaving(false);
     }
@@ -87,6 +92,25 @@ function AccountDetails({ account }: { account: Account }) {
         </Button>
       </Card>
 
+      <Card style={{ padding: 20, borderRadius: radii["3xl"], gap: 8 }}>
+        <Text size="lg" weight="semibold" accessibilityRole="header">
+          Privacy
+        </Text>
+        <Text size="sm" color="inkSoft">
+          What Fixora keeps about you and your customers, who sees it, and how to have it deleted.
+        </Text>
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={ExternalLink}
+          onPress={() => void openPrivacyPolicy()}
+          style={{ marginTop: 4 }}
+          testID="privacy-policy"
+        >
+          Privacy policy
+        </Button>
+      </Card>
+
       <DeleteAccount account={account} />
     </Screen>
   );
@@ -94,6 +118,7 @@ function AccountDetails({ account }: { account: Account }) {
 
 function DeleteAccount({ account }: { account: Account }) {
   const { deleteAccount } = useAuth();
+  const { refresh: refreshCatalog } = useCatalogState();
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -111,6 +136,8 @@ function DeleteAccount({ account }: { account: Account }) {
         text: "Your account is deleted. Thanks for being part of Fixora.",
       });
       showBusinessTab();
+      // The business is gone from Home and Find.
+      void refreshCatalog();
     } catch (e) {
       // Nothing was deleted, so they're still logged in.
       setError(errorMessage(e));

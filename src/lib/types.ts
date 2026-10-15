@@ -264,11 +264,14 @@ export type CustomerJob = JobSummary & {
   name: string;
   phone: string;
   requested: { slug: string; name: string } | null; // the business they asked for
+  requestedGone?: boolean; // the business they asked has left Fixora; ask-everyone sends it to others
   matching: number; // businesses the request was sent to
   quotes: (Quote & { business: QuoteBusiness; phone?: string })[]; // phone once booked
 };
 
-// What a business sees of a request.
+// What a business sees of a request. Its id is the lead's own, never the
+// customer's private link, and its location has no lat/lng until the
+// customer books this business (km says how far it is).
 export type Lead = JobSummary & {
   km?: number;
   customerFirstName: string;

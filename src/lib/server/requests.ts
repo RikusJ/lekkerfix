@@ -6,7 +6,8 @@ import { locationFromText } from "@/lib/places";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { Urgency, VisitFrequency } from "@/lib/types";
 import { getCatalog } from "./catalog";
-import { bookableListing, createJob, type NewJob } from "./jobs";
+import { bookableListing, createJob, isUuid, type NewJob } from "./jobs";
+import { TOO_MANY_REQUESTS, overLimit } from "./rate-limit";
 
 // A customer's new request, from the website's form or the app. Everything
 // is checked again here: both run on the customer's device, so none of it
@@ -31,14 +32,20 @@ function firstSentence(text: string) {
   return line.length > 70 ? `${line.slice(0, 67).trimEnd()}...` : line;
 }
 
-// Today in the launch city (UTC+2), as YYYY-MM-DD.
-function localToday() {
-  return new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
+// Today in the launch city (UTC+2), or that many days later, as YYYY-MM-DD.
+function localDay(daysLater = 0) {
+  return new Date(Date.now() + 2 * 60 * 60 * 1000 + daysLater * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+// A real day written as YYYY-MM-DD (not 2026-02-31).
+function isDay(value: string) {
+  const day = new Date(`${value}T00:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value;
 }
 
 // The new request's id, or what to tell the customer, with the HTTP status
 // the app's API answers with.
-export type CreateRequestResult = { id: string } | { error: string; status: 400 | 500 | 503 };
+export type CreateRequestResult = { id: string } | { error: string; status: 400 | 429 | 500 | 503 };
 
 export async function createRequest(input: RequestInput): Promise<CreateRequestResult> {
   const invalid = (error: string) => ({ error, status: 400 as const });
@@ -73,10 +80,11 @@ export async function createRequest(input: RequestInput): Promise<CreateRequestR
     const frequency = v?.frequency;
     const date = clean(v?.date, 10);
     const hours = typeof v?.hours === "number" && Number.isFinite(v.hours) ? Math.round(v.hours * 2) / 2 : 0;
-    if (!isFrequency(frequency) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || hours <= 0 || hours > 24) {
+    if (!isFrequency(frequency) || !isDay(date) || hours <= 0 || hours > 24) {
       return invalid("Choose when they should come.");
     }
-    if (date < localToday()) return invalid("Pick a date from today onwards.");
+    if (date < localDay()) return invalid("Pick a date from today onwards.");
+    if (date > localDay(365)) return invalid("Pick a date within the next year.");
     visit = { frequency: frequency as VisitFrequency, date, hours };
   } else {
     const choices = service.booking === "quote" ? timeframeOptions : urgencyOptions;
@@ -107,6 +115,11 @@ export async function createRequest(input: RequestInput): Promise<CreateRequestR
   if (photos.length > MAX_PHOTOS) return invalid(`Add up to ${MAX_PHOTOS} photos.`);
   if (!photos.every(usable)) return invalid("One of the photos is too big or isn't a JPG or PNG. Remove it and try again.");
 
+  const key = clean(input.key, 40).toLowerCase();
+  if (key && !isUuid(key)) return invalid("Something went wrong on the way. Please try again.");
+
+  if ((await overLimit("request")) || (await overLimit("phone", phone))) return { error: TOO_MANY_REQUESTS, status: 429 };
+
   try {
     const id = await createJob({
       category: service.slug,
@@ -134,6 +147,7 @@ export async function createRequest(input: RequestInput): Promise<CreateRequestR
       name,
       phone,
       photos,
+      clientKey: key || null,
     });
     return { id };
   } catch (error) {

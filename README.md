@@ -24,6 +24,7 @@ Real businesses sign up, are approved by the Fixora team, and list their own ser
 | Businesses | Sign up, log in, reset password | `/signup`, `/login`, `/forgot-password` |
 | Businesses | Requests and quotes, services and prices, business profile | `/business` |
 | Businesses | Delete their account (also in the app) | `/account/delete` |
+| Everyone | Privacy policy (also linked in the app and for Google Play) | `/privacy` |
 | Admin | Approve and check businesses, edit service categories, see requests and accounts | `/admin` |
 
 ## Set up (Windows PowerShell)
@@ -33,7 +34,7 @@ You need Node.js 20 or newer and a free Supabase account.
 ### 1. Create the Supabase project
 
 1. Go to [supabase.com/dashboard](https://supabase.com/dashboard) and create a new project. Pick the region closest to your customers and save the database password somewhere safe.
-2. In the project, open **SQL Editor**, click **New query**, and run the two files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
+2. In the project, open **SQL Editor**, click **New query**, and run the three files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
 
    ```powershell
    Get-Content supabase\migrations\20261012150000_initial_schema.sql -Raw | Set-Clipboard
@@ -45,7 +46,13 @@ You need Node.js 20 or newer and a free Supabase account.
    Get-Content supabase\migrations\20261012150100_service_categories.sql -Raw | Set-Clipboard
    ```
 
-   Both are safe to run again later.
+   Then the third, which adds safeguards for the app (request ids for businesses, the 30-service limit, rate limits):
+
+   ```powershell
+   Get-Content supabase\migrations\20261015090000_app_safeguards.sql -Raw | Set-Clipboard
+   ```
+
+   All three are safe to run again later. If you set up the project before the third file existed, run just that one.
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `http://localhost:3000` (your real domain once the site is live) and add `http://localhost:3000/**` under **Redirect URLs**.
 4. While you're testing, you can turn off **Confirm email** under **Authentication > Sign In / Providers > Email**, so a new business account can log in straight away. Turn it back on before you launch, and set up your own email sender under **Authentication > Emails > SMTP Settings**: Supabase's built-in sender only sends a few emails an hour.
 
@@ -76,7 +83,8 @@ To make someone else an admin later, run `npm run create-admin` again with their
 - The public pages read approved businesses, active services and active categories on the server, with only public columns: never phone numbers, emails or admin notes.
 - Business owners edit their own business and services through their own session. Database triggers stop them changing their status, checks, admin notes or profile link.
 - Admins work through their own session, so the database itself checks they are an admin. Only cancelling a request and deleting an account use the secret key, after the site has checked.
-- Customer requests, photos and quotes are only reached through server code, which decides who sees what: a business sees requests it can quote on, and a customer's contact details and address only once their quote is accepted.
+- Customer requests, photos and quotes are only reached through server code, which decides who sees what: a business sees requests it can quote on, and a customer's contact details, address and exact location only once their quote is accepted. Businesses know a request by an id of its own (`jobs.lead_id`), never by the customer's private link.
+- A request asked of one business stays with it. If that business leaves Fixora, the request goes to nobody until the customer chooses "Ask other pros too".
 - `SUPABASE_SECRET_KEY` is only used on the server and must never be put in a `NEXT_PUBLIC_` variable.
 
 ## The app's API
@@ -86,6 +94,7 @@ The Android app (`mobile/`) talks to the website through a JSON API under `/api/
 - Customers need no account, as on the website: a request's id is its private link.
 - Business endpoints need `Authorization: Bearer <access token>` from the app's Supabase sign-in. They act as that person, so row level security applies. The API never reads cookies, so it allows calls from any origin (CORS).
 - `DELETE /api/v1/me` deletes the signed-in account with its business, services and quotes, like `/account/delete` on the website. Google Play asks for both.
+- Sending requests and signing up are rate limited, on the website and in the app (`src/lib/server/rate-limit.ts`): 30 requests an hour per internet address, 10 a day per mobile number, and 10 sign-ups an hour per address. The address comes from the `x-real-ip` or `x-forwarded-for` header, which Vercel sets; on a host that passes them on from the visitor unchecked, only the per-number limit really holds.
 
 ## Not built yet
 
@@ -113,6 +122,8 @@ A picked location carries coordinates, so businesses are sorted by real distance
 ## Settings
 
 The launch city, currency and geocoder are placeholders in `src/lib/config.ts` (Cape Town, rand, Photon). Change them there and the site follows; suburbs are in `src/lib/places.ts`.
+
+Before launch, set `supportEmail` in `src/lib/config.ts` to a real address. `hello@fixora.example` can't receive mail, and the privacy policy, the app's Account screen and account deletion all send people there (the app picks it up from the same file). Have the privacy policy at `src/app/privacy/page.tsx` checked against how you actually run Fixora, and add who runs it (the business's name and address), which POPIA asks for.
 
 ## Code map
 

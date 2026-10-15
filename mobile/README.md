@@ -81,7 +81,10 @@ The `development` profile is for a custom development build, only needed if the 
 ### Android details
 
 - **Target API level:** Expo SDK 57 builds with Android API 36 (`compileSdk` and `targetSdk` 36, minimum Android 7, API 24), as Google Play asks, so no extra build settings are needed (no `expo-build-properties`).
-- **Permissions:** only the camera (to take photos of the job) and location while the app is open (to find pros near you). Both ask with a short explanation, and the app works without them: photos can come from the gallery and the suburb can be typed.
+- **Permissions:** only the camera (to take photos of the job) and location while the app is open (to find pros near you), plus storage on Android 9 and older, where the camera needs it to save the photo. They ask with a short explanation, and the app works without them: photos can come from the gallery and the suburb can be typed.
+- **Backup is off** (`android.allowBackup: false`), so the saved login, request links and contact details aren't copied to Google Drive and restored on another phone.
+- **Privacy policy:** the website's `/privacy` page, linked from For pros, sign-up, the request form's Check step and Account. Give its full address (`https://your-site/privacy`) in the Play Console, for the store listing and the Data safety form.
+- **Keyboard:** Android apps now draw edge to edge, so Android no longer shrinks the screen for the keyboard. `<Screen>` adds space for it itself, on Android as on iOS. After changing it, check the request form, the quote form and sign-up on a real phone.
 - **Icon and splash screen:** made from the website's logo, a white wrench on brand orange. The sources are in `assets/source/*.svg`.
 
 ## Code map
@@ -108,7 +111,7 @@ The app uses the website's own logic instead of copies: `../src/lib/types.ts`, `
 ## Working on the screens
 
 - Who owns what: the **customer** screens are `app/(tabs)/index.tsx`, `find.tsx`, `requests.tsx`, `app/pros/`, `app/request.tsx`, `app/jobs/` and `src/components/customer/`. The **business** screens are `app/(tabs)/business.tsx`, `app/business/` and `src/components/business/`. The layouts, `src/lib/` and `src/components/ui/` are shared: add to them sparingly and don't change how existing parts behave.
-- Don't add packages: everything must run in Expo Go. Don't create `src/app/` (Expo Router would use it instead of `app/`).
+- Only add packages Expo Go includes (the `expo-*` SDK packages, with `npx expo install`): everything must run in Expo Go. Don't create `src/app/` (Expo Router would use it instead of `app/`).
 - Imports: `@/...` is `mobile/src/...`, `@shared/...` is the website's `src/lib/...`.
 - Every screen is wrapped in `<Screen>` and built from the UI kit; text uses `<Text>` from the kit, so it follows the website's type and the phone's font size.
 - Load data with the functions in `api`, show `LoadingView` while loading and `ErrorView` with `onRetry` when it fails, and put `errorMessage(e)` in a `<Notice tone="error">` above a form's button and `fieldErrors(e)` on the fields.

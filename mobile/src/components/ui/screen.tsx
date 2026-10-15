@@ -78,7 +78,9 @@ export function Screen({
       contentContainerStyle={[{ flexGrow: 1 }, pad, contentStyle]}
       // Taps on suggestions and buttons work while the keyboard is open.
       keyboardShouldPersistTaps="handled"
-      keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+      // Not on web: react-native-web treats every scroll as a drag, so a
+      // scroll the page makes by itself would close a field mid-typing.
+      keyboardDismissMode={Platform.OS === "ios" ? "interactive" : Platform.OS === "android" ? "on-drag" : "none"}
       refreshControl={
         onRefresh ? (
           <RefreshControl
@@ -101,10 +103,12 @@ export function Screen({
 
   return (
     <KeyboardAvoidingView
-      // Android resizes the screen for the keyboard by itself (see
-      // softwareKeyboardLayoutMode in app.json).
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={Platform.OS === "ios" ? headerHeight : 0}
+      // On both platforms: the app draws edge to edge, so Android no longer
+      // shrinks the screen for the keyboard (softwareKeyboardLayoutMode in
+      // app.json doesn't apply), and the fields and footer would end up
+      // behind it. Where it does still shrink, the padding comes out as 0.
+      behavior="padding"
+      keyboardVerticalOffset={headerHeight}
       style={{ flex: 1, backgroundColor: bg }}
     >
       {body}

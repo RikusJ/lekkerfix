@@ -21,13 +21,15 @@ import type {
 
 // Customers don't have accounts: a request's id is its private link, so all
 // of this runs with the secret key and decides here who sees what.
+// Businesses know a request by its lead_id instead, and never get its id.
 
 const SUMMARY_COLUMNS =
-  "id, number, category, title, problem, description, listing_id, listing_name, listing_price, listing_price_type, listing_duration, business_id, urgency, time_window, visit_frequency, visit_date, visit_hours, location_label, lat, lng, status, accepted_quote_id, created_at";
+  "id, lead_id, number, category, title, problem, description, listing_id, listing_name, listing_price, listing_price_type, listing_duration, business_id, direct, urgency, time_window, visit_frequency, visit_date, visit_hours, location_label, lat, lng, status, accepted_quote_id, created_at";
 const PRIVATE_COLUMNS = "address, access_notes, customer_name, customer_phone";
 
 type JobRow = {
   id: string;
+  lead_id: string;
   number: number;
   category: string;
   title: string;
@@ -39,6 +41,7 @@ type JobRow = {
   listing_price_type: PriceType | null;
   listing_duration: string | null;
   business_id: string | null;
+  direct: boolean; // asked of one business, even after it left Fixora
   urgency: Urgency | null;
   time_window: string;
   visit_frequency: VisitFrequency | null;
@@ -197,9 +200,22 @@ export type NewJob = {
   name: string;
   phone: string;
   photos: string[];
+  // The app's key for this request: sending it again returns the first one.
+  clientKey: string | null;
 };
 
+// The request already made with this key, if any.
+async function jobWithKey(key: string | null) {
+  if (!key) return null;
+  const db = createSecretClient();
+  const { data, error } = await db.from("jobs").select("id").eq("client_key", key).maybeSingle();
+  if (error) fail("Couldn't check for the request", error);
+  return (data as { id: string } | null)?.id ?? null;
+}
+
 export async function createJob(job: NewJob) {
+  const earlier = await jobWithKey(job.clientKey);
+  if (earlier) return earlier;
   const db = createSecretClient();
   const { data, error } = await db
     .from("jobs")
@@ -214,6 +230,7 @@ export async function createJob(job: NewJob) {
       listing_price_type: job.listing?.priceType ?? null,
       listing_duration: job.listing?.duration ?? null,
       business_id: job.businessId,
+      direct: job.businessId !== null,
       urgency: job.urgency,
       time_window: job.timeWindow,
       visit_frequency: job.visit?.frequency ?? null,
@@ -226,10 +243,16 @@ export async function createJob(job: NewJob) {
       access_notes: job.accessNotes,
       customer_name: job.name,
       customer_phone: job.phone,
+      client_key: job.clientKey,
     })
     .select("id")
     .single();
-  if (error) fail("Couldn't save the request", error);
+  if (error) {
+    // The same request sent twice at once: the first one counts.
+    const first = error.code === "23505" ? await jobWithKey(job.clientKey) : null;
+    if (first) return first;
+    fail("Couldn't save the request", error);
+  }
   const id = (data as { id: string }).id;
 
   if (job.photos.length) {
@@ -283,22 +306,25 @@ function distanceTo(job: Pick<JobRow, "lat" | "lng">, business: Pick<Coverage, "
 }
 
 // A business sees a request for a service it offers, inside its travel
-// radius, unless the customer asked a different business.
-function covers(business: Coverage, job: Pick<JobRow, "category" | "business_id" | "lat" | "lng">) {
+// radius, unless the customer asked a different business (or asked one that
+// has since left Fixora: only the customer can send it to others).
+function covers(business: Coverage, job: Pick<JobRow, "category" | "business_id" | "direct" | "lat" | "lng">) {
   if (job.business_id) return job.business_id === business.id;
+  if (job.direct) return false;
   if (!business.services.includes(job.category)) return false;
   const km = distanceTo(job, business);
   return km === undefined || km <= business.radiusKm;
 }
 
 // How many listed businesses a request goes to.
-export function matchingCount(catalog: Catalog, job: Pick<JobRow, "category" | "business_id" | "lat" | "lng">) {
+export function matchingCount(catalog: Catalog, job: Pick<JobRow, "category" | "business_id" | "direct" | "lat" | "lng">) {
   return catalog.businesses.filter((b) => covers(b, job)).length;
 }
 
 // --- The customer's view -------------------------------------------------------
 
-export async function getCustomerJob(id: string, catalog: Catalog): Promise<CustomerJob | null> {
+// Without photos (photos: []) when withPhotos is false, for checking for news.
+export async function getCustomerJob(id: string, catalog: Catalog, withPhotos = true): Promise<CustomerJob | null> {
   if (!isUuid(id)) return null;
   const db = createSecretClient();
   const { data, error } = await db.from("jobs").select(`${SUMMARY_COLUMNS}, ${PRIVATE_COLUMNS}`).eq("id", id).maybeSingle();
@@ -307,7 +333,7 @@ export async function getCustomerJob(id: string, catalog: Catalog): Promise<Cust
   const row = data as JobRow & PrivateRow;
 
   const [photos, quotes] = await Promise.all([
-    photosOf(id),
+    withPhotos ? photosOf(id) : [],
     db.from("quotes").select(QUOTE_COLUMNS).eq("job_id", id).in("status", ["sent", "accepted"]).order("created_at"),
   ]);
   if (quotes.error) fail("Couldn't load quotes", quotes.error);
@@ -328,6 +354,7 @@ export async function getCustomerJob(id: string, catalog: Catalog): Promise<Cust
     name: row.customer_name,
     phone: row.customer_phone,
     requested: requested ? { slug: requested.slug, name: requested.name } : null,
+    requestedGone: row.direct && !row.business_id,
     matching: matchingCount(catalog, row),
     quotes: quoteRows.flatMap((q) => {
       const business = byId.get(q.business_id);
@@ -371,7 +398,7 @@ export async function openToEveryone(jobId: string) {
   const db = createSecretClient();
   const { data, error } = await db
     .from("jobs")
-    .update({ business_id: null })
+    .update({ business_id: null, direct: false })
     .eq("id", jobId)
     .eq("status", "open")
     .select("id");
@@ -403,8 +430,14 @@ function toLead(
   photos: string[] = [],
 ): Lead {
   const bookedWithMe = Boolean(mine && row.accepted_quote_id === mine.id && mine.status === "accepted");
+  const summary = toSummary(row, photos);
   return {
-    ...toSummary(row, photos),
+    ...summary,
+    // Never the job's own id: that is the customer's private link.
+    id: row.lead_id,
+    // Where exactly only for the business they booked; the others get the
+    // area's name and how far it is.
+    location: bookedWithMe ? summary.location : { label: row.location_label },
     km: distanceTo(row, coverage),
     customerFirstName: firstName(row.customer_name ?? ""),
     direct: row.business_id === coverage.id,
@@ -498,24 +531,29 @@ async function quoteCounts(jobIds: string[]) {
   return counts;
 }
 
-// One request as a business sees it, or null when it isn't theirs to see.
-export async function leadFor(business: OwnBusiness, jobId: string): Promise<Lead | null> {
-  if (business.status !== "approved" || !isUuid(jobId)) return null;
+// One request as a business sees it, by its lead id, with the job's own id
+// for the changes below. Null when it isn't theirs to see.
+async function findLead(business: OwnBusiness, leadId: string) {
+  if (business.status !== "approved" || !isUuid(leadId)) return null;
   const db = createSecretClient();
-  const [job, mine, coverage] = await Promise.all([
-    db.from("jobs").select(`${SUMMARY_COLUMNS}, ${PRIVATE_COLUMNS}`).eq("id", jobId).maybeSingle(),
-    db.from("quotes").select(QUOTE_COLUMNS).eq("job_id", jobId).eq("business_id", business.id).maybeSingle(),
+  const [job, coverage] = await Promise.all([
+    db.from("jobs").select(`${SUMMARY_COLUMNS}, ${PRIVATE_COLUMNS}`).eq("lead_id", leadId).maybeSingle(),
     coverageOf(business),
   ]);
   if (job.error) fail("Couldn't load the request", job.error);
-  if (mine.error) fail("Couldn't load your quote", mine.error);
   const row = job.data as (JobRow & PrivateRow) | null;
-  const quote = (mine.data as QuoteRow | null) ?? undefined;
   if (!row) return null;
+  const mine = await db.from("quotes").select(QUOTE_COLUMNS).eq("job_id", row.id).eq("business_id", business.id).maybeSingle();
+  if (mine.error) fail("Couldn't load your quote", mine.error);
+  const quote = (mine.data as QuoteRow | null) ?? undefined;
   // New requests only while open and in their area; anything they quoted on stays visible.
   if (!quote && !(row.status === "open" && covers(coverage, row))) return null;
-  const [photos, counts] = await Promise.all([photosOf(jobId), quoteCounts([jobId])]);
-  return toLead(row, coverage, quote, counts.get(jobId) ?? 0, photos);
+  const [photos, counts] = await Promise.all([photosOf(row.id), quoteCounts([row.id])]);
+  return { jobId: row.id, lead: toLead(row, coverage, quote, counts.get(row.id) ?? 0, photos) };
+}
+
+export async function leadFor(business: OwnBusiness, leadId: string): Promise<Lead | null> {
+  return (await findLead(business, leadId))?.lead ?? null;
 }
 
 export type QuoteInput = {
@@ -527,9 +565,10 @@ export type QuoteInput = {
 };
 
 // Sends a quote, or updates one the customer hasn't answered yet.
-export async function saveQuote(business: OwnBusiness, jobId: string, input: QuoteInput) {
-  const lead = await leadFor(business, jobId);
-  if (!lead || lead.status !== "open") return "This request is no longer open.";
+export async function saveQuote(business: OwnBusiness, leadId: string, input: QuoteInput) {
+  const found = await findLead(business, leadId);
+  if (!found || found.lead.status !== "open") return "This request is no longer open.";
+  const { jobId, lead } = found;
   if (lead.myQuote && lead.myQuote.status !== "sent" && lead.myQuote.status !== "withdrawn") {
     return "The customer has already answered this quote.";
   }
@@ -550,9 +589,13 @@ export async function saveQuote(business: OwnBusiness, jobId: string, input: Quo
 }
 
 // False when there was no unanswered quote to withdraw.
-export async function withdrawQuote(business: OwnBusiness, jobId: string) {
-  if (business.status !== "approved" || !isUuid(jobId)) return false;
+export async function withdrawQuote(business: OwnBusiness, leadId: string) {
+  if (business.status !== "approved" || !isUuid(leadId)) return false;
   const db = createSecretClient();
+  const job = await db.from("jobs").select("id").eq("lead_id", leadId).maybeSingle();
+  if (job.error) fail("Couldn't load the request", job.error);
+  const jobId = (job.data as { id: string } | null)?.id;
+  if (!jobId) return false;
   const { data, error } = await db
     .from("quotes")
     .update({ status: "withdrawn" })
@@ -565,9 +608,10 @@ export async function withdrawQuote(business: OwnBusiness, jobId: string) {
 }
 
 // The booked business marks the work as finished.
-export async function markDone(business: OwnBusiness, jobId: string) {
-  const lead = await leadFor(business, jobId);
-  if (!lead?.contact || lead.status !== "booked") return false;
+export async function markDone(business: OwnBusiness, leadId: string) {
+  const found = await findLead(business, leadId);
+  if (!found?.lead.contact || found.lead.status !== "booked") return false;
+  const { jobId } = found;
   const db = createSecretClient();
   const { error } = await db
     .from("jobs")

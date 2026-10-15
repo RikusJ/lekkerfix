@@ -5,6 +5,7 @@
 // phone they get a step each.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, BackHandler, Image, Platform, Pressable, ScrollView, View } from "react-native";
+import * as Crypto from "expo-crypto";
 import { router, useFocusEffect } from "expo-router";
 import { ArrowLeft, Camera, Check, ChevronDown, ChevronUp, Images, Info, MapPin, Siren, X } from "lucide-react-native";
 import type { RequestInput } from "@shared/api/contract";
@@ -42,6 +43,7 @@ import {
   Title,
   type ServiceSearchValue,
 } from "@/components/ui";
+import { PrivacyLink } from "@/components/privacy-link";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { useCatalog } from "@/lib/catalog";
 import { addMyRequest } from "@/lib/my-requests";
@@ -271,6 +273,9 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
   const [stepError, setStepError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // The request last sent and its key: sending the same again reuses the
+  // key, so one that arrived but whose answer was lost isn't made twice.
+  const sent = useRef<{ body: string; key: string } | null>(null);
   const [addingPhotos, setAddingPhotos] = useState(false);
   const today = isoDay(new Date());
 
@@ -502,8 +507,10 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
     setSubmitError(null);
     setSubmitting(true);
     const request = buildRequest();
+    const body = JSON.stringify(request);
+    if (sent.current?.body !== body) sent.current = { body, key: Crypto.randomUUID() };
     try {
-      const { id } = await api.createRequest(request);
+      const { id } = await api.createRequest({ ...request, key: sent.current.key });
       await Promise.all([
         addMyRequest({ id, title: requestTitle(request, listing), service: service.slug, createdAt: new Date().toISOString() }),
         saveContact({ name: request.name, phone: request.phone }),
@@ -947,6 +954,9 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
             </Text>
             <Text size="sm" color="inkSoft">
               You pay the pro directly once the work is done.
+            </Text>
+            <Text size="xs" color="inkSoft">
+              Only the pro you book gets your name, number and address. See our <PrivacyLink size="xs" />.
             </Text>
           </View>
           {submitError ? (

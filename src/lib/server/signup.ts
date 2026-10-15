@@ -5,6 +5,7 @@ import { readBusinessFields } from "./business-form";
 import { insertBusiness } from "./businesses";
 import { getCatalog } from "./catalog";
 import { EMAIL, text, type Fields } from "./form";
+import { TOO_MANY_SIGNUPS, overLimit } from "./rate-limit";
 
 export const MIN_PASSWORD = 8;
 
@@ -32,6 +33,7 @@ export async function signUpWithBusiness(
   if (!EMAIL.test(email)) errors.email = "Add the email address you'll log in with.";
   if (password.length < MIN_PASSWORD) errors.password = `Use at least ${MIN_PASSWORD} characters.`;
   if (Object.keys(errors).length) return { error: "Please check the highlighted fields.", fields: errors, status: 400 };
+  if (await overLimit("signup")) return { error: TOO_MANY_SIGNUPS, status: 429 };
 
   const { data, error } = await supabase.auth.signUp({
     email,
