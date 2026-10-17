@@ -73,11 +73,11 @@ export function useCatalogGate() {
   return null;
 }
 
-// Shown while Fixora's database isn't connected (the catalog says
+// Shown while LekkerFix's database isn't connected (the catalog says
 // configured: false).
 export function NotSetUpNotice() {
   return (
-    <Notice tone="warning" title="Fixora isn't ready yet">
+    <Notice tone="warning" title="LekkerFix isn't ready yet">
       {`We're still setting up ${site.name} in ${site.city}. Try again a little later.`}
     </Notice>
   );

@@ -153,7 +153,7 @@ export default async function Home() {
           </div>
           <ul className="grid gap-4 sm:grid-cols-2">
             {[
-              { icon: IdCard, title: "Approved by a person", text: "Each business is looked at by the Fixora team before it appears on the site." },
+              { icon: IdCard, title: "Approved by a person", text: "Each business is looked at by the LekkerFix team before it appears on the site." },
               { icon: BadgeCheck, title: "Licences and insurance", text: "Trade registrations and liability cover are confirmed wherever the work needs them." },
               { icon: UserCheck, title: "Checks you can see", text: "Every profile shows exactly which checks we've confirmed, and nothing we haven't." },
               { icon: Lock, title: "Your details stay private", text: "Your number and address only go to the pro whose quote you accept." },

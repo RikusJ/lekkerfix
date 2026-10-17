@@ -3,7 +3,7 @@ import type { BusinessChecks } from "@/lib/types";
 
 type Checked = { checks: BusinessChecks; licence: string; insuredFor: string };
 
-// Only the checks the Fixora team has confirmed for this business. Trades
+// Only the checks the LekkerFix team has confirmed for this business. Trades
 // with a register show the licence; home help shows the background check.
 export function VerifiedBadges({ business, compact = false }: { business: Checked; compact?: boolean }) {
   const { checks, licence, insuredFor } = business;

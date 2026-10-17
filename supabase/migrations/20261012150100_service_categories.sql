@@ -1,4 +1,4 @@
--- Fixora service categories: the list businesses choose from and customers
+-- LekkerFix service categories: the list businesses choose from and customers
 -- search. Admins can edit, hide or add to it later from the admin area.
 --
 -- Run it once after the schema file, the same way (SQL Editor, paste, Run).

@@ -44,7 +44,7 @@ export default function RootLayout() {
       <AuthProvider>
         <CatalogProvider>
           <Stack screenOptions={headerOptions}>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Fixora" }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "LekkerFix" }} />
             <Stack.Screen name="pros/[slug]" options={{ title: "" }} />
             <Stack.Screen name="request" options={{ title: "Request a pro" }} />
             <Stack.Screen name="jobs/[id]" options={{ title: "Your request" }} />

@@ -1,5 +1,5 @@
-// Log in, like the website's /login: for businesses listed on Fixora and
-// the Fixora team. Then the business tab opens, or with ?back=1 the
+// Log in, like the website's /login: for businesses listed on LekkerFix and
+// the LekkerFix team. Then the business tab opens, or with ?back=1 the
 // business screen that asked them to log in again.
 import { useState } from "react";
 import { View } from "react-native";
@@ -45,7 +45,7 @@ export default function LoginScreen() {
 
   return (
     <Screen gap={20} testID="login">
-      <Title subtitle="For businesses listed on Fixora and the Fixora team.">Log in</Title>
+      <Title subtitle="For businesses listed on LekkerFix and the LekkerFix team.">Log in</Title>
       <TextField
         label="Email"
         value={email}
@@ -85,7 +85,7 @@ export default function LoginScreen() {
       </Button>
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", columnGap: 4 }}>
         <Text size="sm" color="inkSoft">
-          New to Fixora?
+          New to LekkerFix?
         </Text>
         <TextLink onPress={() => router.replace(businessHref.signup)} testID="to-signup">
           List your business

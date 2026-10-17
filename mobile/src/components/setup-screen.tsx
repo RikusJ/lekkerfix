@@ -11,7 +11,7 @@ export function SetupScreen({ problems }: { problems: EnvProblem[] }) {
   return (
     <Screen background="canvas" safeTop gap={20} testID="setup-screen">
       <Logo />
-      <Title eyebrow="Almost there" subtitle="The app needs to know where the Fixora website and its Supabase project are.">
+      <Title eyebrow="Almost there" subtitle="The app needs to know where the LekkerFix website and its Supabase project are.">
         Finish setting up the app
       </Title>
 

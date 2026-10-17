@@ -48,7 +48,7 @@ export default async function BusinessOverviewPage({ searchParams }: Props) {
           <ForgetParam name="welcome" />
           <PartyPopper className="mt-0.5 size-6 shrink-0 text-brand-600" />
           <div className="min-w-0">
-            <h2 className="font-semibold">Welcome to Fixora, {firstName}!</h2>
+            <h2 className="font-semibold">Welcome to LekkerFix, {firstName}!</h2>
             <p className="mt-1 text-ink-soft">
               Your business account is ready. Start by adding the services you offer and what you charge, so customers know
               what to expect.
@@ -103,7 +103,7 @@ function StatusBanner({ business }: { business: OwnBusiness }) {
       <section className="flex items-start gap-3 rounded-3xl bg-emerald-50 p-5 text-emerald-900 sm:p-6">
         <CircleCheck className="mt-0.5 size-6 shrink-0" />
         <div className="min-w-0">
-          <h2 className="font-semibold">Your business is live on Fixora</h2>
+          <h2 className="font-semibold">Your business is live on LekkerFix</h2>
           <p className="mt-1">
             Customers can find you and book your services. New requests in your area show up under Requests.
           </p>
@@ -124,11 +124,11 @@ function StatusBanner({ business }: { business: OwnBusiness }) {
         <div className="min-w-0">
           <h2 className="font-semibold">Your business is paused</h2>
           <p className="mt-1">
-            It&apos;s hidden from Fixora for now and won&apos;t get new requests. Your details and services are kept.
+            It&apos;s hidden from LekkerFix for now and won&apos;t get new requests. Your details and services are kept.
           </p>
           {business.note && (
             <div className="mt-3 rounded-2xl bg-white/70 p-4">
-              <p className="text-sm font-semibold">A note from the Fixora team</p>
+              <p className="text-sm font-semibold">A note from the LekkerFix team</p>
               <p className="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">{business.note}</p>
             </div>
           )}
@@ -149,11 +149,11 @@ function StatusBanner({ business }: { business: OwnBusiness }) {
       <div className="min-w-0">
         <h2 className="font-semibold">Waiting for approval</h2>
         <p className="mt-1">
-          We&apos;re checking your details. Your business appears on Fixora once approved; you can add services meanwhile.
+          We&apos;re checking your details. Your business appears on LekkerFix once approved; you can add services meanwhile.
         </p>
         {business.note && (
           <div className="mt-3 rounded-2xl bg-white/70 p-4">
-            <p className="text-sm font-semibold">A note from the Fixora team</p>
+            <p className="text-sm font-semibold">A note from the LekkerFix team</p>
             <p className="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">{business.note}</p>
           </div>
         )}

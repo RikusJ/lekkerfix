@@ -13,12 +13,12 @@ export const metadata: Metadata = { title: "Delete your account" };
 // accounts can be deleted here as well as in the app.
 export default function DeleteAccountPage() {
   return (
-    <AuthShell title="Delete your account" subtitle="For businesses on Fixora, from the website or the app.">
+    <AuthShell title="Delete your account" subtitle="For businesses on LekkerFix, from the website or the app.">
       <div className="space-y-3 text-sm">
         <p className="font-semibold">Deleting your account removes for good:</p>
         <ul className="list-disc space-y-1 pl-5 text-ink-soft">
           <li>your login, so you can no longer log in with this email</li>
-          <li>your business profile and its page on Fixora</li>
+          <li>your business profile and its page on LekkerFix</li>
           <li>your services and prices</li>
           <li>the quotes you&apos;ve sent, including ones customers accepted</li>
         </ul>

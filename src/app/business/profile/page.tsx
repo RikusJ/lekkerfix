@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Business profile" };
 
 const statusText: Record<OwnBusiness["status"], { label: string; tone: string }> = {
   pending: { label: "Waiting for approval", tone: "bg-amber-50 text-amber-900" },
-  approved: { label: "Live on Fixora", tone: "bg-emerald-50 text-emerald-800" },
+  approved: { label: "Live on LekkerFix", tone: "bg-emerald-50 text-emerald-800" },
   suspended: { label: "Paused", tone: "bg-red-50 text-red-800" },
 };
 
@@ -48,7 +48,7 @@ export default async function BusinessProfilePage() {
 
         <aside className="space-y-6 xl:sticky xl:top-24">
           <Panel>
-            <h2 className="text-lg font-semibold">Set by Fixora</h2>
+            <h2 className="text-lg font-semibold">Set by LekkerFix</h2>
             <p className="mt-1 text-sm text-ink-soft">Our team manages these. Email us if something needs changing.</p>
             <dl className="mt-4 space-y-4 text-sm">
               <div>

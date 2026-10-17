@@ -1,8 +1,8 @@
-# Fixora
+# LekkerFix
 
-Fixora is "Fresha for home services": homeowners find and book checked local businesses for everything a home needs, from plumbers and electricians to domestic workers, nannies, cleaners, builders, gardeners, pool technicians, security installers and movers.
+LekkerFix is "Fresha for home services": homeowners find and book checked local businesses for everything a home needs, from plumbers and electricians to domestic workers, nannies, cleaners, builders, gardeners, pool technicians, security installers and movers.
 
-Real businesses sign up, are approved by the Fixora team, and list their own services and prices. Customers search, book a listed service or post a request, compare quotes and book. Everything is stored in [Supabase](https://supabase.com) (Postgres and Supabase Auth).
+Real businesses sign up, are approved by the LekkerFix team, and list their own services and prices. Customers search, book a listed service or post a request, compare quotes and book. Everything is stored in [Supabase](https://supabase.com) (Postgres and Supabase Auth).
 
 ## How it works
 
@@ -84,7 +84,7 @@ To make someone else an admin later, run `npm run create-admin` again with their
 - Business owners edit their own business and services through their own session. Database triggers stop them changing their status, checks, admin notes or profile link.
 - Admins work through their own session, so the database itself checks they are an admin. Only cancelling a request and deleting an account use the secret key, after the site has checked.
 - Customer requests, photos and quotes are only reached through server code, which decides who sees what: a business sees requests it can quote on, and a customer's contact details, address and exact location only once their quote is accepted. Businesses know a request by an id of its own (`jobs.lead_id`), never by the customer's private link.
-- A request asked of one business stays with it. If that business leaves Fixora, the request goes to nobody until the customer chooses "Ask other pros too".
+- A request asked of one business stays with it. If that business leaves LekkerFix, the request goes to nobody until the customer chooses "Ask other pros too".
 - `SUPABASE_SECRET_KEY` is only used on the server and must never be put in a `NEXT_PUBLIC_` variable.
 
 ## The app's API
@@ -123,7 +123,7 @@ A picked location carries coordinates, so businesses are sorted by real distance
 
 The launch city, currency and geocoder are placeholders in `src/lib/config.ts` (Cape Town, rand, Photon). Change them there and the site follows; suburbs are in `src/lib/places.ts`.
 
-Before launch, set `supportEmail` in `src/lib/config.ts` to a real address. `hello@fixora.example` can't receive mail, and the privacy policy, the app's Account screen and account deletion all send people there (the app picks it up from the same file). Have the privacy policy at `src/app/privacy/page.tsx` checked against how you actually run Fixora, and add who runs it (the business's name and address), which POPIA asks for.
+The support address is `supportEmail` in `src/lib/config.ts`: `hello@lekkerfix.com`. The privacy policy, the app's Account screen and account deletion all send people there (the app picks it up from the same file), so before launch make sure that mailbox receives mail, or change the address there. Have the privacy policy at `src/app/privacy/page.tsx` checked against how you actually run LekkerFix, and add who runs it (the business's name and address), which POPIA asks for.
 
 ## Code map
 

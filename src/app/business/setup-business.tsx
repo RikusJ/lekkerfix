@@ -13,11 +13,11 @@ export async function SetupBusiness({ account }: { account: Account }) {
     <>
       <DashboardHeading
         title="Set up your business"
-        subtitle="Tell us the basics. We check every business before it appears on Fixora, and you can add your services while you wait."
+        subtitle="Tell us the basics. We check every business before it appears on LekkerFix, and you can add your services while you wait."
       />
       {account.role === "admin" && (
         <p className="mb-6 rounded-2xl bg-canvas px-4 py-3 text-sm ring-1 ring-line">
-          You&apos;re signed in as a Fixora admin. Looking for the{" "}
+          You&apos;re signed in as a LekkerFix admin. Looking for the{" "}
           <Link href="/admin" className="font-semibold text-brand-700 hover:underline">
             admin area
           </Link>

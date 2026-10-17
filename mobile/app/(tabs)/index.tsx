@@ -33,7 +33,7 @@ const popularSearches = ["domestic-workers", "plumbing", "electrical", "nannies-
 
 // One-time messages for links like "/?notice=account-deleted".
 const notices: Record<string, string> = {
-  "account-deleted": "Your account is deleted. Thanks for being part of Fixora.",
+  "account-deleted": "Your account is deleted. Thanks for being part of LekkerFix.",
 };
 
 const steps: { icon: LucideIcon; title: string; text: string }[] = [
@@ -44,7 +44,7 @@ const steps: { icon: LucideIcon; title: string; text: string }[] = [
 ];
 
 const trust: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: IdCard, title: "Approved by a person", text: "Each business is looked at by the Fixora team before it appears on the site." },
+  { icon: IdCard, title: "Approved by a person", text: "Each business is looked at by the LekkerFix team before it appears on the site." },
   { icon: BadgeCheck, title: "Licences and insurance", text: "Trade registrations and liability cover are confirmed wherever the work needs them." },
   { icon: UserCheck, title: "Checks you can see", text: "Every profile shows exactly which checks we've confirmed, and nothing we haven't." },
   { icon: Lock, title: "Your details stay private", text: "Your number and address only go to the pro whose quote you accept." },

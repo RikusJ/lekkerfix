@@ -19,7 +19,7 @@ import { colors, radii } from "@/lib/theme";
 
 const removed = [
   "your login, so you can no longer log in with this email",
-  "your business profile and its page on Fixora",
+  "your business profile and its page on LekkerFix",
   "your services and prices",
   "the quotes you've sent, including ones customers accepted",
 ];
@@ -77,7 +77,7 @@ function AccountDetails({ account }: { account: Account }) {
           Change password
         </Text>
         <Text size="sm" color="inkSoft">
-          We'll open the Fixora website, where you ask for a link by email. The link opens the website to choose a new password;
+          We'll open the LekkerFix website, where you ask for a link by email. The link opens the website to choose a new password;
           then log in here with it.
         </Text>
         <Button
@@ -97,7 +97,7 @@ function AccountDetails({ account }: { account: Account }) {
           Privacy
         </Text>
         <Text size="sm" color="inkSoft">
-          What Fixora keeps about you and your customers, who sees it, and how to have it deleted.
+          What LekkerFix keeps about you and your customers, who sees it, and how to have it deleted.
         </Text>
         <Button
           size="sm"
@@ -133,7 +133,7 @@ function DeleteAccount({ account }: { account: Account }) {
     try {
       await signOutOnPurpose(deleteAccount, {
         tone: "success",
-        text: "Your account is deleted. Thanks for being part of Fixora.",
+        text: "Your account is deleted. Thanks for being part of LekkerFix.",
       });
       showBusinessTab();
       // The business is gone from Home and Find.

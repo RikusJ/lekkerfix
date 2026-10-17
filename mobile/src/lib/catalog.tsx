@@ -12,7 +12,7 @@ import { emptyCatalog } from "@shared/data";
 import type { Catalog } from "@shared/types";
 import { api, errorMessage } from "./api";
 
-const STORAGE_KEY = "fixora.catalog.v1";
+const STORAGE_KEY = "lekkerfix.catalog.v1";
 // Refresh when the app comes back to the foreground after this long.
 const STALE_MS = 10 * 60 * 1000;
 

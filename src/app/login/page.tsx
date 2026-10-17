@@ -18,12 +18,12 @@ const notices: Record<string, string> = {
 
 export default function LoginPage(props: PageProps<"/login">) {
   return (
-    <AuthShell title="Log in" subtitle="For businesses listed on Fixora and the Fixora team.">
+    <AuthShell title="Log in" subtitle="For businesses listed on LekkerFix and the LekkerFix team.">
       <Suspense fallback={<FormSkeleton rows={2} />}>
         <Login searchParams={props.searchParams} />
       </Suspense>
       <p className="mt-6 text-center text-sm text-ink-soft">
-        New to Fixora?{" "}
+        New to LekkerFix?{" "}
         <Link href="/signup" className="font-semibold text-brand-700 hover:underline">
           List your business
         </Link>

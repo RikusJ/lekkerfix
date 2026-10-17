@@ -70,7 +70,7 @@ export function Dashboard({ account, business, flash }: { account: Account; busi
 
       {flash?.welcome ? (
         <Banner icon={PartyPopper} bg={colors.brand50} border={colors.brand100} iconColor={colors.brand600}>
-          <Text weight="semibold">Welcome to Fixora, {firstName}!</Text>
+          <Text weight="semibold">Welcome to LekkerFix, {firstName}!</Text>
           <Text color="inkSoft">
             Your business account is ready. Start by adding the services you offer and what you charge, so customers know
             what to expect.
@@ -139,7 +139,7 @@ function TeamNote({ note }: { note: string }) {
   return (
     <View style={{ marginTop: 8, padding: 16, borderRadius: radii["2xl"], backgroundColor: "rgba(255, 255, 255, 0.7)", gap: 4 }}>
       <Text size="sm" weight="semibold">
-        A note from the Fixora team
+        A note from the LekkerFix team
       </Text>
       <Text selectable>{note}</Text>
     </View>
@@ -152,7 +152,7 @@ export function StatusBanner({ business }: { business: OwnBusiness }) {
     return (
       <Banner icon={CircleCheck} bg={colors.emerald50} iconColor={colors.emerald900} testID="status-approved">
         <Text weight="semibold" style={{ color: colors.emerald900 }}>
-          Your business is live on Fixora
+          Your business is live on LekkerFix
         </Text>
         <Text style={{ color: colors.emerald900 }}>
           Customers can find you and book your services. New requests in your area show up under Requests below.
@@ -180,7 +180,7 @@ export function StatusBanner({ business }: { business: OwnBusiness }) {
           Your business is paused
         </Text>
         <Text style={{ color: colors.red900 }}>
-          It's hidden from Fixora for now and won't get new requests. Your details and services are kept.
+          It's hidden from LekkerFix for now and won't get new requests. Your details and services are kept.
         </Text>
         <TeamNote note={business.note} />
         <Text size="sm" style={{ color: colors.red900, marginTop: 8 }}>
@@ -205,7 +205,7 @@ export function StatusBanner({ business }: { business: OwnBusiness }) {
         Waiting for approval
       </Text>
       <Text style={{ color: colors.amber900 }}>
-        We're checking your details. Your business appears on Fixora once approved; you can add services meanwhile.
+        We're checking your details. Your business appears on LekkerFix once approved; you can add services meanwhile.
       </Text>
       <TeamNote note={business.note} />
     </Banner>

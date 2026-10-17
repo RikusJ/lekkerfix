@@ -21,13 +21,13 @@ export function sinceText(joined: string) {
   return formatDate(joined).split(" ").slice(1).join(" ");
 }
 
-// "8 years experience · On Fixora since Oct 2026"
+// "8 years experience · On LekkerFix since Oct 2026"
 export function experienceLine(business: Pick<Business, "yearsExperience" | "joined">) {
   const parts = [];
   if (business.yearsExperience) {
     parts.push(`${business.yearsExperience} ${business.yearsExperience === 1 ? "year" : "years"} experience`);
   }
-  parts.push(`On Fixora since ${sinceText(business.joined)}`);
+  parts.push(`On LekkerFix since ${sinceText(business.joined)}`);
   return parts.join(" · ");
 }
 

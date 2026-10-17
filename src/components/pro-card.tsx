@@ -15,13 +15,13 @@ export function formatKm(km: number) {
   return `${km < 10 ? km.toFixed(1).replace(/\.0$/, "") : Math.round(km)} km`;
 }
 
-// "8 years experience · On Fixora since Oct 2026"
+// "8 years experience · On LekkerFix since Oct 2026"
 export function experienceLine(business: Pick<Business, "yearsExperience" | "joined">) {
   const parts = [];
   if (business.yearsExperience) {
     parts.push(`${business.yearsExperience} ${business.yearsExperience === 1 ? "year" : "years"} experience`);
   }
-  parts.push(`On Fixora since ${formatDate(business.joined).split(" ").slice(1).join(" ")}`);
+  parts.push(`On LekkerFix since ${formatDate(business.joined).split(" ").slice(1).join(" ")}`);
   return parts.join(" · ");
 }
 

@@ -13,7 +13,7 @@ import { businessHref } from "@/lib/routes";
 
 const steps = [
   "Enter the email you log in with on the page we open, and we'll email you a link.",
-  "Open the link in the email. It opens the Fixora website, where you choose a new password.",
+  "Open the link in the email. It opens the LekkerFix website, where you choose a new password.",
   "Come back to the app and log in with your new password.",
 ];
 

@@ -79,7 +79,7 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
                 {business.contactName} · based in {business.base}
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium">New on Fixora</span>
+                <span className="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium">New on LekkerFix</span>
                 {business.emergency && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
                     <Siren className="size-3.5" />
@@ -114,7 +114,7 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
           </div>
 
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Stat icon={CalendarCheck} label="On Fixora since" value={formatDate(business.joined).split(" ").slice(1).join(" ")} />
+            <Stat icon={CalendarCheck} label="On LekkerFix since" value={formatDate(business.joined).split(" ").slice(1).join(" ")} />
             {business.yearsExperience ? (
               <Stat
                 icon={Briefcase}

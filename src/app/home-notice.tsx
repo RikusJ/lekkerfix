@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { FormMessage } from "@/components/form";
 
 const notices: Record<string, string> = {
-  "account-deleted": "Your account is deleted. Thanks for being part of Fixora.",
+  "account-deleted": "Your account is deleted. Thanks for being part of LekkerFix.",
 };
 
 // A one-time message for someone sent to the home page with ?notice=,

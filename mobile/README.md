@@ -1,6 +1,6 @@
-# Fixora for Android
+# LekkerFix for Android
 
-The Fixora app for customers and businesses, built with [Expo](https://expo.dev) (React Native). Customers find pros, ask for help and compare quotes; businesses log in to quote on requests and manage their services and profile. The admin area stays on the website.
+The LekkerFix app for customers and businesses, built with [Expo](https://expo.dev) (React Native). Customers find pros, ask for help and compare quotes; businesses log in to quote on requests and manage their services and profile. The admin area stays on the website.
 
 The app has no database of its own. It talks to the website's JSON API (`/api/v1`, described in `../src/lib/api/contract.ts`) and signs businesses in with the same Supabase project. Customers don't need an account, as on the website: the app remembers the requests made on the phone.
 
@@ -76,7 +76,7 @@ Builds are made in the cloud by Expo's EAS service; you don't need Android Studi
 
 The `development` profile is for a custom development build, only needed if the app ever uses native code that Expo Go doesn't include. It needs `npx expo install expo-dev-client` first (after that, `npx expo start` opens the development build instead of Expo Go).
 
-**The package name can't change.** The app is `za.co.fixora.app` (`android.package` in `app.json`). Once the first build is uploaded to Google Play, that name is the app's identity for good: change it before the first upload if it should be different.
+**The package name can't change.** The app is `com.lekkerfix.app` (`android.package` in `app.json`), the domain lekkerfix.com reversed. Once the first build is uploaded to Google Play, that name is the app's identity for good: change it before the first upload if it should be different, never after.
 
 ### Android details
 

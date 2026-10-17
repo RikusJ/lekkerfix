@@ -1,4 +1,4 @@
-// Creates the Fixora admin account (or makes an existing account an admin).
+// Creates the LekkerFix admin account (or makes an existing account an admin).
 //
 //   npm run create-admin
 //   npm run create-admin -- --email you@example.com --name "Your Name"
@@ -110,7 +110,7 @@ if (!url || !secret) {
 
 const db = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
 
-console.log("Create the Fixora admin account\n");
+console.log("Create the LekkerFix admin account\n");
 const email = (arg("email") ?? (await ask("Email: "))).toLowerCase();
 if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail("That email address doesn't look right.");
 
