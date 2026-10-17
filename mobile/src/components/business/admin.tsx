@@ -1,4 +1,4 @@
-// Fixora admins can log in to the app, but the admin area stays on the
+// LekkerFix admins can log in to the app, but the admin area stays on the
 // website.
 import { useState } from "react";
 import { View } from "react-native";
@@ -25,11 +25,11 @@ export function AdminHome({ account, onSetUpBusiness }: { account: Account; onSe
       <View style={{ width: 48, height: 48, borderRadius: radii["2xl"], backgroundColor: colors.white, alignItems: "center", justifyContent: "center" }}>
         <ShieldCheck size={24} color={colors.brand600} />
       </View>
-      <Title subtitle="Approving businesses, checks, service categories, requests and accounts are all on the Fixora website.">
+      <Title subtitle="Approving businesses, checks, service categories, requests and accounts are all on the LekkerFix website.">
         Admin tools are on the website
       </Title>
       <Text size="sm" color="inkSoft">
-        You're logged in as <Text size="sm" weight="semibold">{account.email}</Text>, a Fixora admin.
+        You're logged in as <Text size="sm" weight="semibold">{account.email}</Text>, a LekkerFix admin.
       </Text>
       <View style={{ gap: 12 }}>
         <Button variant="brand" icon={ExternalLink} onPress={() => void openAdmin()} fullWidth testID="open-admin">
@@ -57,7 +57,7 @@ export function AdminHome({ account, onSetUpBusiness }: { account: Account; onSe
       <Card style={{ gap: 4 }}>
         <Text weight="semibold">Run a business yourself too?</Text>
         <Text size="sm" color="inkSoft">
-          You only need a business profile if you also offer services on Fixora.
+          You only need a business profile if you also offer services on LekkerFix.
         </Text>
         <Button size="sm" variant="secondary" onPress={onSetUpBusiness} style={{ marginTop: 8 }} testID="admin-set-up">
           Set up a business
@@ -78,7 +78,7 @@ export function AdminNote() {
         </Button>
       }
     >
-      You're logged in as a Fixora admin. Admin tools are on the website.
+      You're logged in as a LekkerFix admin. Admin tools are on the website.
     </CanvasNotice>
   );
 }

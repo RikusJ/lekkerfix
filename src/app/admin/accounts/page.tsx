@@ -40,7 +40,7 @@ export default async function AdminAccountsPage({ searchParams }: { searchParams
     <>
       <DashboardHeading
         title="Accounts"
-        subtitle="Everyone who can log in: business owners and the Fixora team."
+        subtitle="Everyone who can log in: business owners and the LekkerFix team."
       />
       {one(params.notice) === "deleted" && <Notice>The account is deleted.</Notice>}
 

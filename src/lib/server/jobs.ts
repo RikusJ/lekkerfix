@@ -41,7 +41,7 @@ type JobRow = {
   listing_price_type: PriceType | null;
   listing_duration: string | null;
   business_id: string | null;
-  direct: boolean; // asked of one business, even after it left Fixora
+  direct: boolean; // asked of one business, even after it left LekkerFix
   urgency: Urgency | null;
   time_window: string;
   visit_frequency: VisitFrequency | null;
@@ -307,7 +307,7 @@ function distanceTo(job: Pick<JobRow, "lat" | "lng">, business: Pick<Coverage, "
 
 // A business sees a request for a service it offers, inside its travel
 // radius, unless the customer asked a different business (or asked one that
-// has since left Fixora: only the customer can send it to others).
+// has since left LekkerFix: only the customer can send it to others).
 function covers(business: Coverage, job: Pick<JobRow, "category" | "business_id" | "direct" | "lat" | "lng">) {
   if (job.business_id) return job.business_id === business.id;
   if (job.direct) return false;

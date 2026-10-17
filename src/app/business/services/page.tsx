@@ -72,7 +72,7 @@ export default async function ServicesPage({ searchParams }: Props) {
             <span>
               {business.status === "suspended"
                 ? "Your business is paused, so your services are hidden from customers for now."
-                : "Your services show on Fixora once your business is approved. Set them up now so you're ready."}
+                : "Your services show on LekkerFix once your business is approved. Set them up now so you're ready."}
             </span>
           </p>
         )}
@@ -142,7 +142,7 @@ function ListingRow({
       {!service && (
         <p className="mt-2 flex items-start gap-1.5 text-sm text-amber-800">
           <CircleAlert className="mt-0.5 size-4 shrink-0" />
-          This kind of service is no longer on Fixora, so customers can&apos;t see it. Edit it to choose another.
+          This kind of service is no longer on LekkerFix, so customers can&apos;t see it. Edit it to choose another.
         </p>
       )}
 

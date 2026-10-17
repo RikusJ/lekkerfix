@@ -1,13 +1,13 @@
 // Launch market settings. The city and currency are placeholders until the
 // launch market is decided; change them here and the whole site follows.
 export const site = {
-  name: "Fixora",
+  name: "LekkerFix",
   tagline: "Everything your home needs, from a burst pipe to a weekly clean",
   city: "Cape Town",
   locale: "en-ZA",
   currency: "ZAR",
   currencySymbol: "R",
-  supportEmail: "hello@fixora.example",
+  supportEmail: "hello@lekkerfix.com",
   // Map centre and search area for location suggestions.
   center: { lat: -33.9249, lng: 18.4241 },
   // Street-level suggestions come from Photon (OpenStreetMap), limited to

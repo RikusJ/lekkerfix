@@ -68,7 +68,7 @@ export function SignupForm({ services }: { services: Service[] }) {
           Create my business account
         </SubmitButton>
         <p className="mt-3 text-center text-xs text-ink-soft">
-          We check every business before it appears on Fixora. You can set up your services while you wait.
+          We check every business before it appears on LekkerFix. You can set up your services while you wait.
         </p>
         <p className="mt-2 text-center text-xs text-ink-soft">
           How we handle your details:{" "}

@@ -14,7 +14,7 @@ import { isUuid } from "./jobs";
 
 export const CHECK_FIELDS = "Please check the highlighted fields.";
 const SERVER_ERROR = "Something went wrong. Please try again.";
-const NOT_SET_UP = "Fixora isn't connected to its database yet. Please try again later.";
+const NOT_SET_UP = "LekkerFix isn't connected to its database yet. Please try again later.";
 const LOG_IN_AGAIN = "Please log in again.";
 const NO_BUSINESS = "Set up your business first.";
 

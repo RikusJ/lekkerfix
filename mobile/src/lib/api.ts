@@ -47,11 +47,11 @@ const BYTES_PER_SECOND = 50_000;
 const BIG_BODY = 200_000;
 
 export const OFFLINE_MESSAGE = "You seem to be offline. Check your connection and try again.";
-export const TIMEOUT_MESSAGE = "Fixora is taking too long to answer. Check your connection and try again.";
+export const TIMEOUT_MESSAGE = "LekkerFix is taking too long to answer. Check your connection and try again.";
 export const UPLOAD_TIMEOUT_MESSAGE = "Sending is taking too long. Try again with a better connection, or with fewer photos.";
 
 export class ApiError extends Error {
-  // The HTTP status, or 0 when Fixora couldn't be reached at all.
+  // The HTTP status, or 0 when LekkerFix couldn't be reached at all.
   readonly status: number;
   // Per-field messages, keyed by the input's property names.
   readonly fields: Record<string, string>;
@@ -87,7 +87,7 @@ function fallbackMessage(status: number) {
   if (status === 409) return "That isn't possible any more. Refresh to see the latest.";
   if (status === 413) return "That's too big to send. Try fewer or smaller photos.";
   if (status === 429) return "Too many tries. Wait a minute and try again.";
-  if (status === 503) return "Fixora isn't set up yet. Try again later.";
+  if (status === 503) return "LekkerFix isn't set up yet. Try again later.";
   return "Something went wrong on our side. Try again in a moment.";
 }
 

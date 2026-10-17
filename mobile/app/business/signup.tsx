@@ -100,7 +100,7 @@ export default function SignupScreen() {
             <Title>Check your email</Title>
             <Text color="inkSoft">
               We've sent a link to <Text weight="semibold">{done.email}</Text>. Open it to confirm your address: it opens the
-              Fixora website. Then come back here and log in.
+              LekkerFix website. Then come back here and log in.
             </Text>
             <Text size="sm" color="inkSoft">
               Nothing there? Check your spam folder.
@@ -139,7 +139,7 @@ export default function SignupScreen() {
   return (
     <Screen gap={20} testID="signup">
       <Title subtitle="Free to join. Tell us the basics now; you can add your services and prices once you're in.">
-        List your business on Fixora
+        List your business on LekkerFix
       </Title>
 
       <AboutFields {...fieldProps} withBio={false} />
@@ -210,7 +210,7 @@ export default function SignupScreen() {
           Create my business account
         </Button>
         <Text size="xs" color="inkSoft" align="center">
-          We check every business before it appears on Fixora. You can set up your services while you wait.
+          We check every business before it appears on LekkerFix. You can set up your services while you wait.
         </Text>
         <Text size="xs" color="inkSoft" align="center">
           How we handle your details: <PrivacyLink size="xs" />.

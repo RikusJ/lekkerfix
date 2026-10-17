@@ -27,7 +27,7 @@ async function caller() {
 
 // Counts one try, and says whether it is over the limit. For "phone", pass
 // the number; the others use the caller's address. If the count can't be
-// kept, the try is allowed: Fixora keeps working without it.
+// kept, the try is allowed: LekkerFix keeps working without it.
 export async function overLimit(kind: keyof typeof LIMITS, phone?: string) {
   const { max, seconds } = LIMITS[kind];
   const who = kind === "phone" ? (phone ?? "").replace(/\D/g, "") : await caller();

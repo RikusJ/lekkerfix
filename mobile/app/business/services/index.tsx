@@ -121,7 +121,7 @@ function Services({ business }: { business: OwnBusiness }) {
         <CanvasNotice>
           {business.status === "suspended"
             ? "Your business is paused, so your services are hidden from customers for now."
-            : "Your services show on Fixora once your business is approved. Set them up now so you're ready."}
+            : "Your services show on LekkerFix once your business is approved. Set them up now so you're ready."}
         </CanvasNotice>
       ) : null}
 
@@ -202,7 +202,7 @@ function ListingRow({
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
           <CircleAlert size={16} color={colors.amber800} style={{ marginTop: 2 }} />
           <Text size="sm" color="amber800" style={{ flex: 1 }}>
-            This kind of service is no longer on Fixora, so customers can't see it. Edit it to choose another.
+            This kind of service is no longer on LekkerFix, so customers can't see it. Edit it to choose another.
           </Text>
         </View>
       ) : null}

@@ -19,7 +19,7 @@ export default async function SignupPage() {
   return (
     <AuthShell
       wide
-      title="List your business on Fixora"
+      title="List your business on LekkerFix"
       subtitle="Free to join. Tell us the basics now; you can add your services and prices once you're in."
     >
       <Suspense>

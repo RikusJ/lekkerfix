@@ -1,4 +1,4 @@
-// The business's details (the website's /business/profile): what Fixora
+// The business's details (the website's /business/profile): what LekkerFix
 // sets (status, the public page's address, confirmed checks), the edit
 // form with PATCH /business, and the way to delete the account.
 import { useState } from "react";
@@ -42,7 +42,7 @@ import { colors, radii } from "@/lib/theme";
 
 const statusText: Record<OwnBusiness["status"], { label: string; tone: BadgeTone }> = {
   pending: { label: "Waiting for approval", tone: "warning" },
-  approved: { label: "Live on Fixora", tone: "success" },
+  approved: { label: "Live on LekkerFix", tone: "success" },
   suspended: { label: "Paused", tone: "danger" },
 };
 
@@ -101,7 +101,7 @@ function Profile({ business }: { business: OwnBusiness }) {
     <Screen background="canvas" gap={20} testID="profile">
       <Text color="inkSoft">What customers see on your page, and how we reach you.</Text>
 
-      <SetByFixora business={business} />
+      <SetByLekkerFix business={business} />
 
       <Card style={{ padding: 20, borderRadius: radii["3xl"], gap: 32 }}>
         <BusinessFields values={values} onChange={change} errors={errors} services={catalog.services} />
@@ -136,7 +136,7 @@ function Profile({ business }: { business: OwnBusiness }) {
   );
 }
 
-function SetByFixora({ business }: { business: OwnBusiness }) {
+function SetByLekkerFix({ business }: { business: OwnBusiness }) {
   const status = statusText[business.status];
   const path = `/pros/${business.slug}`;
   const url = siteUrl(path);
@@ -158,10 +158,10 @@ function SetByFixora({ business }: { business: OwnBusiness }) {
   }
 
   return (
-    <Card style={{ padding: 20, borderRadius: radii["3xl"], gap: 16 }} testID="set-by-fixora">
+    <Card style={{ padding: 20, borderRadius: radii["3xl"], gap: 16 }} testID="set-by-lekkerfix">
       <View style={{ gap: 4 }}>
         <Text size="lg" weight="semibold" accessibilityRole="header">
-          Set by Fixora
+          Set by LekkerFix
         </Text>
         <Text size="sm" color="inkSoft">
           Our team manages these. Email us if something needs changing.

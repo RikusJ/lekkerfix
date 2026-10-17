@@ -185,7 +185,7 @@ function Booked({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["cont
       </h2>
       <p className="mt-1 text-sm text-ink-soft">
         {done
-          ? "You marked this job as done. Thanks for using Fixora."
+          ? "You marked this job as done. Thanks for using LekkerFix."
           : "Contact them to confirm the time. Only you can see these details."}
       </p>
       <dl className="mt-4 space-y-3">

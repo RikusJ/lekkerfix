@@ -413,7 +413,7 @@ function NoMatch({
           We couldn&apos;t find “{query}”
         </Text>
         <Text size="sm" color="inkSoft" align="center">
-          {closest.close ? "These are the closest services on Fixora." : "These are the services people ask for most."}
+          {closest.close ? "These are the closest services on LekkerFix." : "These are the services people ask for most."}
         </Text>
       </View>
       {closest.list.map((s) => (

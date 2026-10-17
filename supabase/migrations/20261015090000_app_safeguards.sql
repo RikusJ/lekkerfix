@@ -1,4 +1,4 @@
--- Fixora database, part 3: safeguards added with the Android app's API.
+-- LekkerFix database, part 3: safeguards added with the Android app's API.
 --
 -- Run it after the first two files, the same way (SQL Editor, paste, Run).
 -- Running it again is safe: it only adds what is missing and never deletes

@@ -9,7 +9,7 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./env";
 
 // Where the session is kept (AsyncStorage on the phone, localStorage on
 // the web).
-export const AUTH_STORAGE_KEY = "fixora.auth";
+export const AUTH_STORAGE_KEY = "lekkerfix.auth";
 
 // Placeholders keep createClient from throwing before .env is filled in;
 // the root layout shows the setup screen instead of using it.

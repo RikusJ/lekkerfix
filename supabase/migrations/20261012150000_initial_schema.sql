@@ -1,4 +1,4 @@
--- Fixora database: accounts, businesses, their services, customer requests
+-- LekkerFix database: accounts, businesses, their services, customer requests
 -- and quotes, plus the list of service categories.
 --
 -- Run it once in your Supabase project: SQL Editor, New query, paste this

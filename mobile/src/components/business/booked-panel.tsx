@@ -94,7 +94,7 @@ export function BookedPanel({
           Customer details
         </Text>
         <Text size="sm" color="inkSoft">
-          {done ? "You marked this job as done. Thanks for using Fixora." : "Contact them to confirm the time. Only you can see these details."}
+          {done ? "You marked this job as done. Thanks for using LekkerFix." : "Contact them to confirm the time. Only you can see these details."}
         </Text>
       </View>
 

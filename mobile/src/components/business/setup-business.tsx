@@ -49,11 +49,11 @@ export function SetupBusiness({ account, onCancel }: { account: Account; onCance
 
   return (
     <Screen background="canvas" gap={24} testID="setup-business">
-      <Title subtitle="Tell us the basics. We check every business before it appears on Fixora, and you can add your services while you wait.">
+      <Title subtitle="Tell us the basics. We check every business before it appears on LekkerFix, and you can add your services while you wait.">
         Set up your business
       </Title>
       {account.role === "admin" ? (
-        <CanvasNotice>You're logged in as a Fixora admin. You only need this form if you also run a business yourself.</CanvasNotice>
+        <CanvasNotice>You're logged in as a LekkerFix admin. You only need this form if you also run a business yourself.</CanvasNotice>
       ) : null}
       <View style={{ backgroundColor: colors.white, borderRadius: radii["3xl"], padding: 20, gap: 32 }}>
         <BusinessFields

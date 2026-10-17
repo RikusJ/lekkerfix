@@ -8,7 +8,7 @@ import { useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { CustomerJob } from "@shared/types";
 
-const STORAGE_KEY = "fixora.myRequests.v1";
+const STORAGE_KEY = "lekkerfix.myRequests.v1";
 
 export type MyRequest = {
   id: string;
@@ -87,7 +87,7 @@ export function useMyRequests() {
 }
 
 // The latest answer the request page had for each request (without its
-// photos), so My requests can show it without asking Fixora again.
+// photos), so My requests can show it without asking LekkerFix again.
 const seen = new Map<string, { job: CustomerJob; at: number }>();
 
 export function rememberJob(job: CustomerJob) {

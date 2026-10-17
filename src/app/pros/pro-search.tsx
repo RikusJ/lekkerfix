@@ -523,7 +523,7 @@ function NoMatch({
       <SearchX className="mx-auto size-8 text-ink-soft" />
       <h2 className="mt-3 text-lg font-semibold [overflow-wrap:anywhere]">We couldn&apos;t find “{query}”</h2>
       <p className="mt-1 text-sm text-ink-soft">
-        {closest.close ? "These are the closest services on Fixora." : "These are the services people ask for most."}
+        {closest.close ? "These are the closest services on LekkerFix." : "These are the services people ask for most."}
       </p>
       <ul className="mt-5 grid gap-2 text-left sm:grid-cols-2 lg:grid-cols-3">
         {closest.list.map((s) => (

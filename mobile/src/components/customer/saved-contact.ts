@@ -2,7 +2,7 @@
 // phone starts with them filled in. Kept only on the phone.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const STORAGE_KEY = "fixora.contact.v1";
+const STORAGE_KEY = "lekkerfix.contact.v1";
 
 export type SavedContact = { name: string; phone: string };
 

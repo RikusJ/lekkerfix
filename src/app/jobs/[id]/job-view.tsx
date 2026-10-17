@@ -195,7 +195,7 @@ function Offers({ job, service }: { job: CustomerJob; service?: Service }) {
   const waiting = requested
     ? `Sent to ${requested.name} only. You'll see their reply here.`
     : job.requestedGone
-      ? `The pro you asked is no longer on Fixora. Ask other ${plural} instead.`
+      ? `The pro you asked is no longer on LekkerFix. Ask other ${plural} instead.`
       : job.matching > 0
         ? `Sent to ${job.matching} ${job.matching === 1 ? proNoun(service) : plural} near you. Quotes appear here as they come in.`
         : `No ${plural} cover your area for this yet. Your request stays open, and new ${plural} who join will see it.`;
@@ -452,7 +452,7 @@ function Booked({ job, service, quote }: { job: CustomerJob; service?: Service; 
           )}
         </dl>
         {quote.message && <p className="mt-3 whitespace-pre-line break-words text-ink-soft">&ldquo;{quote.message}&rdquo;</p>}
-        <p className="mt-4 text-ink-soft">You pay {first} directly. Fixora doesn&apos;t take payments yet.</p>
+        <p className="mt-4 text-ink-soft">You pay {first} directly. LekkerFix doesn&apos;t take payments yet.</p>
       </div>
     </section>
   );

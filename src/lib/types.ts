@@ -166,7 +166,7 @@ export type OwnBusiness = {
   color: string;
   status: BusinessStatus;
   checks: BusinessChecks;
-  note: string; // a message from the Fixora team, shown to the owner
+  note: string; // a message from the LekkerFix team, shown to the owner
   approvedAt: string | null;
   createdAt: string;
 };
@@ -264,7 +264,7 @@ export type CustomerJob = JobSummary & {
   name: string;
   phone: string;
   requested: { slug: string; name: string } | null; // the business they asked for
-  requestedGone?: boolean; // the business they asked has left Fixora; ask-everyone sends it to others
+  requestedGone?: boolean; // the business they asked has left LekkerFix; ask-everyone sends it to others
   matching: number; // businesses the request was sent to
   quotes: (Quote & { business: QuoteBusiness; phone?: string })[]; // phone once booked
 };

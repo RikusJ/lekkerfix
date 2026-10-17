@@ -269,7 +269,7 @@ export function Offers({
   const waiting = requested
     ? `Sent to ${requested.name} only. You'll see their reply here.`
     : job.requestedGone
-      ? `The pro you asked is no longer on Fixora. Ask other ${plural} instead.`
+      ? `The pro you asked is no longer on LekkerFix. Ask other ${plural} instead.`
       : job.matching > 0
         ? `Sent to ${job.matching} ${job.matching === 1 ? proNoun(service) : plural} near you. Quotes appear here as they come in.`
         : `No ${plural} cover your area for this yet. Your request stays open, and new ${plural} who join will see it.`;
@@ -501,7 +501,7 @@ export function Booked({ job, service, quote }: { job: CustomerJob; service?: Se
           </Text>
         ) : null}
         <Text size="sm" color="inkSoft">
-          You pay {first} directly. Fixora doesn&apos;t take payments yet.
+          You pay {first} directly. LekkerFix doesn&apos;t take payments yet.
         </Text>
       </View>
     </View>

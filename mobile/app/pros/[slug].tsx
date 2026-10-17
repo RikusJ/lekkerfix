@@ -50,7 +50,7 @@ export default function ProScreen() {
         <EmptyState
           icon={SearchX}
           title="We couldn't find this pro"
-          message="They may no longer be listed on Fixora. Find another pro, or ask for quotes from everyone nearby."
+          message="They may no longer be listed on LekkerFix. Find another pro, or ask for quotes from everyone nearby."
           action={<Button onPress={() => router.replace(findHref())}>Find a pro</Button>}
         />
       </Screen>
@@ -115,7 +115,7 @@ export default function ProScreen() {
             {business.contactName} · based in {business.base}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 2 }}>
-            <Badge>New on Fixora</Badge>
+            <Badge>New on LekkerFix</Badge>
             {business.emergency ? (
               <Badge tone="danger" icon={Siren}>
                 Emergency call-outs
@@ -154,7 +154,7 @@ export default function ProScreen() {
       </View>
 
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <Stat icon={CalendarCheck} label="On Fixora since" value={sinceText(business.joined)} />
+        <Stat icon={CalendarCheck} label="On LekkerFix since" value={sinceText(business.joined)} />
         {business.yearsExperience ? (
           <Stat icon={Briefcase} label="Experience" value={`${business.yearsExperience} ${business.yearsExperience === 1 ? "year" : "years"}`} />
         ) : null}

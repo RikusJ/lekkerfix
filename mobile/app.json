@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Fixora",
-    "slug": "fixora",
-    "scheme": "fixora",
+    "name": "LekkerFix",
+    "slug": "lekkerfix",
+    "scheme": "lekkerfix",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -12,7 +12,7 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "za.co.fixora.app",
+      "package": "com.lekkerfix.app",
       "versionCode": 1,
       "allowBackup": false,
       "adaptiveIcon": {
@@ -55,15 +55,15 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Fixora uses your photos so you can show pros the job.",
-          "cameraPermission": "Fixora uses the camera so you can take photos of the job for pros.",
+          "photosPermission": "LekkerFix uses your photos so you can show pros the job.",
+          "cameraPermission": "LekkerFix uses the camera so you can take photos of the job for pros.",
           "microphonePermission": false
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Fixora uses your location to find pros near you. You can always type your suburb instead.",
+          "locationWhenInUsePermission": "LekkerFix uses your location to find pros near you. You can always type your suburb instead.",
           "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": false
         }
