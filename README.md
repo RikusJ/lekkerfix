@@ -54,7 +54,7 @@ You need Node.js 20 or newer and a free Supabase account.
 
    All three are safe to run again later. If you set up the project before the third file existed, run just that one.
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `http://localhost:3000` (your real domain once the site is live) and add `http://localhost:3000/**` under **Redirect URLs**.
-4. While you're testing, you can turn off **Confirm email** under **Authentication > Sign In / Providers > Email**, so a new business account can log in straight away. Turn it back on before you launch, and set up your own email sender under **Authentication > Emails > SMTP Settings**: Supabase's built-in sender only sends a few emails an hour.
+4. While you're testing, you can turn off **Confirm email** under **Authentication > Sign In / Providers > Email**, so a new business account can log in straight away. Turn it back on before you launch, and set up your own email sender under **Authentication > Emails > SMTP Settings**, with `LekkerFix` as the **Sender name**: Supabase's built-in sender only sends a few emails an hour, and the sender name is what businesses see on their sign-up and password reset emails.
 
 ### 2. Connect the site to it
 
