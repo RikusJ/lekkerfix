@@ -1,0 +1,152 @@
+// The JSON API the Android app uses (src/app/api/v1). Shared by the website
+// and the app (mobile/), so only types live here.
+//
+// - Every response is JSON. Errors come back with a 4xx or 5xx status and an
+//   ApiError body: 400 for invalid input, 401 when the app must log in
+//   (again), 403 when the account may not do this, 404 when it doesn't exist
+//   or isn't theirs, 409 when it is no longer possible (a request closed, a
+//   quote already answered), 503 when Supabase isn't set up yet.
+// - Business endpoints need `Authorization: Bearer <Supabase access token>`.
+//   The app signs in with supabase-js and the publishable key, and sends its
+//   current access token.
+// - Customers don't have accounts: a request's id is its private link, the
+//   same as /jobs/[id] on the website. The app keeps the ids of requests made
+//   on the phone. Businesses see a request as a Lead with an id of its own.
+// - Sending a request or signing up too often answers 429.
+
+import type {
+  Account,
+  Catalog,
+  CustomerJob,
+  Lead,
+  OwnBusiness,
+  OwnListing,
+  PriceType,
+  QuoteType,
+} from "../types";
+
+export type ApiError = {
+  error: string;
+  // Per-field messages, keyed by the input's property names.
+  fields?: Record<string, string>;
+};
+
+export type Ok = { ok: true };
+
+// --- Public --------------------------------------------------------------------
+
+// GET /api/v1/catalog -> Catalog
+export type CatalogResponse = Catalog;
+
+// --- Customer requests (no account; the id is the private link) -----------------
+
+// POST /api/v1/requests -> 201 CreatedRequest (429 after too many)
+export type RequestInput = {
+  service: string; // category slug
+  listing?: string; // listing id, when booking a listed service
+  pro?: string; // business slug, when asking one business
+  problem: string; // one of the service's problems, or ""
+  description: string;
+  photos: string[]; // data:image/jpeg;base64,... each under 400,000 characters, at most 6
+  urgency?: string; // callout and quote services
+  timeWindow?: string; // callout and quote services, not for emergencies
+  visit?: { frequency: string; date: string; hours: number }; // visit services; date is YYYY-MM-DD
+  location: { label: string; lat?: number; lng?: number };
+  address: string;
+  accessNotes: string;
+  name: string;
+  phone: string;
+  // Optional: a new random uuid for each request. Sending again with the
+  // same key (after a lost answer) returns the first request's id instead
+  // of making a second one.
+  key?: string;
+};
+export type CreatedRequest = { id: string };
+
+// GET /api/v1/requests/:id -> CustomerJob
+//   ?photos=0 leaves out the photos (photos: []), for checking for news.
+// POST /api/v1/requests/:id/accept { quoteId } -> CustomerJob (409 when it can't be accepted any more)
+// POST /api/v1/requests/:id/cancel -> CustomerJob (409 when it can't be cancelled any more)
+// POST /api/v1/requests/:id/ask-everyone -> CustomerJob (409 when no longer open)
+export type CustomerJobResponse = CustomerJob;
+export type AcceptQuoteInput = { quoteId: string };
+
+// --- Accounts --------------------------------------------------------------------
+
+// A business's details, as typed in the sign-up and profile forms.
+export type BusinessInput = {
+  name: string;
+  contactName: string;
+  phone: string;
+  email?: string; // public contact email; optional
+  service: string; // main category slug
+  bio?: string;
+  baseLabel: string; // suburb or address they work from
+  baseLat?: number | null; // from a picked suggestion; found from the label when missing
+  baseLng?: number | null;
+  radiusKm?: number | null; // 1 to 300, default 20
+  yearsExperience?: number | null;
+  languages?: string[];
+  licence?: string;
+  insuredFor?: string;
+  emergency?: boolean;
+};
+
+// POST /api/v1/signup -> 201 SignupResult (429 after too many)
+// Creates the login and the (pending) business together, like /signup.
+export type SignupInput = BusinessInput & { email: string; password: string };
+export type SignupResult = {
+  email: string;
+  // Present when the account can be used straight away; null when Supabase
+  // first wants the email confirmed (the link opens the website).
+  session: { accessToken: string; refreshToken: string } | null;
+};
+
+// GET /api/v1/me -> MeResponse
+export type MeResponse = { account: Account };
+
+// DELETE /api/v1/me -> Ok
+// Deletes the login with its business, services and quotes. Admin accounts
+// can't be deleted this way (403).
+
+// --- The signed-in business ----------------------------------------------------
+
+// POST /api/v1/business BusinessInput -> 201 BusinessResponse (for an account that has no business yet; 409 if it has one)
+// PATCH /api/v1/business BusinessInput -> BusinessResponse
+export type BusinessResponse = { business: OwnBusiness };
+
+export type ListingInput = {
+  service: string; // category slug
+  name: string;
+  description?: string;
+  priceType: PriceType;
+  price?: number | null; // whole rand; required unless priceType is "quote"
+  duration?: string;
+  active?: boolean; // shown on the site; default true
+};
+
+// GET /api/v1/business/listings -> ListingsResponse
+// POST /api/v1/business/listings ListingInput -> 201 ListingResponse
+// PUT /api/v1/business/listings/:id ListingInput -> ListingResponse
+// PATCH /api/v1/business/listings/:id { active } -> ListingResponse
+// POST /api/v1/business/listings/:id/move { direction } -> ListingsResponse
+// DELETE /api/v1/business/listings/:id -> Ok
+export type ListingsResponse = { listings: OwnListing[]; max: number };
+export type ListingResponse = { listing: OwnListing };
+export type ListingActiveInput = { active: boolean };
+export type MoveListingInput = { direction: "up" | "down" };
+
+// GET /api/v1/business/leads -> LeadsResponse (empty lists until approved)
+// GET /api/v1/business/leads/:id -> LeadResponse
+// POST /api/v1/business/leads/:id/quote QuoteInput -> LeadResponse (sends or updates the quote)
+// POST /api/v1/business/leads/:id/withdraw -> LeadResponse
+// POST /api/v1/business/leads/:id/done -> LeadResponse (only the booked business)
+export type LeadsResponse = { open: Lead[]; quoted: Lead[]; booked: Lead[]; closed: Lead[] };
+export type LeadResponse = { lead: Lead };
+export type QuoteInput = {
+  priceType: QuoteType;
+  price: number; // whole rand; 0 only for a free call-out
+  priceMax?: number | null; // top of the range, for "estimate"
+  message?: string;
+  available?: string; // when they can come
+};

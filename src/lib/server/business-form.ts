@@ -3,11 +3,12 @@ import { getService } from "@/lib/data";
 import { locationFromText } from "@/lib/places";
 import type { Catalog } from "@/lib/types";
 import type { BusinessFields } from "./businesses";
-import { EMAIL, checked, int, list, num, text } from "./form";
+import { EMAIL, checked, int, list, num, text, type Fields } from "./form";
 
-// Reads and checks a business's details from the sign-up or profile form.
-// Field names match <BusinessFields> in the forms.
-export function readBusinessFields(form: FormData, catalog: Catalog) {
+// Reads and checks a business's details from the sign-up or profile form,
+// or the app's BusinessInput. Field names match <BusinessFields> in the
+// forms and the properties of BusinessInput (src/lib/api/contract.ts).
+export function readBusinessFields(form: Fields, catalog: Catalog) {
   const errors: Record<string, string> = {};
   const name = text(form, "name", 80);
   const contactName = text(form, "contactName", 80);

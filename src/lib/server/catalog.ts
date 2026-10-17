@@ -142,6 +142,23 @@ function toBusiness(row: BusinessRow, listings: Listing[], active: Set<string>):
   };
 }
 
+// Every row a query finds. Supabase answers a limited number of rows at a
+// time (the Data API's Max rows, 1000 by default), so this reads page by
+// page until one comes back empty. `page` reads rows from..to, in a fixed
+// order.
+async function allRows<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+): Promise<{ data: T[]; error: null } | { data: null; error: { message: string } }> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + 999);
+    if (error) return { data: null, error };
+    const found = (data ?? []) as T[];
+    if (!found.length) return { data: rows, error: null };
+    rows.push(...found);
+  }
+}
+
 // Active categories, approved businesses and their active listings. Cached
 // for everyone and refreshed whenever an admin or business changes them.
 export async function getCatalog(): Promise<Catalog> {
@@ -156,17 +173,34 @@ export async function getCatalog(): Promise<Catalog> {
   const db = createSecretClient();
   const [categories, businesses, listings] = await Promise.all([
     db.from("categories").select(CATEGORY_COLUMNS).eq("active", true).order("position").order("name"),
-    db.from("businesses").select(BUSINESS_COLUMNS).eq("status", "approved").order("approved_at", { ascending: false }),
-    db.from("listings").select(LISTING_COLUMNS).eq("active", true).order("position").order("created_at"),
+    allRows<BusinessRow>((from, to) =>
+      db
+        .from("businesses")
+        .select(BUSINESS_COLUMNS)
+        .eq("status", "approved")
+        .order("approved_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ),
+    allRows<ListingRow>((from, to) =>
+      db
+        .from("listings")
+        .select(LISTING_COLUMNS)
+        .eq("active", true)
+        .order("position")
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ),
   ]);
   const error = categories.error ?? businesses.error ?? listings.error;
   if (error) throw new Error(`Couldn't load services from Supabase: ${error.message}`);
 
   const services = (categories.data as CategoryRow[]).map(toService);
   const active = new Set(services.map((s) => s.slug));
-  const businessRows = businesses.data as BusinessRow[];
+  const businessRows = businesses.data ?? [];
   const approved = new Set(businessRows.map((b) => b.id));
-  const listed = (listings.data as ListingRow[])
+  const listed = (listings.data ?? [])
     .filter((l) => approved.has(l.business_id) && active.has(l.category))
     .map(toListing);
 

@@ -1,15 +1,36 @@
 import "server-only";
 
-// Reading fields from a submitted form. Every value arrives as text (or is
-// missing), so these trim, cap and convert it.
+// Reading fields from a submitted form, or from the app's JSON (see
+// jsonFields). Every value arrives as text (or is missing), so these trim,
+// cap and convert it.
 
-export function text(form: FormData, name: string, max = 200) {
+// Anything with FormData's get(): a submitted form, or a JSON body.
+export type Fields = Pick<FormData, "get">;
+
+// A JSON object read like a submitted form, so the website and the app's
+// API share the same checks. Numbers become text, true becomes "true" (a
+// ticked box), a list of text becomes "a, b". Anything else counts as
+// missing, as do names the object doesn't have.
+export function jsonFields(body: Record<string, unknown>): Fields {
+  return {
+    get(name) {
+      const value = Object.hasOwn(body, name) ? body[name] : undefined;
+      if (typeof value === "string") return value;
+      if (typeof value === "number") return Number.isFinite(value) ? String(value) : null;
+      if (value === true) return "true";
+      if (Array.isArray(value)) return value.filter((v) => typeof v === "string").join(", ");
+      return null;
+    },
+  };
+}
+
+export function text(form: Fields, name: string, max = 200) {
   const value = form.get(name);
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
 // Whole numbers only; empty or invalid gives null.
-export function int(form: FormData, name: string, { min = 0, max = 10_000_000 } = {}) {
+export function int(form: Fields, name: string, { min = 0, max = 10_000_000 } = {}) {
   const raw = text(form, name, 20).replace(/[\s,]/g, "").replace(/^R/i, "");
   if (!raw) return null;
   const n = Number(raw);
@@ -17,20 +38,20 @@ export function int(form: FormData, name: string, { min = 0, max = 10_000_000 } 
   return Math.min(max, Math.max(min, Math.round(n)));
 }
 
-export function num(form: FormData, name: string, limit: number) {
+export function num(form: Fields, name: string, limit: number) {
   const raw = text(form, name, 30);
   if (!raw) return null;
   const n = Number(raw);
   return Number.isFinite(n) && Math.abs(n) <= limit ? n : null;
 }
 
-export function checked(form: FormData, name: string) {
+export function checked(form: Fields, name: string) {
   const value = form.get(name);
   return value === "on" || value === "true" || value === "1";
 }
 
 // A comma-separated list ("English, Afrikaans, isiXhosa").
-export function list(form: FormData, name: string, { max = 12, each = 40 } = {}) {
+export function list(form: Fields, name: string, { max = 12, each = 40 } = {}) {
   return [
     ...new Set(
       text(form, name, max * (each + 2))

@@ -34,6 +34,26 @@ export async function createUserClient() {
   });
 }
 
+// Acts as the person whose access token the app sent (src/app/api/v1), so
+// row level security applies as it does for the website's cookie session.
+// The API never reads cookies. Create a new one per request.
+export function createTokenClient(token: string) {
+  const { url, publishableKey } = requireEnv();
+  return createClient(url, publishableKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
+
+// No one signed in, and nothing kept between requests: for signing up from
+// the app. PKCE keeps the sign-in code out of the email link's address.
+export function createPublicClient() {
+  const { url, publishableKey } = requireEnv();
+  return createClient(url, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, flowType: "pkce" },
+  });
+}
+
 // Full access with the secret key, bypassing row level security. Only use it
 // after checking who is asking, and never send what it reads to the browser
 // unfiltered.

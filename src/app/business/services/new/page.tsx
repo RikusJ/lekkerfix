@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import { DashboardHeading, Panel } from "@/components/dashboard-shell";
 import { getService } from "@/lib/data";
 import { requireAccount } from "@/lib/server/auth";
-import { MAX_LISTINGS, ownListings } from "@/lib/server/business-dashboard";
 import { getCatalog } from "@/lib/server/catalog";
+import { MAX_LISTINGS, ownListings } from "@/lib/server/listings";
+import { createUserClient } from "@/lib/supabase/server";
 import { BackLink } from "../../back-link";
 import { SetupBusiness } from "../../setup-business";
 import { defaultPriceType, listingExamples } from "../examples";
@@ -19,7 +20,11 @@ export default async function NewServicePage({ searchParams }: Props) {
   const business = account.business;
   if (!business) return <SetupBusiness account={account} />;
 
-  const [params, catalog, listings] = await Promise.all([searchParams, getCatalog(), ownListings(business.id)]);
+  const [params, catalog, listings] = await Promise.all([
+    searchParams,
+    getCatalog(),
+    ownListings(await createUserClient(), business.id),
+  ]);
   const main = getService(catalog, business.service);
   const examples = listingExamples(main);
   // ?example=1 starts from one of the ideas on the empty services page.

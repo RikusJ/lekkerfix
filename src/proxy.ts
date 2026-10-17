@@ -2,10 +2,28 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { supabaseEnv } from "@/lib/supabase/env";
 
+// The Android app's API (src/app/api/v1) can be called from any web page
+// too: it only ever acts on a bearer token the caller sends, never on
+// cookies, so other sites gain nothing they couldn't do directly.
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type",
+  "Access-Control-Max-Age": "86400",
+};
+
+function api(request: NextRequest) {
+  if (request.method === "OPTIONS") return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+  const response = NextResponse.next({ request });
+  for (const [key, value] of Object.entries(CORS_HEADERS)) response.headers.set(key, value);
+  return response;
+}
+
 // Keeps a signed-in person's session fresh: Supabase access tokens expire
 // after an hour, and pages can't write the renewed cookies themselves.
-// Visitors who aren't signed in skip all of this.
+// Visitors who aren't signed in skip all of this, and so does the API.
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/api/v1/")) return api(request);
   const env = supabaseEnv();
   // An email link that fell back to the site's home page still carries its
   // code: finish signing in.

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -22,6 +23,7 @@ import { ProCard } from "@/components/pro-card";
 import { Avatar } from "@/components/avatar";
 import { SetupNotice } from "@/components/setup-notice";
 import { HeroSearch } from "./hero-search";
+import { HomeNotice } from "./home-notice";
 
 const popularSearches = ["domestic-workers", "plumbing", "electrical", "nannies-carers", "garden-services", "building-renovations"];
 
@@ -223,6 +225,9 @@ function Hero({ catalog }: { catalog: Catalog }) {
 
   return (
     <section className="relative overflow-x-clip bg-gradient-to-b from-brand-50 to-white">
+      <Suspense fallback={null}>
+        <HomeNotice />
+      </Suspense>
       {/* On large screens the search gets a full-width row under the
           headline and picture, so both fields have room to read. */}
       <div className="mx-auto grid max-w-6xl items-center gap-x-12 gap-y-10 px-4 py-14 sm:py-20 lg:grid-cols-[1.15fr_1fr]">
