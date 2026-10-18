@@ -6,10 +6,10 @@ Real businesses sign up, are approved by the LekkerFix team, and list their own 
 
 ## How it works
 
-1. **A business signs up** at `/signup` with its name, main service, where it works from and how far it travels. It starts as *pending* and isn't shown on the site yet.
+1. **A business signs up** at `/signup/business` with its name, main service, where it works from and how far it travels. It starts as *pending* and isn't shown on the site yet.
 2. **An admin reviews it** at `/admin/businesses`, ticks the checks they've confirmed (ID, background, licence, insurance) and approves it. Only confirmed checks are shown to customers.
 3. **The business adds its services and prices** at `/business/services`: a fixed price, a starting price, an hourly rate or quote only. Approved businesses and their services appear in search, on the home page and on their profile at `/pros/[slug]`.
-4. **A customer books or asks for quotes** at `/request`. Customers don't need an account: their request gets a private link (`/jobs/[id]`) where quotes appear. A request goes to every approved business that offers the service and travels to the customer's area, or only to the business they picked.
+4. **A customer books or asks for quotes** at `/request`. Customers don't need an account: their request gets a private link (`/jobs/[id]`) where quotes appear. A request goes to every approved business that offers the service and travels to the customer's area, or only to the business they picked. Customers who want one can create a free account at `/signup/customer`: their requests are then saved to it, so they see them on any device, and their details are filled in next time.
 5. **Businesses quote** from `/business`. When the customer accepts a quote, that business gets the customer's name, number and address, and the other quotes close. The customer pays the business directly; online payments aren't built yet.
 
 ## Pages
@@ -20,10 +20,12 @@ Real businesses sign up, are approved by the LekkerFix team, and list their own 
 | Everyone | Find a pro: any service, near any suburb or address | `/pros` |
 | Everyone | Business profile: services and prices, checks, areas covered | `/pros/[slug]` |
 | Customers | Ask for help: service, details and photos, when, where | `/request` |
-| Customers | Your request: quotes, accept, cancel, ask more pros | `/jobs/[id]` |
-| Businesses | Sign up, log in, reset password | `/signup`, `/login`, `/forgot-password` |
+| Customers | Your request: quotes, accept, cancel, ask more pros, save to my account | `/jobs/[id]` |
+| Customers | Optional account: sign up, my requests, my details | `/signup/customer`, `/my-requests`, `/account` |
+| Everyone | Sign up as a customer or a business, log in, reset password | `/signup`, `/login`, `/forgot-password` |
+| Businesses | Sign up | `/signup/business` |
 | Businesses | Requests and quotes, services and prices, business profile | `/business` |
-| Businesses | Delete their account (also in the app) | `/account/delete` |
+| Customers and businesses | Delete their account (also in the app) | `/account/delete` |
 | Everyone | Privacy policy (also linked in the app and for Google Play) | `/privacy` |
 | Admin | Approve and check businesses, edit service categories, see requests and accounts | `/admin` |
 
@@ -34,7 +36,7 @@ You need Node.js 20 or newer and a free Supabase account.
 ### 1. Create the Supabase project
 
 1. Go to [supabase.com/dashboard](https://supabase.com/dashboard) and create a new project. Pick the region closest to your customers and save the database password somewhere safe.
-2. In the project, open **SQL Editor**, click **New query**, and run the three files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
+2. In the project, open **SQL Editor**, click **New query**, and run the four files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
 
    ```powershell
    Get-Content supabase\migrations\20261012150000_initial_schema.sql -Raw | Set-Clipboard
@@ -52,9 +54,15 @@ You need Node.js 20 or newer and a free Supabase account.
    Get-Content supabase\migrations\20261015090000_app_safeguards.sql -Raw | Set-Clipboard
    ```
 
-   All three are safe to run again later. If you set up the project before the third file existed, run just that one.
+   Then the fourth, which adds optional customer accounts:
+
+   ```powershell
+   Get-Content supabase\migrations\20261018090000_customer_accounts.sql -Raw | Set-Clipboard
+   ```
+
+   All four are safe to run again later. If you set up the project before a file existed, run just the newer ones, in order, **before** you deploy the code that needs them: the site reads the columns they add, so logging in and the app's signed-in screens fail until they have run.
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `http://localhost:3000` (your real domain once the site is live) and add `http://localhost:3000/**` under **Redirect URLs**.
-4. While you're testing, you can turn off **Confirm email** under **Authentication > Sign In / Providers > Email**, so a new business account can log in straight away. Turn it back on before you launch, and set up your own email sender under **Authentication > Emails > SMTP Settings**, with `LekkerFix` as the **Sender name**: Supabase's built-in sender only sends a few emails an hour, and the sender name is what businesses see on their sign-up and password reset emails.
+4. While you're testing, you can turn off **Confirm email** under **Authentication > Sign In / Providers > Email**, so a new account can log in straight away. Turn it back on before you launch, and set up your own email sender under **Authentication > Emails > SMTP Settings**, with `LekkerFix` as the **Sender name**: Supabase's built-in sender only sends a few emails an hour (and every customer and business sign-up sends one), and the sender name is what people see on their sign-up and password reset emails.
 
 ### 2. Connect the site to it
 
@@ -75,7 +83,7 @@ npm run dev
 
 `create-admin` asks for your email, name and a password, creates the account (or makes an existing account an admin) and confirms the email. Then open http://localhost:3000/login and log in: admins land on `/admin`.
 
-To make someone else an admin later, run `npm run create-admin` again with their email.
+To make someone else an admin later, run `npm run create-admin` again with their email. Use an email that isn't already a customer account: the admin area refuses to make customers admins.
 
 ## Who can see what
 
@@ -85,16 +93,18 @@ To make someone else an admin later, run `npm run create-admin` again with their
 - Admins work through their own session, so the database itself checks they are an admin. Only cancelling a request and deleting an account use the secret key, after the site has checked.
 - Customer requests, photos and quotes are only reached through server code, which decides who sees what: a business sees requests it can quote on, and a customer's contact details, address and exact location only once their quote is accepted. Businesses know a request by an id of its own (`jobs.lead_id`), never by the customer's private link.
 - A request asked of one business stays with it. If that business leaves LekkerFix, the request goes to nobody until the customer chooses "Ask other pros too".
+- Every account is a business account (admins too) or a customer account, chosen at sign-up and fixed after that (`profiles.account_type`); support can change it in the SQL Editor. A customer account can never own a business (a database trigger), and customers are kept out of the business area and the business endpoints.
+- Customers with an account read their own requests through their own session (row level security); only the server links a request to an account (`jobs.customer_id`), when a signed-in customer sends it or saves it with its link. Businesses never see which account a request belongs to. Deleting a customer account cancels their requests that aren't booked yet; the rest stay, without the account, and still open with their links.
 - `SUPABASE_SECRET_KEY` is only used on the server and must never be put in a `NEXT_PUBLIC_` variable.
 
 ## The app's API
 
 The Android app (`mobile/`) talks to the website through a JSON API under `/api/v1`. `src/lib/api/contract.ts` lists every endpoint with what it takes and returns. It runs the same checks and changes as the website's forms, from the same code in `src/lib/server/`.
 
-- Customers need no account, as on the website: a request's id is its private link.
-- Business endpoints need `Authorization: Bearer <access token>` from the app's Supabase sign-in. They act as that person, so row level security applies. The API never reads cookies, so it allows calls from any origin (CORS).
+- Customer accounts are optional, as on the website: a request's id is still its private link. A request sent with a signed-in customer's token is also saved to their account, and the app saves the requests made on the phone to the account when the customer signs up or logs in.
+- Signed-in endpoints need `Authorization: Bearer <access token>` from the app's Supabase sign-in. They act as that person, so row level security applies. Business endpoints answer 403 for customer accounts, and customer endpoints (`/api/v1/me/requests`) for businesses. The API never reads cookies, so it allows calls from any origin (CORS).
 - `DELETE /api/v1/me` deletes the signed-in account with its business, services and quotes, like `/account/delete` on the website. Google Play asks for both.
-- Sending requests and signing up are rate limited, on the website and in the app (`src/lib/server/rate-limit.ts`): 30 requests an hour per internet address, 10 a day per mobile number, and 10 sign-ups an hour per address. The address comes from the `x-real-ip` or `x-forwarded-for` header, which Vercel sets; on a host that passes them on from the visitor unchecked, only the per-number limit really holds.
+- Sending requests and signing up are rate limited, on the website and in the app (`src/lib/server/rate-limit.ts`): 30 requests an hour per internet address, 10 a day per mobile number, and 10 sign-ups an hour per address (customers and businesses together). The address comes from the `x-real-ip` or `x-forwarded-for` header, which Vercel sets; on a host that passes them on from the visitor unchecked, only the per-number limit really holds.
 
 ## Not built yet
 

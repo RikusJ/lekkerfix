@@ -176,13 +176,31 @@ export type OwnListing = Listing & { active: boolean; position: number };
 
 export type Role = "user" | "admin";
 
+// Chosen at sign-up and fixed after that. Admins are "business" accounts
+// whose role makes them admins.
+export type AccountKind = "business" | "customer";
+
+// A customer's saved details, filled into their next request. location.label
+// is "" until they save an area.
+export type CustomerDetails = {
+  phone: string;
+  address: string;
+  location: LocationValue;
+};
+
 export type Account = {
   id: string;
   email: string;
   name: string;
   role: Role;
+  kind: AccountKind;
   business: OwnBusiness | null;
+  customer: CustomerDetails | null; // customer accounts only
 };
+
+// What the request form fills in for a signed-in customer. Every value can
+// still be changed for one request, such as one for a parent.
+export type CustomerPrefill = CustomerDetails & { name: string };
 
 // --- Requests and quotes -----------------------------------------------------
 
@@ -268,6 +286,26 @@ export type CustomerJob = JobSummary & {
   matching: number; // businesses the request was sent to
   quotes: (Quote & { business: QuoteBusiness; phone?: string })[]; // phone once booked
 };
+
+// One of a customer's requests, for the list of requests in their account.
+export type RequestListItem = {
+  id: string;
+  number: number;
+  service: string; // category slug
+  title: string;
+  status: JobStatus;
+  createdAt: string;
+  quotes: number; // quotes to compare: sent, from businesses still listed
+  bookedWith: string | null; // the booked business's name
+};
+
+// How a request's page offers to save it to an account:
+// - yours: the signed-in customer has it in their account;
+// - can-save: a signed-in customer, and the request isn't in any account;
+// - guest: nobody signed in, and the request isn't in any account;
+// - null: anything else (it's in someone else's account, or a business or
+//   admin is signed in).
+export type RequestSaveState = "yours" | "can-save" | "guest" | null;
 
 // What a business sees of a request. Its id is the lead's own, never the
 // customer's private link, and its location has no lat/lng until the

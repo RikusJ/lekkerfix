@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ApiError } from "@/lib/api/contract";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { Account, OwnBusiness } from "@/lib/types";
-import { getAccountFromToken } from "./auth";
+import { getAccountFromToken, isCustomer } from "./auth";
 import { CATALOG_TAG } from "./catalog";
 import { isUuid } from "./jobs";
 
@@ -17,6 +17,8 @@ const SERVER_ERROR = "Something went wrong. Please try again.";
 const NOT_SET_UP = "LekkerFix isn't connected to its database yet. Please try again later.";
 const LOG_IN_AGAIN = "Please log in again.";
 const NO_BUSINESS = "Set up your business first.";
+export const CUSTOMER_ACCOUNT = "This is a customer account. Business screens are for businesses on LekkerFix.";
+const NOT_CUSTOMER = "This is for customer accounts. Log in with the account you use to ask for help.";
 
 // Six photos of up to 400 KB each, with room to spare, like the website's
 // server actions.
@@ -60,27 +62,56 @@ export function handler<C>(run: (request: NextRequest, context: C) => Promise<Re
 
 export type SignedIn = { account: Account; db: SupabaseClient };
 
+// The access token in "Authorization: Bearer <token>", or "".
+function bearer(request: NextRequest) {
+  const header = request.headers.get("authorization") ?? "";
+  return /^Bearer\s+(\S+)$/i.exec(header.trim())?.[1] ?? "";
+}
+
 // For endpoints that need "Authorization: Bearer <access token>". `db` acts
 // as that person, so row level security applies.
 export function signedInHandler<C>(run: (me: SignedIn, request: NextRequest, context: C) => Promise<Response>) {
   return handler<C>(async (request, context) => {
-    const header = request.headers.get("authorization") ?? "";
-    const token = /^Bearer\s+(\S+)$/i.exec(header.trim())?.[1] ?? "";
-    const me = await getAccountFromToken(token);
+    const me = await getAccountFromToken(bearer(request));
     if (!me) return fail(401, LOG_IN_AGAIN);
     return run(me, request, context);
   });
 }
 
-// For endpoints about the signed-in person's own business.
+// For endpoints about the signed-in person's own business. Customer
+// accounts get a 403, never "Set up your business".
 export function businessHandler<C>(
   run: (me: SignedIn & { business: OwnBusiness }, request: NextRequest, context: C) => Promise<Response>,
 ) {
   return signedInHandler<C>(async (me, request, context) => {
+    if (isCustomer(me.account)) return fail(403, CUSTOMER_ACCOUNT);
     const business = me.account.business;
     if (!business) return fail(404, NO_BUSINESS);
     return run({ ...me, business }, request, context);
   });
+}
+
+// For endpoints about a signed-in customer's own account and requests.
+// Business and admin accounts get a 403.
+export function customerHandler<C>(run: (me: SignedIn, request: NextRequest, context: C) => Promise<Response>) {
+  return signedInHandler<C>(async (me, request, context) => {
+    if (!isCustomer(me.account)) return fail(403, NOT_CUSTOMER);
+    return run(me, request, context);
+  });
+}
+
+// The signed-in person, for endpoints anyone can use (sending a request).
+// Null without a token, and also with one that has expired or can't be
+// checked right now: these never fail because of a stale login.
+export async function optionalAccount(request: NextRequest): Promise<SignedIn | null> {
+  const token = bearer(request);
+  if (!token) return null;
+  try {
+    return await getAccountFromToken(token);
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
 }
 
 export type IdContext = { params: Promise<{ id: string }> };

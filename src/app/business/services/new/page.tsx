@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { DashboardHeading, Panel } from "@/components/dashboard-shell";
 import { getService } from "@/lib/data";
-import { requireAccount } from "@/lib/server/auth";
+import { requireBusinessAccount } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
 import { MAX_LISTINGS, ownListings } from "@/lib/server/listings";
 import { createUserClient } from "@/lib/supabase/server";
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Add a service" };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function NewServicePage({ searchParams }: Props) {
-  const account = await requireAccount("/business/services/new");
+  const account = await requireBusinessAccount("/business/services/new");
   const business = account.business;
   if (!business) return <SetupBusiness account={account} />;
 

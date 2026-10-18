@@ -1,12 +1,22 @@
-// The requests made on this phone. Customers don't have accounts: a
-// request's id is its private link, so the app keeps the ids (with enough
-// to list them offline) in AsyncStorage. Newest first.
+// The requests made on this phone. A request's id is its private link, with
+// or without a customer account, so the app keeps the ids (with enough to
+// list them offline) in AsyncStorage. Newest first.
 //
 //   const { requests, loading } = useMyRequests();
 //   await addMyRequest({ id, title, service, createdAt });
+//
+// A signed-in customer also has the requests saved to their account, on any
+// device. The phone's requests are saved to the account when they sign up
+// or log in (see src/lib/auth.tsx) and whenever syncAccountRequests() runs.
+// Then the account's list is the one to show; the phone's list keeps
+// working as before, and stays when they log out.
+//
+//   const accountRequests = useAccountRequests(); // null until loaded, or signed out
+//   await syncAccountRequests();
 import { useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { CustomerJob } from "@shared/types";
+import type { CustomerJob, RequestListItem } from "@shared/types";
+import { api } from "./api";
 
 const STORAGE_KEY = "lekkerfix.myRequests.v1";
 
@@ -97,4 +107,71 @@ export function rememberJob(job: CustomerJob) {
 // The requests the request page has shown since `at` (a Date.now() time).
 export function jobsSeenSince(at: number) {
   return [...seen.values()].filter((s) => s.at > at).map((s) => s.job);
+}
+
+// --- The signed-in customer's account ------------------------------------------
+
+// The most request ids the API saves in one go.
+export const MAX_CLAIM = 50;
+
+let accountRequests: RequestListItem[] | null = null;
+const accountListeners = new Set<() => void>();
+// Bumped on sign-out, so an answer for the previous account is dropped.
+let generation = 0;
+let syncing: { generation: number; promise: Promise<{ requests: RequestListItem[]; added: number }> } | null = null;
+
+function emitAccount(requests: RequestListItem[] | null) {
+  accountRequests = requests;
+  for (const listener of accountListeners) listener();
+}
+
+// The ids of this phone's newest requests, for saving to a new account.
+export async function phoneRequestIds() {
+  return (await getMyRequests()).slice(0, MAX_CLAIM).map((r) => r.id);
+}
+
+// For a signed-in customer only: saves this phone's requests that aren't in
+// the account yet to it, then keeps the account's list (newest first) for
+// useAccountRequests(). `added` says how many were saved just now. Requests
+// in someone else's account are skipped. Throws an ApiError.
+export function syncAccountRequests() {
+  if (syncing?.generation === generation) return syncing.promise;
+  const mine = generation;
+  const promise = (async () => {
+    const known = new Set((accountRequests ?? []).map((r) => r.id));
+    const local = (await getMyRequests())
+      .map((r) => r.id)
+      .filter((id) => !known.has(id))
+      .slice(0, MAX_CLAIM);
+    const answer = local.length ? await api.claimRequests(local) : { ...(await api.getAccountRequests()), added: 0 };
+    if (mine === generation) emitAccount(answer.requests);
+    return { requests: answer.requests, added: answer.added };
+  })().finally(() => {
+    if (syncing?.promise === promise) syncing = null;
+  });
+  syncing = { generation: mine, promise };
+  return promise;
+}
+
+// Forgets the account's list, when the phone signs out. The phone's own
+// list stays.
+export function clearAccountRequests() {
+  generation++;
+  syncing = null;
+  emitAccount(null);
+}
+
+function subscribeAccount(listener: () => void) {
+  accountListeners.add(listener);
+  return () => {
+    accountListeners.delete(listener);
+  };
+}
+
+const getAccountSnapshot = () => accountRequests;
+
+// The requests in the signed-in customer's account, as last synced: null
+// until syncAccountRequests() has answered, and when signed out.
+export function useAccountRequests() {
+  return useSyncExternalStore(subscribeAccount, getAccountSnapshot, getAccountSnapshot);
 }

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Ban, Inbox } from "lucide-react";
 import { DashboardHeading, Panel } from "@/components/dashboard-shell";
-import { requireAccount } from "@/lib/server/auth";
+import { requireBusinessAccount } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
 import { leadsFor } from "@/lib/server/jobs";
 import type { OwnBusiness } from "@/lib/types";
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Requests" };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function RequestsPage({ searchParams }: Props) {
-  const account = await requireAccount("/business/requests");
+  const account = await requireBusinessAccount("/business/requests");
   const business = account.business;
   if (!business) return <SetupBusiness account={account} />;
   if (business.status !== "approved") return <NotApproved business={business} />;

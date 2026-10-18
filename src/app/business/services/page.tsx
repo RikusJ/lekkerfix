@@ -5,7 +5,7 @@ import { DashboardHeading, Panel } from "@/components/dashboard-shell";
 import { FormMessage } from "@/components/form";
 import { getService } from "@/lib/data";
 import { listingPrice, priceTypeOptions } from "@/lib/prices";
-import { requireAccount } from "@/lib/server/auth";
+import { requireBusinessAccount } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
 import { MAX_LISTINGS, ownListings } from "@/lib/server/listings";
 import { createUserClient } from "@/lib/supabase/server";
@@ -27,7 +27,7 @@ const doneMessages: Record<string, string> = {
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function ServicesPage({ searchParams }: Props) {
-  const account = await requireAccount("/business/services");
+  const account = await requireBusinessAccount("/business/services");
   const business = account.business;
   if (!business) return <SetupBusiness account={account} />;
 

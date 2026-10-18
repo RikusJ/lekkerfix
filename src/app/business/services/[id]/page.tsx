@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { DashboardHeading, Panel } from "@/components/dashboard-shell";
 import { getService } from "@/lib/data";
-import { requireAccount } from "@/lib/server/auth";
+import { requireBusinessAccount } from "@/lib/server/auth";
 import { listingValues } from "@/lib/server/business-dashboard";
 import { getCatalog } from "@/lib/server/catalog";
 import { isUuid } from "@/lib/server/jobs";
@@ -22,7 +22,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export default async function EditServicePage({ params }: Props) {
   const { id } = await params;
-  const account = await requireAccount(`/business/services/${id}`);
+  const account = await requireBusinessAccount(`/business/services/${id}`);
   const business = account.business;
   if (!business) return <SetupBusiness account={account} />;
   if (!isUuid(id)) notFound();

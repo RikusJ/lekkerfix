@@ -8,7 +8,7 @@ import { ServiceIcon } from "@/components/service-icon";
 import { getService } from "@/lib/data";
 import { formatDateTime, whenText } from "@/lib/jobs";
 import { defaultQuoteType, listingPrice } from "@/lib/prices";
-import { requireAccount } from "@/lib/server/auth";
+import { requireBusinessAccount } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
 import { leadFor } from "@/lib/server/jobs";
 import type { BookingType, Lead, QuoteType } from "@/lib/types";
@@ -24,7 +24,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export default async function RequestPage({ params }: Props) {
   const { id } = await params;
-  const account = await requireAccount(`/business/requests/${id}`);
+  const account = await requireBusinessAccount(`/business/requests/${id}`);
   const business = account.business;
   if (!business) return <SetupBusiness account={account} />;
 

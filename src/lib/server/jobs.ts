@@ -1,6 +1,7 @@
 import "server-only";
 import { distanceKm } from "@/lib/places";
 import { createSecretClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   BookedListing,
   Business,
@@ -15,13 +16,16 @@ import type {
   QuoteBusiness,
   QuoteStatus,
   QuoteType,
+  RequestListItem,
   Urgency,
   VisitFrequency,
 } from "@/lib/types";
 
-// Customers don't have accounts: a request's id is its private link, so all
-// of this runs with the secret key and decides here who sees what.
-// Businesses know a request by its lead_id instead, and never get its id.
+// A request's id is its private link, with or without a customer account,
+// so all of this runs with the secret key and decides here who sees what.
+// A customer with an account also has their requests linked to it
+// (customer_id), which only this file writes. Businesses know a request by
+// its lead_id instead, and never get its id or its customer_id.
 
 const SUMMARY_COLUMNS =
   "id, lead_id, number, category, title, problem, description, listing_id, listing_name, listing_price, listing_price_type, listing_duration, business_id, direct, urgency, time_window, visit_frequency, visit_date, visit_hours, location_label, lat, lng, status, accepted_quote_id, created_at";
@@ -202,6 +206,8 @@ export type NewJob = {
   photos: string[];
   // The app's key for this request: sending it again returns the first one.
   clientKey: string | null;
+  // The signed-in customer's account it is saved to, or null for a guest.
+  customerId: string | null;
 };
 
 // The request already made with this key, if any.
@@ -244,6 +250,7 @@ export async function createJob(job: NewJob) {
       customer_name: job.name,
       customer_phone: job.phone,
       client_key: job.clientKey,
+      customer_id: job.customerId,
     })
     .select("id")
     .single();
@@ -263,6 +270,86 @@ export async function createJob(job: NewJob) {
     if (photoError) console.error(`Couldn't save photos for request ${id}: ${photoError.message}`);
   }
   return id;
+}
+
+// --- Requests in a customer's account -------------------------------------------
+
+// The most request ids saved to an account in one go.
+export const MAX_CLAIM = 50;
+
+// Saves requests to a customer's account, by their ids: having a request's
+// private link is what allows it. Anything that isn't an id is ignored, and
+// so is a request already in an account (theirs or anyone else's), without
+// saying it exists. Returns how many were added.
+export async function claimJobs(customerId: string, ids: unknown[]) {
+  const list = [...new Set(ids.filter(isUuid).map((id) => id.toLowerCase()))].slice(0, MAX_CLAIM);
+  if (!list.length) return 0;
+  const db = createSecretClient();
+  const { data, error } = await db
+    .from("jobs")
+    .update({ customer_id: customerId })
+    .in("id", list)
+    .is("customer_id", null)
+    .select("id");
+  if (error) fail("Couldn't save the requests to the account", error);
+  return (data ?? []).length;
+}
+
+// The account a request is saved to, or null. Only for choosing what the
+// request's own page says; never shown to anyone.
+export async function jobCustomerId(id: string) {
+  if (!isUuid(id)) return null;
+  const db = createSecretClient();
+  const { data, error } = await db.from("jobs").select("customer_id").eq("id", id).maybeSingle();
+  if (error) fail("Couldn't load the request", error);
+  return (data as { customer_id: string | null } | null)?.customer_id ?? null;
+}
+
+// A customer's requests, newest first. `db` acts as the customer (cookie or
+// token client), so row level security also keeps this to their own.
+// Quotes count the way the request's page shows them: sent, from businesses
+// still listed.
+export async function customerRequests(db: SupabaseClient, customerId: string): Promise<RequestListItem[]> {
+  const { data, error } = await db
+    .from("jobs")
+    .select("id, number, category, title, status, created_at")
+    .eq("customer_id", customerId)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) fail("Couldn't load your requests", error);
+  const jobs = data as Pick<JobRow, "id" | "number" | "category" | "title" | "status" | "created_at">[];
+  if (!jobs.length) return [];
+
+  const secret = createSecretClient();
+  const quotes = await secret
+    .from("quotes")
+    .select("job_id, business_id, status")
+    .in("job_id", jobs.map((j) => j.id))
+    .in("status", ["sent", "accepted"]);
+  if (quotes.error) fail("Couldn't load quotes", quotes.error);
+  const quoteRows = quotes.data as Pick<QuoteRow, "job_id" | "business_id" | "status">[];
+
+  const businessIds = [...new Set(quoteRows.map((q) => q.business_id))];
+  const businesses = businessIds.length
+    ? await secret.from("businesses").select("id, name, status").in("id", businessIds)
+    : { data: [] as { id: string; name: string; status: string }[], error: null };
+  if (businesses.error) fail("Couldn't load businesses", businesses.error);
+  const byId = new Map((businesses.data as { id: string; name: string; status: string }[]).map((b) => [b.id, b]));
+
+  return jobs.map((job) => {
+    const mine = quoteRows.filter((q) => q.job_id === job.id);
+    const booked = mine.find((q) => q.status === "accepted");
+    return {
+      id: job.id,
+      number: job.number,
+      service: job.category,
+      title: job.title,
+      status: job.status,
+      createdAt: job.created_at,
+      quotes: mine.filter((q) => q.status === "sent" && byId.get(q.business_id)?.status === "approved").length,
+      bookedWith: (booked && byId.get(booked.business_id)?.name) ?? null,
+    };
+  });
 }
 
 // A listing a customer is booking, if it is still on offer.

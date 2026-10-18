@@ -4,7 +4,7 @@ import { BadgeCheck, Circle, CircleCheck, IdCard, ShieldCheck, Trash2, UserCheck
 import { DashboardHeading, Panel } from "@/components/dashboard-shell";
 import { SetupNotice } from "@/components/setup-notice";
 import { site } from "@/lib/config";
-import { requireAccount } from "@/lib/server/auth";
+import { requireBusinessAccount } from "@/lib/server/auth";
 import { businessValues } from "@/lib/server/business-dashboard";
 import { getCatalog } from "@/lib/server/catalog";
 import type { BusinessChecks, OwnBusiness } from "@/lib/types";
@@ -28,7 +28,7 @@ const checkList: { key: keyof BusinessChecks; label: string; icon: LucideIcon }[
 ];
 
 export default async function BusinessProfilePage() {
-  const account = await requireAccount("/business/profile");
+  const account = await requireBusinessAccount("/business/profile");
   const business = account.business;
   if (!business) return <SetupBusiness account={account} />;
   const catalog = await getCatalog();

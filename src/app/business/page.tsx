@@ -4,7 +4,7 @@ import { ArrowUpRight, Ban, ChevronRight, Circle, CircleCheck, Hourglass, PartyP
 import { Panel } from "@/components/dashboard-shell";
 import { site } from "@/lib/config";
 import { getService } from "@/lib/data";
-import { requireAccount } from "@/lib/server/auth";
+import { requireBusinessAccount } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
 import { leadsFor } from "@/lib/server/jobs";
 import { ownListings } from "@/lib/server/listings";
@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Your business" };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function BusinessOverviewPage({ searchParams }: Props) {
-  const account = await requireAccount("/business");
+  const account = await requireBusinessAccount("/business");
   const business = account.business;
   if (!business) return <SetupBusiness account={account} />;
 

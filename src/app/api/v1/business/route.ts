@@ -1,5 +1,15 @@
 import type { BusinessResponse } from "@/lib/api/contract";
-import { CHECK_FIELDS, businessHandler, catalogChanged, fail, json, readBody, signedInHandler } from "@/lib/server/api";
+import {
+  CHECK_FIELDS,
+  CUSTOMER_ACCOUNT,
+  businessHandler,
+  catalogChanged,
+  fail,
+  json,
+  readBody,
+  signedInHandler,
+} from "@/lib/server/api";
+import { isCustomer } from "@/lib/server/auth";
 import { businessValues } from "@/lib/server/business-dashboard";
 import { readBusinessFields } from "@/lib/server/business-form";
 import { insertBusiness, updateBusiness } from "@/lib/server/businesses";
@@ -9,8 +19,9 @@ import { jsonFields } from "@/lib/server/form";
 const HAS_BUSINESS = "This account already has a business.";
 
 // Sets up a business for an account that has none yet. Like every new
-// business, it waits for approval.
+// business, it waits for approval. Customer accounts can't have one.
 export const POST = signedInHandler(async ({ account, db }, request) => {
+  if (isCustomer(account)) return fail(403, CUSTOMER_ACCOUNT);
   if (account.business) return fail(409, HAS_BUSINESS);
   const body = await readBody(request);
   const { fields, errors } = readBusinessFields(jsonFields(body), await getCatalog());
