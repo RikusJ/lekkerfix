@@ -16,7 +16,13 @@ function isUrl(value: string) {
 
 // The website's address, which also serves the API (/api/v1).
 export const API_URL = clean(process.env.EXPO_PUBLIC_API_URL).replace(/\/+$/, "");
-export const SUPABASE_URL = clean(process.env.EXPO_PUBLIC_SUPABASE_URL).replace(/\/+$/, "");
+// Just the project URL (https://abcdefgh.supabase.co): a copied URL sometimes
+// brings along an API path such as /rest/v1/, which supabase-js would add its
+// own paths after.
+export const SUPABASE_URL = clean(process.env.EXPO_PUBLIC_SUPABASE_URL)
+  .replace(/[?#].*$/, "")
+  .replace(/\/(?:rest|auth|storage|functions|realtime|graphql)\/v1(?:\/.*)?$/i, "")
+  .replace(/\/+$/, "");
 export const SUPABASE_PUBLISHABLE_KEY = clean(process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 
 export type EnvProblem = { name: string; problem: string };
@@ -28,6 +34,12 @@ export function envProblems(): EnvProblem[] {
   else if (!isUrl(API_URL)) out.push({ name: "EXPO_PUBLIC_API_URL", problem: "Should start with http:// or https://." });
   if (!SUPABASE_URL) out.push({ name: "EXPO_PUBLIC_SUPABASE_URL", problem: "Missing: your Supabase project URL." });
   else if (!isUrl(SUPABASE_URL)) out.push({ name: "EXPO_PUBLIC_SUPABASE_URL", problem: "Should start with https://." });
+  else if (/supabase\.com\/dashboard/i.test(SUPABASE_URL)) {
+    out.push({
+      name: "EXPO_PUBLIC_SUPABASE_URL",
+      problem: "This is the dashboard's address. Use your Project URL, like https://abcdefgh.supabase.co.",
+    });
+  }
   if (!SUPABASE_PUBLISHABLE_KEY) {
     out.push({ name: "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY", problem: "Missing: your Supabase publishable key." });
   } else if (/^sb_secret_/.test(SUPABASE_PUBLISHABLE_KEY) || isServiceRoleJwt(SUPABASE_PUBLISHABLE_KEY)) {
