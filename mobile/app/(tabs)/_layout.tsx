@@ -1,11 +1,13 @@
-// The four tabs. The business tab says "For pros" until a business logs in.
+// The four tabs. The 4th is "Account" for people who aren't logged in and
+// for customers, and "My business" for business and admin accounts.
+import { useState } from "react";
 import { View, useWindowDimensions, type ColorValue } from "react-native";
 import type { LucideIcon } from "lucide-react-native";
-import { BriefcaseBusiness, ClipboardList, House, Search } from "lucide-react-native";
+import { BriefcaseBusiness, CircleUserRound, ClipboardList, House, Search } from "lucide-react-native";
 import { Tabs } from "expo-router/js-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Logo, Text } from "@/components/ui";
-import { useAuth } from "@/lib/auth";
+import { isCustomer, useAuth } from "@/lib/auth";
 import { colors, radii, type as typeScale } from "@/lib/theme";
 
 // The labels grow with the phone's text size up to 130%, then stop, so
@@ -58,8 +60,17 @@ function TabLabel({ focused, children }: { focused: boolean; children: string })
   );
 }
 
+const accountTab = { title: "Account", tabBarIcon: tabIcon(CircleUserRound) };
+const businessTab = { title: "My business", tabBarIcon: tabIcon(BriefcaseBusiness) };
+
 export default function TabsLayout() {
-  const { session } = useAuth();
+  const { session, account } = useAuth();
+  // While a logged-in account loads (or can't be loaded), the tab keeps what
+  // it last showed: "Account" when the app has just opened.
+  const known = !session ? false : account ? !isCustomer(account) : null;
+  const [wasBusiness, setWasBusiness] = useState(false);
+  if (known !== null && known !== wasBusiness) setWasBusiness(known);
+  const fourth = (known ?? wasBusiness) ? businessTab : accountTab;
   const insets = useSafeAreaInsets();
   // 76dp at the default text size. Large text wraps the longer labels
   // ("My requests") onto two lines, so the bar grows to fit them.
@@ -116,10 +127,7 @@ export default function TabsLayout() {
       />
       <Tabs.Screen name="find" options={{ title: "Find a pro", tabBarIcon: tabIcon(Search) }} />
       <Tabs.Screen name="requests" options={{ title: "My requests", tabBarIcon: tabIcon(ClipboardList) }} />
-      <Tabs.Screen
-        name="business"
-        options={{ title: session ? "My business" : "For pros", tabBarIcon: tabIcon(BriefcaseBusiness) }}
-      />
+      <Tabs.Screen name="business" options={{ ...fourth, tabBarButtonTestID: "tabbar-account" }} />
     </Tabs>
   );
 }

@@ -65,9 +65,12 @@ export default function RootLayout() {
               <Stack.Screen name="pros/[slug]" options={{ title: "" }} />
               <Stack.Screen name="request" options={{ title: "Request a pro" }} />
               <Stack.Screen name="jobs/[id]" options={{ title: "Your request" }} />
-              <Stack.Screen name="business/login" options={{ title: "Log in" }} />
-              <Stack.Screen name="business/signup" options={{ title: "List your business" }} />
-              <Stack.Screen name="business/forgot-password" options={{ title: "Forgot your password?" }} />
+              {/* The log-in and sign-up screens show only "Back": their own title says the rest. */}
+              <Stack.Screen name="customer/signup" options={{ title: "" }} />
+              <Stack.Screen name="business/login" options={{ title: "" }} />
+              <Stack.Screen name="business/signup" options={{ title: "" }} />
+              <Stack.Screen name="business/forgot-password" options={{ title: "" }} />
+              <Stack.Screen name="business/how-it-works" options={{ title: "For businesses" }} />
               <Stack.Screen name="business/leads/[id]" options={{ title: "Request" }} />
               <Stack.Screen name="business/services/index" options={{ title: "Your services" }} />
               <Stack.Screen name="business/services/[id]" options={{ title: "Service" }} />

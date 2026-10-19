@@ -1,17 +1,23 @@
-// The business tab: "For pros" while no one is logged in (a short pitch
-// with Log in and List your business), "My business" once they are: the
-// dashboard, the set-up form for an account without a business, or a
-// pointer to the website for admins.
+// The 4th tab. "Account" while no one is logged in: the two ways to sign
+// up, Log in, and a card to how LekkerFix works for businesses. A customer
+// sees their account settings there. "My business" for business and admin
+// accounts: the dashboard, the set-up form for an account without a
+// business, or a pointer to the website for admins.
 import { useEffect, useRef, useState } from "react";
+import { View } from "react-native";
+import { router } from "expo-router";
+import { BriefcaseBusiness } from "lucide-react-native";
+import { AccountSettings } from "@/components/account-settings";
 import { AdminHome } from "@/components/business/admin";
 import { Dashboard } from "@/components/business/dashboard";
-import { takeSignOutOnPurpose, useFlash } from "@/components/business/flash";
-import { Pitch } from "@/components/business/pitch";
+import { takeSignOutOnPurpose, useFlash, type Flash } from "@/components/business/flash";
 import { SetupBusiness } from "@/components/business/setup-business";
-import { ErrorView, LoadingView, Screen } from "@/components/ui";
-import { useAuth } from "@/lib/auth";
+import { Button, Card, ChoiceRow, ErrorView, LoadingView, Notice, Screen, Text, Title } from "@/components/ui";
+import { isCustomer, useAuth } from "@/lib/auth";
+import { businessHref } from "@/lib/routes";
+import { colors } from "@/lib/theme";
 
-export default function BusinessTab() {
+export default function AccountTab() {
   const { session, account, loading, accountError, refreshAccount } = useAuth();
   const [flash, clearFlash] = useFlash("home");
   const [expired, setExpired] = useState(false);
@@ -35,23 +41,25 @@ export default function BusinessTab() {
 
   if (loading) {
     return (
-      <Screen scroll={false} background="canvas">
+      <Screen scroll={false}>
         <LoadingView />
       </Screen>
     );
   }
 
   if (!session) {
-    return <Pitch flash={expired ? { tone: "warning", text: "You've been logged out. Please log in again." } : flash} />;
+    return <AccountHub flash={expired ? { tone: "warning", title: "You've been logged out", text: "Please log in again." } : flash} />;
   }
 
   if (!account) {
     return (
-      <Screen scroll={false} background="canvas">
+      <Screen scroll={false}>
         <ErrorView message={accountError ?? undefined} onRetry={refreshAccount} />
       </Screen>
     );
   }
+
+  if (isCustomer(account)) return <AccountSettings account={account} />;
 
   if (account.business) return <Dashboard account={account} business={account.business} flash={flash} />;
 
@@ -60,4 +68,86 @@ export default function BusinessTab() {
   }
 
   return <SetupBusiness account={account} onCancel={account.role === "admin" ? () => setAdminSetUp(false) : undefined} />;
+}
+
+// Signed out: the sign-up choice (larger than on Home), Log in, and the
+// way to the business pitch.
+function AccountHub({ flash }: { flash: Flash | null }) {
+  const logIn = () => router.push(businessHref.login);
+  return (
+    <Screen gap={24} testID="account-hub">
+      {flash ? (
+        <Notice
+          tone={flash.tone}
+          title={flash.title}
+          testID="account-flash"
+          action={
+            flash.tone === "warning" ? (
+              <Button size="sm" variant="secondary" onPress={logIn} testID="flash-log-in">
+                Log in
+              </Button>
+            ) : undefined
+          }
+        >
+          {flash.text}
+        </Notice>
+      ) : null}
+
+      <Title subtitle="Free for everyone. Customers keep their requests and quotes in one place, on any device.">
+        Sign up or log in
+      </Title>
+
+      <View style={{ gap: 12 }}>
+        <ChoiceRow
+          variant="customer"
+          size="lg"
+          title="Sign up as a Customer"
+          detail="I need help at home"
+          onPress={() => router.push("/customer/signup")}
+          testID="choose-customer"
+        />
+        <ChoiceRow
+          variant="business"
+          size="lg"
+          title="Sign up as a Contractor or Business"
+          detail="I offer a home service"
+          onPress={() => router.push(businessHref.signup)}
+          testID="choose-business"
+        />
+      </View>
+
+      <View style={{ gap: 10 }}>
+        <Text color="inkSoft">Already have an account?</Text>
+        <Button variant="secondary" size="lg" fullWidth onPress={logIn} testID="choose-login">
+          Log in
+        </Button>
+      </View>
+
+      <Notice tone="leaf">You don't need an account to ask for help.</Notice>
+
+      <Card
+        onPress={() => router.push("/business/how-it-works")}
+        accessibilityLabel="Run a home service business? See how LekkerFix works for businesses"
+        testID="for-businesses"
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: colors.cocoa, alignItems: "center", justifyContent: "center" }}
+          >
+            <BriefcaseBusiness size={26} color={colors.apricot} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text size="lg" weight="bold">
+              Run a home service business?
+            </Text>
+            <Text color="brand700" weight="bold">
+              See how LekkerFix works for businesses
+            </Text>
+          </View>
+        </View>
+      </Card>
+    </Screen>
+  );
 }
