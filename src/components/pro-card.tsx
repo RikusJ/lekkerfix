@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { MapPin, Route, Siren } from "lucide-react";
+import { ChevronRight, MapPin, Route, Siren } from "lucide-react";
 import { useCatalog } from "./catalog-provider";
 import { Avatar } from "./avatar";
 import { VerifiedBadges } from "./verified-badges";
+import { Badge } from "./ui/badge";
+import { cardLinkClass, tappableCardClass } from "./ui/card";
 import { getService } from "@/lib/data";
 import { formatDate } from "@/lib/jobs";
 import { businessPrice } from "@/lib/prices";
@@ -25,6 +27,8 @@ export function experienceLine(business: Pick<Business, "yearsExperience" | "joi
   return parts.join(" · ");
 }
 
+// A business in a list. The whole card opens their profile (the name's link
+// stretches over it).
 export function ProCard({ business, km }: { business: Business; km?: number }) {
   const catalog = useCatalog();
   const service = getService(catalog, business.service);
@@ -35,52 +39,56 @@ export function ProCard({ business, km }: { business: Business; km?: number }) {
   const price = businessPrice(business);
 
   return (
-    <article className="group relative flex flex-col gap-4 rounded-2xl border border-line bg-white p-4 transition hover:border-ink/20 hover:shadow-lg hover:shadow-ink/5 sm:flex-row sm:p-5">
-      <div className="flex min-w-0 flex-1 gap-4">
+    <article className={`group flex flex-col gap-4 p-4 sm:flex-row sm:p-5 ${tappableCardClass}`}>
+      {/* On a phone the avatar sits beside the name only, so the details
+          below get the card's full width. */}
+      <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5 sm:items-start">
         <Avatar name={business.name} color={business.color} />
-        <div className="min-w-0 flex-1 space-y-2">
-          <div>
-            {service && (
-              <p className="text-sm font-medium text-brand-600">
-                {service.pro}
-                {also.length > 0 && <span className="font-normal text-ink-soft"> · Also {also.join(", ")}</span>}
-              </p>
+        <div className="min-w-0">
+          {service && (
+            <p className="text-body-sm font-bold text-brand-700">
+              {service.pro}
+              {also.length > 0 && <span className="font-medium text-ink-soft"> · Also {also.join(", ")}</span>}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <h3 className="text-xl font-extrabold leading-snug">
+              <Link href={`/pros/${business.slug}`} data-card-link className={cardLinkClass}>
+                {business.name}
+              </Link>
+            </h3>
+            {business.emergency && (
+              <Badge tone="alarm" icon={<Siren aria-hidden />}>
+                Emergency call-outs
+              </Badge>
             )}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h3 className="text-lg font-semibold leading-snug">
-                <Link href={`/pros/${business.slug}`} className="after:absolute after:inset-0">
-                  {business.name}
-                </Link>
-              </h3>
-              {business.emergency && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
-                  <Siren className="size-3.5" />
-                  Emergency call-outs
-                </span>
-              )}
-            </div>
           </div>
-          <p className="text-sm text-ink-soft">
+        </div>
+        <div className="col-span-2 min-w-0 space-y-2.5 sm:col-span-1 sm:col-start-2">
+          <p className="text-body-sm text-ink-soft">
             {business.contactName} · {experienceLine(business)}
           </p>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="size-4 shrink-0" />
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-body-sm text-ink-soft">
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="size-5 shrink-0" aria-hidden />
               {km !== undefined ? `${business.base}, ${formatKm(km)} away` : `Based in ${business.base}`}
             </span>
-            <span className="inline-flex items-center gap-1">
-              <Route className="size-4 shrink-0" /> Travels up to {business.radiusKm} km
+            <span className="inline-flex items-center gap-1.5">
+              <Route className="size-5 shrink-0" aria-hidden /> Travels up to {business.radiusKm} km
             </span>
           </div>
           <VerifiedBadges business={business} compact />
         </div>
       </div>
-      <div className="flex shrink-0 flex-row items-end justify-between gap-3 border-t border-line pt-3 sm:w-40 sm:flex-col sm:border-0 sm:pt-0 sm:text-right">
+      <div className="flex shrink-0 flex-row items-end justify-between gap-3 border-t border-line pt-3 sm:w-44 sm:flex-col sm:border-0 sm:pt-0 sm:text-right">
         <div>
-          <p className="text-xl font-semibold">{price.amount}</p>
-          {price.note && <p className="text-xs text-ink-soft">{price.note}</p>}
+          <p className="price text-xl font-extrabold">{price.amount}</p>
+          {price.note && <p className="text-badge text-ink-soft">{price.note}</p>}
         </div>
-        <span className="shrink-0 text-sm font-medium text-brand-600 group-hover:underline">View profile</span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-body-sm font-bold text-brand-700 group-hover:underline">
+          See their profile
+          <ChevronRight className="size-5" strokeWidth={2.5} aria-hidden />
+        </span>
       </div>
     </article>
   );

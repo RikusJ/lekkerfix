@@ -4,7 +4,7 @@
 // forgiven), street addresses from the geocoder when it is reachable, and
 // the person's current location.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LocateFixed, MapPin, MapPinHouse } from "lucide-react";
+import { CircleAlert, LocateFixed, MapPin, MapPinHouse } from "lucide-react";
 import { Combobox, type ComboboxOption, type ComboboxSection } from "./combobox";
 import { site } from "@/lib/config";
 import { normalize } from "@/lib/fuzzy";
@@ -22,6 +22,11 @@ type Props = {
   inputClassName?: string;
   allowCurrentLocation?: boolean;
   remote?: boolean;
+  showLabel?: boolean;
+  optional?: boolean;
+  hint?: ReactNode;
+  invalid?: boolean;
+  describedBy?: string;
 };
 
 type Address = { key: string; label: string; detail: string; lat: number; lng: number };
@@ -161,13 +166,18 @@ export function LocationInput({
   value,
   onChange,
   onSubmit,
-  placeholder = "Suburb or street address",
+  placeholder = "For example: Rondebosch",
   id,
   label = "Where?",
   className,
   inputClassName,
   allowCurrentLocation = true,
   remote = true,
+  showLabel,
+  optional,
+  hint,
+  invalid,
+  describedBy,
 }: Props) {
   const [focused, setFocused] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -301,9 +311,15 @@ export function LocationInput({
       className={className}
       inputClassName={inputClassName}
       enterKeyHint={onSubmit ? "search" : "done"}
+      showLabel={showLabel}
+      optional={optional}
+      hint={hint}
+      invalid={invalid}
+      describedBy={describedBy}
       status={
         status && (
-          <p className={`mt-1.5 text-xs ${error ? "text-red-600" : "text-ink-soft"}`} role="status">
+          <p className={error ? "field-error" : "mt-2 text-body-sm text-ink-soft"} role="status">
+            {error && <CircleAlert className="mt-px size-[1.375rem] shrink-0" aria-hidden />}
             {status}
           </p>
         )
