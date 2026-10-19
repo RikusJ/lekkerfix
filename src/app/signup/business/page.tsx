@@ -10,29 +10,38 @@ import { getCatalog } from "@/lib/server/catalog";
 import { SignupForm } from "./signup-form";
 
 export const metadata: Metadata = {
-  title: "List your business",
-  description: `Join ${site.name} and get booked by homeowners in ${site.city}.`,
+  title: "Sign up as a Contractor or Business",
+  description: `Join ${site.name} free and get requests from people nearby in ${site.city}.`,
 };
 
-export default async function SignupPage() {
+export default async function BusinessSignupPage() {
   const catalog = await getCatalog();
   return (
     <AuthShell
-      wide
-      title="List your business on LekkerFix"
+      title="Sign up as a Contractor or Business"
       subtitle="Free to join. Tell us the basics now; you can add your services and prices once you're in."
+      footer={
+        <div className="grid gap-1 text-center text-ink-soft">
+          <p className="flex flex-wrap items-center justify-center gap-x-1">
+            Already have an account?
+            <Link href="/login" className="link inline-flex min-h-12 items-center px-1.5">
+              Log in
+            </Link>
+          </p>
+          <p className="flex flex-wrap items-center justify-center gap-x-1">
+            Need help at home instead?
+            <Link href="/signup/customer" className="link inline-flex min-h-12 items-center px-1.5">
+              Sign up as a Customer
+            </Link>
+          </p>
+        </div>
+      }
     >
       <Suspense>
         <AlreadySignedIn />
       </Suspense>
       {!catalog.configured && <SetupNotice className="mb-6" />}
       <SignupForm services={catalog.services} />
-      <p className="mt-6 text-center text-sm text-ink-soft">
-        Already listed?{" "}
-        <Link href="/login" className="font-semibold text-brand-700 hover:underline">
-          Log in
-        </Link>
-      </p>
     </AuthShell>
   );
 }
