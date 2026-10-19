@@ -1,37 +1,22 @@
-import Link from "next/link";
-import { Search } from "lucide-react";
 import { AccountLink } from "./account-link";
 import { Logo } from "./logo";
+import { MainNav, SiteMenu } from "./site-menu";
 
-// On a 360px phone the logo, two icon links and "Get help now" only just
-// fit, so the gaps and the button's padding are smaller below sm.
+// Desktop: logo, Find a pro, How it works, For businesses, Help, then Log in
+// and Sign up. Phones and tablets: logo, Sign up and a Menu button whose
+// sheet holds the rest. On phones (below 430px) those three only just fit
+// inside the 16px gutters, so the buttons tighten a little; below 380px the
+// logo shrinks too and a signed-in "Account" becomes an icon.
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4">
+    <header data-public-chrome className="sticky top-0 z-30 border-b border-line bg-canvas/95">
+      <div className="mx-auto flex min-h-17 w-full max-w-[1200px] items-center gap-2 px-4 max-[379px]:gap-1.5 sm:px-6 lg:min-h-20 lg:gap-4 lg:px-10">
         <Logo />
-        <nav className="flex items-center text-sm font-medium sm:gap-2">
-          <Link
-            href="/pros"
-            aria-label="Find a pro"
-            className="grid size-10 place-items-center rounded-full text-ink-soft hover:bg-canvas hover:text-ink sm:hidden"
-          >
-            <Search className="size-5" />
-          </Link>
-          <Link href="/pros" className="hidden rounded-full px-3 py-2 text-ink-soft hover:text-ink sm:block">
-            Find a pro
-          </Link>
-          <Link href="/for-pros" className="hidden rounded-full px-3 py-2 text-ink-soft hover:text-ink md:block">
-            For pros
-          </Link>
+        <MainNav />
+        <div className="ml-auto flex items-center gap-2 max-[429px]:gap-1.5 lg:gap-3">
           <AccountLink />
-          <Link
-            href="/request"
-            className="rounded-full bg-ink px-3 py-2 text-white transition hover:bg-ink/85 sm:px-4"
-          >
-            Get help now
-          </Link>
-        </nav>
+          <SiteMenu />
+        </div>
       </div>
     </header>
   );

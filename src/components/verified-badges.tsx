@@ -1,4 +1,5 @@
 import { BadgeCheck, IdCard, ShieldCheck, UserCheck, type LucideIcon } from "lucide-react";
+import { Badge } from "./ui/badge";
 import type { BusinessChecks } from "@/lib/types";
 
 type Checked = { checks: BusinessChecks; licence: string; insuredFor: string };
@@ -17,12 +18,10 @@ export function VerifiedBadges({ business, compact = false }: { business: Checke
   return (
     <ul className="flex flex-wrap gap-2">
       {items.map(({ icon: Icon, label }) => (
-        <li
-          key={label}
-          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800"
-        >
-          <Icon className="size-3.5 shrink-0" />
-          {label}
+        <li key={label} className="max-w-full">
+          <Badge tone="leaf" icon={<Icon aria-hidden />}>
+            {label}
+          </Badge>
         </li>
       ))}
     </ul>
