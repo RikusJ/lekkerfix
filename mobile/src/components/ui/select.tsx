@@ -5,6 +5,7 @@ import { Check, ChevronDown, Search, X } from "lucide-react-native";
 import { bestSimilarity, normalize } from "@shared/fuzzy";
 import { colors, gutter, radii, touchTarget, type as typeScale } from "@/lib/theme";
 import { Field, FocusRing, inputBox } from "./field";
+import { focusOutline, useFocusRing } from "./focus";
 import { Text } from "./text";
 
 export type SelectOption<V extends string = string> = {
@@ -16,9 +17,11 @@ export type SelectOption<V extends string = string> = {
 };
 
 // A field that opens a full-screen list to pick one option from, with a
-// search box (typos forgiven) when the list is long.
+// search box (typos forgiven) when the list is long. The box looks like a
+// TextField with a chevron.
 export function Select<V extends string = string>({
   label,
+  optional,
   value,
   options,
   onChange,
@@ -32,6 +35,8 @@ export function Select<V extends string = string>({
   testID,
 }: {
   label: string;
+  // Adds "(optional)" after the label.
+  optional?: boolean;
   value: V | null | undefined;
   options: SelectOption<V>[];
   onChange: (value: V) => void;
@@ -46,6 +51,8 @@ export function Select<V extends string = string>({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const { focused, focusProps } = useFocusRing();
+  const closer = useFocusRing();
   const selected = options.find((o) => o.value === value);
   const withSearch = searchable ?? options.length > 8;
 
@@ -69,46 +76,64 @@ export function Select<V extends string = string>({
   }
 
   return (
-    <Field label={label} hint={hint} error={error}>
-      <FocusRing focused={open} error={Boolean(error)}>
+    <Field label={label} optional={optional} hint={hint} error={error}>
+      <FocusRing focused={open || focused} error={Boolean(error)}>
         <Pressable
           onPress={() => setOpen(true)}
+          {...focusProps}
           disabled={disabled}
           testID={testID}
           accessibilityRole="button"
           accessibilityLabel={`${label}: ${selected ? selected.label : "not chosen"}`}
           accessibilityHint="Opens a list to choose from"
           accessibilityState={{ disabled, expanded: open }}
-          style={[inputBox({ focused: open, error: Boolean(error), disabled }), { flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: selected?.icon ? 12 : 16, paddingRight: 12, paddingVertical: 11 }]}
+          android_ripple={{ color: colors.pressed }}
+          style={[inputBox({ focused: open || focused, error: Boolean(error), disabled }), { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: selected?.icon ? 14 : 16, paddingRight: 14, paddingVertical: 14 }]}
         >
           {selected?.icon ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{selected.icon}</View> : null}
-          <Text color={selected ? "ink" : "inkSoft"} style={{ flex: 1 }} numberOfLines={2}>
+          <Text size="lg" color={selected ? "ink" : "placeholder"} style={{ flex: 1 }} numberOfLines={2}>
             {selected ? selected.label : placeholder}
           </Text>
-          <ChevronDown size={20} color={colors.inkSoft} />
+          <ChevronDown size={24} color={colors.ink} strokeWidth={2.25} />
         </Pressable>
       </FocusRing>
 
       <Modal visible={open} onRequestClose={close} animationType="slide" presentationStyle="pageSheet" statusBarTranslucent navigationBarTranslucent>
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.white }} edges={["top", "bottom", "left", "right"]}>
-          <View style={{ flexDirection: "row", alignItems: "center", paddingLeft: gutter, paddingRight: 4, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: colors.line }}>
-            <Text size="lg" weight="semibold" accessibilityRole="header" style={{ flex: 1 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: gutter, paddingRight: 8, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+            <Text size="xl" weight="bold" accessibilityRole="header" style={{ flex: 1 }}>
               {title ?? label}
             </Text>
             <Pressable
               onPress={close}
+              {...closer.focusProps}
               accessibilityRole="button"
               accessibilityLabel="Close"
-              style={({ pressed }) => ({ width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: radii.full, backgroundColor: pressed ? colors.pressed : undefined })}
+              android_ripple={{ color: colors.pressed }}
+              style={({ pressed }) => [
+                {
+                  minHeight: touchTarget,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  paddingHorizontal: 14,
+                  borderRadius: radii.full,
+                  backgroundColor: pressed ? colors.brand50 : undefined,
+                },
+                focusOutline(closer.focused),
+              ]}
             >
-              <X size={22} color={colors.ink} />
+              <X size={22} color={colors.ink} strokeWidth={2.25} />
+              <Text weight="bold" style={{ lineHeight: 22 }}>
+                Close
+              </Text>
             </Pressable>
           </View>
 
           {withSearch ? (
             <View style={{ padding: gutter, paddingBottom: 8 }}>
               <View style={[inputBox({}), { flexDirection: "row", alignItems: "center", paddingLeft: 14 }]}>
-                <Search size={20} color={colors.inkSoft} />
+                <Search size={22} color={colors.inkSoft} />
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
@@ -118,7 +143,8 @@ export function Select<V extends string = string>({
                   autoCorrect={false}
                   autoFocus={Platform.OS === "web"}
                   returnKeyType="search"
-                  style={[typeScale.base, { flex: 1, color: colors.ink, paddingHorizontal: 10, paddingVertical: 12, outlineStyle: "none" } as object]}
+                  cursorColor={colors.brand600}
+                  style={[typeScale.lg, { flex: 1, minWidth: 0, color: colors.ink, paddingHorizontal: 12, paddingVertical: 14, outlineStyle: "none" } as object]}
                 />
               </View>
             </View>
@@ -144,6 +170,7 @@ export function Select<V extends string = string>({
                   }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
+                  android_ripple={{ color: colors.pressed }}
                   style={({ pressed }) => ({
                     minHeight: touchTarget + 8,
                     flexDirection: "row",
@@ -151,19 +178,19 @@ export function Select<V extends string = string>({
                     gap: 12,
                     paddingHorizontal: gutter,
                     paddingVertical: 10,
-                    backgroundColor: pressed ? colors.pressed : on ? colors.brand50 : undefined,
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.line,
+                    backgroundColor: pressed ? colors.brand50 : on ? colors.brand100 : undefined,
                   })}
                 >
                   {item.icon ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{item.icon}</View> : null}
                   <View style={{ flex: 1 }}>
-                    <Text weight={on ? "semibold" : "medium"}>{item.label}</Text>
-                    {item.detail ? (
-                      <Text size="sm" color="inkSoft">
-                        {item.detail}
-                      </Text>
-                    ) : null}
+                    <Text size="lg" weight={on ? "bold" : "medium"}>
+                      {item.label}
+                    </Text>
+                    {item.detail ? <Text color="inkSoft">{item.detail}</Text> : null}
                   </View>
-                  {on ? <Check size={20} color={colors.brand600} /> : null}
+                  {on ? <Check size={24} color={colors.brand700} strokeWidth={2.75} /> : null}
                 </Pressable>
               );
             }}

@@ -13,7 +13,7 @@ import { BottomTabBarHeightContext } from "expo-router/js-tabs";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { colors, gutter } from "@/lib/theme";
 
-// Every screen's frame: the background, side margins, scrolling, the
+// Every screen's frame: the cream background, side margins, scrolling, the
 // keyboard and the phone's edges (the header and tab bar already keep
 // clear of the top and bottom; Screen pads whatever is left).
 //
@@ -25,7 +25,7 @@ export function Screen({
   children,
   scroll = true,
   padded = true,
-  background = "white",
+  background = "canvas",
   refreshing,
   onRefresh,
   footer,
@@ -45,7 +45,8 @@ export function Screen({
   // Pull-to-refresh (scroll only).
   refreshing?: boolean;
   onRefresh?: () => void;
-  // Kept at the bottom, above the keyboard, such as the form's main button.
+  // Kept at the bottom on white, above the keyboard: the screen's main
+  // button (size="lg", fullWidth) and at most a line under it.
   footer?: ReactNode;
   // Pad the top for the status bar, on a screen without a header.
   safeTop?: boolean;
@@ -86,8 +87,8 @@ export function Screen({
           <RefreshControl
             refreshing={Boolean(refreshing)}
             onRefresh={onRefresh}
-            colors={[colors.brand500]}
-            tintColor={colors.brand500}
+            colors={[colors.brand600]}
+            tintColor={colors.brand600}
             progressBackgroundColor={colors.white}
           />
         ) : undefined
@@ -118,6 +119,12 @@ export function Screen({
             borderTopWidth: 1,
             borderTopColor: colors.line,
             backgroundColor: colors.white,
+            // A soft shadow upwards, so the footer floats over what scrolls.
+            shadowColor: "#4a2c14",
+            shadowOpacity: 0.06,
+            shadowRadius: 16,
+            shadowOffset: { width: 0, height: -4 },
+            elevation: 6,
             paddingTop: 12,
             paddingBottom: 12 + bottomInset,
             paddingLeft: gutter + insets.left,

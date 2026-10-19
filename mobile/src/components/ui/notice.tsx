@@ -1,26 +1,43 @@
 import type { ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
-import { CircleAlert, CircleCheck, Info, TriangleAlert, type LucideIcon } from "lucide-react-native";
+import { CircleAlert, CircleCheck, Info, Smartphone, TriangleAlert, type LucideIcon } from "lucide-react-native";
 import { colors, radii } from "@/lib/theme";
 import { Text } from "./text";
 
-export type NoticeTone = "info" | "success" | "warning" | "error";
+// info, success, warning and error are the message tones (errors above a
+// form's button, "Quote sent", "Waiting for approval"). leaf, peach, sand
+// and alarm are the design's names for the reassurance notes: leaf "You
+// don't need an account to ask for help.", peach "Requests you made on
+// this phone will be saved to your account.", sand "Requests you send are
+// saved on this phone.", alarm for emergencies.
+export type NoticeTone = "info" | "success" | "warning" | "error" | "leaf" | "peach" | "sand" | "alarm";
 
-const tones: Record<NoticeTone, { bg: string; text: string; icon: LucideIcon }> = {
-  info: { bg: colors.canvas, text: colors.ink, icon: Info },
-  success: { bg: colors.emerald50, text: colors.emerald800, icon: CircleCheck },
-  warning: { bg: colors.amber50, text: colors.amber900, icon: TriangleAlert },
-  error: { bg: colors.red50, text: colors.red800, icon: CircleAlert },
+type Look = { bg: string; text: string; iconColor: string; icon: LucideIcon };
+
+const sand: Look = { bg: colors.sand, text: colors.ink, iconColor: colors.inkSoft, icon: Info };
+const leaf: Look = { bg: colors.successTint, text: colors.successInk, iconColor: colors.success, icon: CircleCheck };
+const alarm: Look = { bg: colors.dangerTint, text: colors.dangerInk, iconColor: colors.danger, icon: CircleAlert };
+
+const tones: Record<NoticeTone, Look> = {
+  info: sand,
+  success: leaf,
+  warning: { bg: colors.brand100, text: colors.ink, iconColor: colors.brand700, icon: TriangleAlert },
+  error: alarm,
+  leaf,
+  peach: { bg: colors.brand100, text: colors.ink, iconColor: colors.brand700, icon: Smartphone },
+  sand: { ...sand, icon: Smartphone },
+  alarm,
 };
 
-// A message in a tinted box, like the website's <FormMessage>: errors above
-// a form's button, "Quote sent", "Waiting for approval".
+// A message in a tinted box with an icon, like the website's
+// <FormMessage>. Errors are announced as soon as they appear.
 export function Notice({
   tone = "info",
   title,
   children,
   icon,
   action,
+  testID,
   style,
 }: {
   tone?: NoticeTone;
@@ -28,33 +45,30 @@ export function Notice({
   children?: ReactNode;
   icon?: LucideIcon;
   action?: ReactNode; // such as a small Button
+  testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const t = tones[tone];
   const Icon = icon ?? t.icon;
+  const urgent = tone === "error" || tone === "alarm";
   return (
     <View
-      accessibilityRole={tone === "error" ? "alert" : "summary"}
-      accessibilityLiveRegion={tone === "error" ? "assertive" : "polite"}
-      style={[{ flexDirection: "row", alignItems: "flex-start", gap: 8, borderRadius: radii["2xl"], backgroundColor: t.bg, paddingHorizontal: 16, paddingVertical: 12 }, style]}
+      testID={testID}
+      accessibilityRole={urgent ? "alert" : "summary"}
+      accessibilityLiveRegion={urgent ? "assertive" : "polite"}
+      style={[{ flexDirection: "row", alignItems: "flex-start", gap: 12, borderRadius: radii.card, backgroundColor: t.bg, padding: 16 }, style]}
     >
       <View style={{ paddingTop: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Icon size={16} color={t.text} />
+        <Icon size={22} color={t.iconColor} />
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         {title ? (
-          <Text size="sm" weight="semibold" style={{ color: t.text }}>
+          <Text size="lg" weight="bold" style={{ color: t.text }}>
             {title}
           </Text>
         ) : null}
-        {typeof children === "string" ? (
-          <Text size="sm" style={{ color: t.text }}>
-            {children}
-          </Text>
-        ) : (
-          children
-        )}
-        {action ? <View style={{ marginTop: 6 }}>{action}</View> : null}
+        {typeof children === "string" ? <Text style={{ color: t.text }}>{children}</Text> : children}
+        {action ? <View style={{ marginTop: 8 }}>{action}</View> : null}
       </View>
     </View>
   );

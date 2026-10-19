@@ -1,15 +1,15 @@
 // The root of the app: providers, the setup screen while mobile/.env is
 // incomplete, and the stack every screen opens in. The tabs are in
 // app/(tabs)/_layout.tsx.
-import { Stack, type ErrorBoundaryProps } from "expo-router";
+import { DefaultTheme, Stack, ThemeProvider, router, type ErrorBoundaryProps, type Theme } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SetupScreen } from "@/components/setup-screen";
-import { ErrorView, Screen } from "@/components/ui";
+import { ErrorView, HeaderBack, Screen } from "@/components/ui";
 import { AuthProvider } from "@/lib/auth";
 import { CatalogProvider } from "@/lib/catalog";
 import { envProblems } from "@/lib/env";
-import { colors } from "@/lib/theme";
+import { colors, type as typeScale } from "@/lib/theme";
 
 const problems = envProblems();
 
@@ -17,15 +17,31 @@ const problems = envProblems();
 // tabs under it, so Back leads into the app.
 export const unstable_settings = { anchor: "(tabs)" };
 
-// Shared look for every screen's header. A screen sets its own title with
+// The navigators' colours: cream screens, white bars, warm hairlines, and
+// ember wherever they draw the brand colour.
+const navigationTheme: Theme = {
+  ...DefaultTheme,
+  colors: {
+    primary: colors.brand600,
+    background: colors.canvas,
+    card: colors.white,
+    text: colors.ink,
+    border: colors.line,
+    notification: colors.brand600,
+  },
+};
+
+// Shared look for every screen's header: cream with a line under it, a bold
+// 20sp title and "Back" in words. A screen sets its own title with
 // <Stack.Screen options={{ title }} />.
 const headerOptions = {
-  headerStyle: { backgroundColor: colors.white },
+  headerStyle: { backgroundColor: colors.canvas },
   headerTintColor: colors.ink,
-  headerTitleStyle: { fontWeight: "600" as const, color: colors.ink },
+  headerTitleStyle: { fontSize: typeScale.xl.fontSize, fontWeight: "700" as const, color: colors.ink },
   headerShadowVisible: true,
   headerBackButtonDisplayMode: "minimal" as const,
-  contentStyle: { backgroundColor: colors.white },
+  headerLeft: ({ canGoBack }: { canGoBack?: boolean }) => (canGoBack ? <HeaderBack onPress={() => router.back()} /> : null),
+  contentStyle: { backgroundColor: colors.canvas },
 };
 
 export default function RootLayout() {
@@ -43,21 +59,23 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <AuthProvider>
         <CatalogProvider>
-          <Stack screenOptions={headerOptions}>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "LekkerFix" }} />
-            <Stack.Screen name="pros/[slug]" options={{ title: "" }} />
-            <Stack.Screen name="request" options={{ title: "Request a pro" }} />
-            <Stack.Screen name="jobs/[id]" options={{ title: "Your request" }} />
-            <Stack.Screen name="business/login" options={{ title: "Log in" }} />
-            <Stack.Screen name="business/signup" options={{ title: "List your business" }} />
-            <Stack.Screen name="business/forgot-password" options={{ title: "Forgot your password?" }} />
-            <Stack.Screen name="business/leads/[id]" options={{ title: "Request" }} />
-            <Stack.Screen name="business/services/index" options={{ title: "Your services" }} />
-            <Stack.Screen name="business/services/[id]" options={{ title: "Service" }} />
-            <Stack.Screen name="business/profile" options={{ title: "Business profile" }} />
-            <Stack.Screen name="business/account" options={{ title: "Account" }} />
-            <Stack.Screen name="+not-found" options={{ title: "Not found" }} />
-          </Stack>
+          <ThemeProvider value={navigationTheme}>
+            <Stack screenOptions={headerOptions}>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "LekkerFix" }} />
+              <Stack.Screen name="pros/[slug]" options={{ title: "" }} />
+              <Stack.Screen name="request" options={{ title: "Request a pro" }} />
+              <Stack.Screen name="jobs/[id]" options={{ title: "Your request" }} />
+              <Stack.Screen name="business/login" options={{ title: "Log in" }} />
+              <Stack.Screen name="business/signup" options={{ title: "List your business" }} />
+              <Stack.Screen name="business/forgot-password" options={{ title: "Forgot your password?" }} />
+              <Stack.Screen name="business/leads/[id]" options={{ title: "Request" }} />
+              <Stack.Screen name="business/services/index" options={{ title: "Your services" }} />
+              <Stack.Screen name="business/services/[id]" options={{ title: "Service" }} />
+              <Stack.Screen name="business/profile" options={{ title: "Business profile" }} />
+              <Stack.Screen name="business/account" options={{ title: "Account" }} />
+              <Stack.Screen name="+not-found" options={{ title: "Not found" }} />
+            </Stack>
+          </ThemeProvider>
         </CatalogProvider>
       </AuthProvider>
     </SafeAreaProvider>

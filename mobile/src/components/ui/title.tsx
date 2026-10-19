@@ -2,14 +2,14 @@ import type { ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import { Text } from "./text";
 
-// A screen's main heading, like the website's
-// <h1 className="text-2xl font-semibold tracking-tight">, with an optional
-// small line above it and a line of text under it.
+// A screen's main heading (h1): Roboto bold, 30/36 by default, with an
+// optional short line above it (in the brand colour) and a line of text
+// under it.
 export function Title({
   children,
   eyebrow,
   subtitle,
-  size = "2xl",
+  size = "3xl",
   style,
 }: {
   children: ReactNode;
@@ -19,13 +19,13 @@ export function Title({
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[{ gap: 8 }, style]}>
+    <View style={[{ gap: 6 }, style]}>
       {eyebrow ? (
-        <Text size="sm" weight="semibold" color="brand600">
+        <Text weight="bold" color="brand700">
           {eyebrow}
         </Text>
       ) : null}
-      <Text size={size} weight="semibold" tracking="tight" accessibilityRole="header">
+      <Text size={size} weight="bold" tracking="tight" accessibilityRole="header">
         {children}
       </Text>
       {subtitle ? <Text color="inkSoft">{subtitle}</Text> : null}
@@ -33,13 +33,30 @@ export function Title({
   );
 }
 
-// A section heading (h2), like <h2 className="text-lg font-semibold">.
-export function Heading({ children, size = "lg", style }: { children: ReactNode; size?: "base" | "lg" | "xl"; style?: StyleProp<ViewStyle> }) {
+// A section heading (h2), 23/30 bold by default: "Popular services",
+// "How it works". `action` sits at the end of the line, such as a small
+// ghost Button ("See all").
+export function Heading({
+  children,
+  size = "2xl",
+  action,
+  style,
+}: {
+  children: ReactNode;
+  size?: "base" | "lg" | "xl" | "2xl";
+  action?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const heading = (
+    <Text size={size} weight="bold" tracking={size === "2xl" ? "tight" : undefined} accessibilityRole="header" style={action ? { flexShrink: 1 } : undefined}>
+      {children}
+    </Text>
+  );
+  if (!action) return <View style={style}>{heading}</View>;
   return (
-    <View style={style}>
-      <Text size={size} weight="semibold" accessibilityRole="header">
-        {children}
-      </Text>
+    <View style={[{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 8 }, style]}>
+      {heading}
+      {action}
     </View>
   );
 }

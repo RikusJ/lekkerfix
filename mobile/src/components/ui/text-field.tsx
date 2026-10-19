@@ -1,11 +1,15 @@
 import { useState, type ReactNode, type Ref } from "react";
 import { Pressable, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from "react-native";
 import { Eye, EyeOff, type LucideIcon } from "lucide-react-native";
-import { colors, touchTarget, type as typeScale } from "@/lib/theme";
+import { colors, radii, touchTarget, type as typeScale } from "@/lib/theme";
 import { Field, FocusRing, inputBox } from "./field";
+import { focusOutline, useFocusRing } from "./focus";
+import { Text } from "./text";
 
 export type TextFieldProps = Omit<TextInputProps, "style" | "editable"> & {
   label: string;
+  // Adds "(optional)" after the label.
+  optional?: boolean;
   hint?: ReactNode;
   error?: string | null;
   icon?: LucideIcon; // shown inside the box, on the left
@@ -14,11 +18,13 @@ export type TextFieldProps = Omit<TextInputProps, "style" | "editable"> & {
   style?: StyleProp<ViewStyle>;
 };
 
-// A labelled text box. Pass keyboardType, autoComplete, textContentType,
-// multiline and the rest straight through to TextInput. A password box
-// (secureTextEntry) gets a Show/Hide button.
+// A labelled text box, 56dp tall with 18sp text. Pass keyboardType,
+// autoComplete, textContentType, multiline and the rest straight through
+// to TextInput. Placeholders start with "For example:" and never replace
+// the label. A password box (secureTextEntry) gets a "Show" button.
 export function TextField({
   label,
+  optional,
   hint,
   error,
   icon: Icon,
@@ -33,13 +39,14 @@ export function TextField({
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false);
+  const toggle = useFocusRing();
   return (
-    <Field label={label} hint={hint} error={error} style={style}>
+    <Field label={label} optional={optional} hint={hint} error={error} style={style}>
       <FocusRing focused={focused} error={Boolean(error)}>
         <View style={[inputBox({ focused, error: Boolean(error), disabled }), { flexDirection: "row", alignItems: multiline ? "flex-start" : "center" }]}>
           {Icon ? (
-            <View style={{ paddingLeft: 14, paddingTop: multiline ? 14 : 0 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Icon size={20} color={colors.inkSoft} />
+            <View style={{ paddingLeft: 14, paddingTop: multiline ? 15 : 0 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Icon size={22} color={colors.inkSoft} />
             </View>
           ) : null}
           <TextInput
@@ -51,6 +58,8 @@ export function TextField({
             multiline={multiline}
             secureTextEntry={secureTextEntry && !shown}
             placeholderTextColor={colors.placeholder}
+            cursorColor={colors.brand600}
+            selectionColor={colors.brand100}
             onFocus={(e) => {
               setFocused(true);
               onFocus?.(e);
@@ -61,13 +70,15 @@ export function TextField({
             }}
             textAlignVertical={multiline ? "top" : "center"}
             style={[
-              typeScale.base,
+              typeScale.lg,
               {
                 flex: 1,
+                minWidth: 0,
                 color: colors.ink,
-                paddingHorizontal: Icon ? 10 : 16,
-                paddingVertical: 12,
-                minHeight: multiline ? 112 : 46,
+                paddingLeft: Icon ? 12 : 16,
+                paddingRight: secureTextEntry ? 4 : 16,
+                paddingVertical: 14,
+                minHeight: multiline ? 120 : 52,
                 // Web: the ring above shows focus instead of the browser outline.
                 outlineStyle: "none",
               } as object,
@@ -76,11 +87,29 @@ export function TextField({
           {secureTextEntry ? (
             <Pressable
               onPress={() => setShown((s) => !s)}
+              {...toggle.focusProps}
               accessibilityRole="button"
               accessibilityLabel={shown ? "Hide password" : "Show password"}
-              style={{ width: touchTarget, height: touchTarget, alignItems: "center", justifyContent: "center" }}
+              android_ripple={{ color: colors.pressed }}
+              style={({ pressed }) => [
+                {
+                  minHeight: touchTarget,
+                  minWidth: touchTarget,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  paddingHorizontal: 12,
+                  marginRight: 2,
+                  borderRadius: radii.badge,
+                  backgroundColor: pressed ? colors.brand50 : undefined,
+                },
+                focusOutline(toggle.focused),
+              ]}
             >
-              {shown ? <EyeOff size={20} color={colors.inkSoft} /> : <Eye size={20} color={colors.inkSoft} />}
+              {shown ? <EyeOff size={22} color={colors.brand700} /> : <Eye size={22} color={colors.brand700} />}
+              <Text weight="bold" color="brand700" style={{ lineHeight: 22 }}>
+                {shown ? "Hide" : "Show"}
+              </Text>
             </Pressable>
           ) : null}
         </View>
