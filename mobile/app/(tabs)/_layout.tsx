@@ -1,45 +1,113 @@
 // The four tabs. The business tab says "For pros" until a business logs in.
-import type { ColorValue } from "react-native";
+import { View, useWindowDimensions, type ColorValue } from "react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { BriefcaseBusiness, ClipboardList, House, Search } from "lucide-react-native";
 import { Tabs } from "expo-router/js-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Logo } from "@/components/ui";
+import { Logo, Text } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { colors } from "@/lib/theme";
+import { colors, radii, type as typeScale } from "@/lib/theme";
 
+// The labels grow with the phone's text size up to 130%, then stop, so
+// four of them still fit side by side.
+const LABEL_MAX_SCALE = 1.3;
+// About the width of the longest label ("My business", bold Roboto) per sp.
+const LABEL_WIDTH_PER_SP = 5.5;
+const PILL = { width: 64, height: 34 };
+// A label may use the whole width of its tab, less a hair so neighbours
+// never touch (the tab's own padding is given back with negative margins).
+const labelWidth = (screenWidth: number) => screenWidth / 4 - 2;
+
+// The current tab gets a peach pill behind an ember-deep icon (and a bold
+// label), so it never relies on colour alone.
 function tabIcon(Icon: LucideIcon) {
-  function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
-    return <Icon size={24} color={String(color)} strokeWidth={focused ? 2.25 : 2} />;
+  function TabIcon({ focused }: { color: ColorValue; focused: boolean }) {
+    return (
+      <View
+        style={{
+          ...PILL,
+          borderRadius: radii.full,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: focused ? colors.brand100 : colors.transparent,
+        }}
+      >
+        <Icon size={26} color={focused ? colors.brand700 : colors.inkSoft} strokeWidth={focused ? 2.4 : 2} />
+      </View>
+    );
   }
   return TabIcon;
+}
+
+function TabLabel({ focused, children }: { focused: boolean; children: string }) {
+  const { width } = useWindowDimensions();
+  return (
+    <Text
+      size="xs"
+      weight={focused ? "bold" : "medium"}
+      color={focused ? "ink" : "inkSoft"}
+      align="center"
+      maxFontSizeMultiplier={LABEL_MAX_SCALE}
+      numberOfLines={2}
+      // The whole width of the tab, not just inside its padding. The explicit
+      // maxWidth also replaces the web's "100% of the padded tab" cap.
+      style={{ lineHeight: 18, marginTop: 4, marginHorizontal: -4, maxWidth: labelWidth(width) }}
+    >
+      {children}
+    </Text>
+  );
 }
 
 export default function TabsLayout() {
   const { session } = useAuth();
   const insets = useSafeAreaInsets();
+  // 76dp at the default text size. Large text wraps the longer labels
+  // ("My requests") onto two lines, so the bar grows to fit them.
+  const { width, fontScale } = useWindowDimensions();
+  const labelScale = Math.min(fontScale, LABEL_MAX_SCALE);
+  const labelLines = typeScale.xs.fontSize * labelScale * LABEL_WIDTH_PER_SP > labelWidth(width) ? 2 : 1;
+  const barHeight = Math.max(76, Math.ceil(20 + PILL.height + 4 + labelLines * 18 * labelScale));
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: colors.white },
+        headerStyle: { backgroundColor: colors.canvas },
         headerTintColor: colors.ink,
-        headerTitleStyle: { fontWeight: "600", color: colors.ink },
-        tabBarActiveTintColor: colors.brand600,
-        tabBarInactiveTintColor: colors.inkSoft,
-        tabBarLabelStyle: { fontSize: 12, lineHeight: 16, fontWeight: "500" },
-        // Taller than the default so the labels fit, and kept at their size:
-        // the phone's large text setting would cut them off.
+        headerTitleStyle: { ...typeScale.xl, fontWeight: "700", color: colors.ink },
+        headerShadowVisible: true,
+        tabBarLabelPosition: "below-icon",
+        tabBarLabel: TabLabel,
+        tabBarIconStyle: PILL,
+        // Counts (tabBarBadge on a tab): ember with white figures, at the
+        // pill's top right, a fixed size so the number stays inside it.
+        tabBarBadgeStyle: {
+          backgroundColor: colors.brand600,
+          color: colors.white,
+          fontSize: 15,
+          fontWeight: "700",
+          lineHeight: 22,
+          height: 22,
+          minWidth: 22,
+          borderRadius: 11,
+          paddingHorizontal: 5,
+          top: -2,
+          end: 6,
+        },
         tabBarAllowFontScaling: false,
         tabBarStyle: {
           backgroundColor: colors.white,
+          borderTopWidth: 1,
           borderTopColor: colors.line,
-          height: 64 + insets.bottom,
-          paddingTop: 4,
-          paddingBottom: 4 + insets.bottom,
+          height: barHeight + insets.bottom,
+          paddingTop: 5,
+          paddingBottom: 5 + insets.bottom,
+          shadowColor: "#4a2c14",
+          shadowOpacity: 0.06,
+          shadowRadius: 16,
+          shadowOffset: { width: 0, height: -4 },
         },
         // Keeps the tabs from riding up on the keyboard on Android.
         tabBarHideOnKeyboard: true,
-        sceneStyle: { backgroundColor: colors.white },
+        sceneStyle: { backgroundColor: colors.canvas },
       }}
     >
       <Tabs.Screen

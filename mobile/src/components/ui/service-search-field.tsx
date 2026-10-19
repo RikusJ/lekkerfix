@@ -22,7 +22,7 @@ import { SuggestInput, type SuggestOption, type SuggestSection } from "./suggest
 export type ServiceSearchValue = { q: string; service?: string; listing?: string; pro?: string };
 
 const SEARCH_KEY = "search";
-const ICON = 20;
+const ICON = 22;
 
 type Choice = { option: SuggestOption; value: ServiceSearchValue };
 
@@ -72,7 +72,7 @@ export function ServiceSearchField({
   submitOnPick = false,
   label = "What do you need?",
   hideLabel = false,
-  placeholder = "e.g. leaking tap, maid, gate motor",
+  placeholder = "For example: leaking tap",
   hint,
   error,
   autoFocus,

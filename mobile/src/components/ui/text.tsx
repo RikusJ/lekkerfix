@@ -6,13 +6,16 @@ export type TextProps = RNTextProps & {
   weight?: TextWeight;
   color?: ColorName;
   align?: "left" | "center" | "right";
-  // tracking-tight, for headings
+  // Slightly tight tracking, for headings.
   tracking?: "tight";
+  // Figures of equal width, for prices and times (R 1 450).
+  tabular?: boolean;
 };
 
-// Text in the website's type scale: <Text size="sm" color="inkSoft">.
+// Text in the app's type scale, in Roboto (the system font):
+// <Text size="sm" color="inkSoft">. Body text is the default (17/26).
 // Scales with the phone's font size setting.
-export function Text({ size = "base", weight = "normal", color = "ink", align, tracking, style, ...props }: TextProps) {
+export function Text({ size = "base", weight = "normal", color = "ink", align, tracking, tabular, style, ...props }: TextProps) {
   return (
     <RNText
       {...props}
@@ -23,6 +26,7 @@ export function Text({ size = "base", weight = "normal", color = "ink", align, t
           color: colors[color],
           textAlign: align,
           letterSpacing: tracking === "tight" ? tight(size) : undefined,
+          fontVariant: tabular ? ["tabular-nums"] : undefined,
         },
         style,
       ]}
