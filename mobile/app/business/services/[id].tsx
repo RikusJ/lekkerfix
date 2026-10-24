@@ -12,7 +12,7 @@ import { setFlash } from "@/components/business/flash";
 import { ListingForm, listingValues, newListingValues } from "@/components/business/listing-form";
 import { RequireBusiness } from "@/components/business/require-business";
 import { useResource } from "@/components/business/use-resource";
-import { Button, Card, EmptyState, ErrorView, LoadingView, Notice, Screen, Text, Title, confirm } from "@/components/ui";
+import { Button, Card, EmptyState, ErrorView, Heading, LoadingView, Notice, Screen, Text, Title, confirm } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useCatalog, useCatalogState } from "@/lib/catalog";
 import { businessHref, param } from "@/lib/routes";
@@ -84,24 +84,25 @@ function EditService({ id, example, business }: { id: string; example: string; b
     }
     const picked = example !== "" ? examples[Number(example)] : undefined;
     return (
-      <Screen gap={24} testID="new-service">
+      <>
         <Stack.Screen options={{ title }} />
-        <Text color="inkSoft">Something you offer, with your price. You can change it any time.</Text>
         <ListingForm
           initial={newListingValues(main, picked)}
           services={catalog.services}
           namePlaceholder={namePlaceholder}
           onSaved={() => saved("Your new service is saved.")}
           onCancel={backToServices}
+          top={<Text color="inkSoft">Something you offer, with your price. You can change it any time.</Text>}
+          testID="new-service"
         />
-      </Screen>
+      </>
     );
   }
 
   const listing = listings.find((l) => l.id === id);
   if (!listing) {
     return (
-      <Screen scroll={false} background="canvas" contentStyle={{ justifyContent: "center" }}>
+      <Screen scroll={false} contentStyle={{ justifyContent: "center" }}>
         <Stack.Screen options={{ title }} />
         <EmptyState
           icon={SearchX}
@@ -117,12 +118,13 @@ function EditService({ id, example, business }: { id: string; example: string; b
     );
   }
 
-  async function remove() {
+  async function remove(leave: () => void) {
     if (!listing) return;
     const sure = await confirm({
       title: `Delete “${listing.name}”?`,
       message: "Customers won't be able to book it any more. This can't be undone.",
       confirmText: "Yes, delete it",
+      cancelText: "Keep it",
       destructive: true,
     });
     if (!sure) return;
@@ -130,6 +132,7 @@ function EditService({ id, example, business }: { id: string; example: string; b
     setDeleting(true);
     try {
       await api.deleteListing(listing.id);
+      leave();
       saved("The service is deleted.");
     } catch (e) {
       setDeleteError(errorMessage(e));
@@ -138,9 +141,8 @@ function EditService({ id, example, business }: { id: string; example: string; b
   }
 
   return (
-    <Screen gap={24} testID="edit-service">
+    <>
       <Stack.Screen options={{ title }} />
-      <Title size="xl">{listing.name}</Title>
       <ListingForm
         id={listing.id}
         initial={listingValues(listing)}
@@ -148,22 +150,24 @@ function EditService({ id, example, business }: { id: string; example: string; b
         namePlaceholder={namePlaceholder}
         onSaved={() => saved("Your changes are saved.")}
         onCancel={backToServices}
+        top={<Title size="2xl" subtitle="Change anything, then press Save changes.">{listing.name}</Title>}
+        bottom={(leave) => (
+          <Card tone="sand" style={{ gap: 8 }}>
+            <Heading size="lg">No longer offer it?</Heading>
+            <Text>
+              Turn off “Show it on my page” above to hide it for now, or delete it for good. Requests that already booked it keep
+              their details.
+            </Text>
+            {deleteError ? <Notice tone="error">{deleteError}</Notice> : null}
+            <View style={{ marginTop: 4 }}>
+              <Button variant="danger" icon={Trash2} onPress={() => void remove(leave)} loading={deleting} loadingText="Deleting…" testID="delete-service">
+                Delete this service
+              </Button>
+            </View>
+          </Card>
+        )}
+        testID="edit-service"
       />
-      <Card tone="canvas" style={{ gap: 8 }}>
-        <Text weight="semibold" accessibilityRole="header">
-          No longer offer it?
-        </Text>
-        <Text size="sm" color="inkSoft">
-          Turn off “Show it on my page” above to hide it for now, or delete it for good. Requests that already booked it keep
-          their details.
-        </Text>
-        {deleteError ? <Notice tone="error">{deleteError}</Notice> : null}
-        <View style={{ marginTop: 4 }}>
-          <Button variant="danger" size="sm" icon={Trash2} onPress={remove} loading={deleting} testID="delete-service">
-            Delete this service
-          </Button>
-        </View>
-      </Card>
-    </Screen>
+    </>
   );
 }
