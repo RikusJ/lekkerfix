@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { FormMessage } from "@/components/form";
+import { containerClass } from "@/components/ui";
 
 const notices: Record<string, string> = {
   "account-deleted": "Your account is deleted. Thanks for being part of LekkerFix.",
@@ -24,7 +25,7 @@ export function HomeNotice() {
   }, [notice]);
   if (!notice) return null;
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-6">
+    <div className={`${containerClass()} mb-6 md:mb-8`}>
       <FormMessage ok={notice} />
     </div>
   );

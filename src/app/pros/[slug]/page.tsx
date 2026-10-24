@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Briefcase, CalendarCheck, ChevronRight, Languages, MapPin, Route, Siren } from "lucide-react";
+import { ArrowRight, Briefcase, CalendarCheck, ChevronRight, Languages, MapPin, Route, Siren } from "lucide-react";
 import { getBusiness, getService, listingsOf, type Business, type Service } from "@/lib/data";
 import { formatDate } from "@/lib/jobs";
 import { placesWithin } from "@/lib/places";
@@ -11,6 +11,7 @@ import { prosHref, requestHref } from "@/lib/urls";
 import { Avatar } from "@/components/avatar";
 import { ServiceIcon } from "@/components/service-icon";
 import { VerifiedBadges } from "@/components/verified-badges";
+import { Badge, ButtonLink, Card, EmergencyLink, PageContainer, buttonClass } from "@/components/ui";
 
 const MAX_AREAS = 12;
 // generateStaticParams must name at least one page, even before any
@@ -54,108 +55,129 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
   const { lat, lng } = business;
   const nearby = lat !== null && lng !== null ? placesWithin({ lat, lng }, business.radiusKm).filter((p) => p.name !== business.base) : [];
   const areas = nearby.slice(0, MAX_AREAS);
+  const more = nearby.slice(MAX_AREAS);
   const price = businessPrice(business);
+  const firstName = business.contactName.split(" ")[0];
+  const facts = [
+    business.yearsExperience
+      ? { icon: Briefcase, text: `${business.yearsExperience} ${business.yearsExperience === 1 ? "year" : "years"} experience` }
+      : null,
+    { icon: Route, text: `Travels up to ${business.radiusKm} km from ${business.base}` },
+    business.languages.length ? { icon: Languages, text: `Speaks ${business.languages.join(", ")}` } : null,
+    { icon: CalendarCheck, text: `On LekkerFix since ${formatDate(business.joined).split(" ").slice(1).join(" ")}` },
+  ].filter((f) => f !== null);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm font-medium text-ink-soft">
-        <Link href="/pros" className="hover:text-ink">
-          All pros
-        </Link>
-        <ChevronRight className="size-4 shrink-0" />
-        <Link href={prosHref({ service: service.slug })} className="truncate hover:text-ink">
-          {service.name}
-        </Link>
+    <PageContainer className="pb-16 pt-6 md:pb-24 md:pt-10">
+      <nav aria-label="Breadcrumb">
+        <ol className="flex flex-wrap items-center gap-x-1 text-body-sm font-semibold text-ink-soft">
+          <li>
+            <Link href="/pros" className="inline-flex min-h-11 items-center underline-offset-4 hover:text-ink hover:underline">
+              Find a pro
+            </Link>
+          </li>
+          <li aria-hidden>
+            <ChevronRight className="size-4" />
+          </li>
+          <li className="min-w-0">
+            <Link
+              href={prosHref({ service: service.slug })}
+              className="inline-flex min-h-11 items-center underline-offset-4 hover:text-ink hover:underline"
+            >
+              {service.name}
+            </Link>
+          </li>
+        </ol>
       </nav>
 
-      <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_22rem]">
+      <div className="mt-4 grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
         <div className="min-w-0 space-y-10">
-          <header className="flex flex-col gap-5 sm:flex-row sm:items-center">
+          <header className="flex flex-col gap-5 sm:flex-row sm:items-start">
             <Avatar name={business.name} color={business.color} size="size-20 text-2xl" />
-            <div className="min-w-0 space-y-2">
-              <p className="text-sm font-medium text-brand-600">{service.pro}</p>
-              <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">{business.name}</h1>
-              <p className="text-ink-soft">
-                {business.contactName} · based in {business.base}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium">New on LekkerFix</span>
-                {business.emergency && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
-                    <Siren className="size-3.5" />
-                    Emergency call-outs
-                  </span>
-                )}
+            <div className="min-w-0 space-y-3">
+              <div>
+                <p className="text-body-sm font-bold text-brand-700">{service.pro}</p>
+                <h1 className="heading-1 mt-1 [overflow-wrap:anywhere]">{business.name}</h1>
               </div>
+              <p className="flex items-start gap-2 text-ink-soft">
+                <MapPin className="mt-1 size-5 shrink-0" aria-hidden />
+                <span>
+                  {business.contactName} · Based in {business.base}
+                </span>
+              </p>
+              <VerifiedBadges business={business} />
+              {business.emergency && (
+                <Badge tone="alarm" icon={<Siren aria-hidden />}>
+                  Emergency call-outs
+                </Badge>
+              )}
             </div>
           </header>
 
-          <div className="space-y-4">
-            <ul className="flex flex-wrap gap-2" aria-label="Services">
-              {offered.map((s, i) => (
-                <li
-                  key={s.slug}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium ${
-                    i === 0 ? "bg-brand-50 text-brand-700 ring-1 ring-brand-200" : "bg-canvas text-ink"
-                  }`}
-                >
-                  <ServiceIcon icon={s.icon} className="size-4" />
-                  {s.name}
+          <Card as="section" aria-label="About this business" padding="lg">
+            <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              {facts.map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-start gap-2.5">
+                  <Icon className="mt-1 size-5 shrink-0 text-ink-soft" aria-hidden />
+                  <span>{text}</span>
                 </li>
               ))}
             </ul>
-            {business.languages.length > 0 && (
-              <p className="flex items-center gap-2 text-sm text-ink-soft">
-                <Languages className="size-4 shrink-0" />
-                Speaks {business.languages.join(", ")}
-              </p>
+            {offered.length > 0 && (
+              <div className="mt-5 border-t border-line pt-5">
+                <h2 className="font-bold" id="offers-title">
+                  Services
+                </h2>
+                <ul className="mt-2 flex flex-wrap gap-2" aria-labelledby="offers-title">
+                  {offered.map((s) => (
+                    <li key={s.slug} className="max-w-full">
+                      <Badge tone={s.slug === service.slug ? "peach" : "sand"} icon={<ServiceIcon icon={s.icon} aria-hidden />}>
+                        {s.name}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
-            <VerifiedBadges business={business} />
-          </div>
-
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Stat icon={CalendarCheck} label="On LekkerFix since" value={formatDate(business.joined).split(" ").slice(1).join(" ")} />
-            {business.yearsExperience ? (
-              <Stat
-                icon={Briefcase}
-                label="Experience"
-                value={`${business.yearsExperience} ${business.yearsExperience === 1 ? "year" : "years"}`}
-              />
-            ) : null}
-            <Stat icon={Route} label="Travel radius" value={`${business.radiusKm} km`} />
-          </dl>
+          </Card>
 
           {business.bio && (
-            <section>
-              <h2 className="text-xl font-semibold">About</h2>
-              <p className="mt-2 whitespace-pre-line text-ink-soft">{business.bio}</p>
+            <section aria-labelledby="about-title">
+              <h2 id="about-title" className="heading-3">
+                About {business.name}
+              </h2>
+              <p className="mt-2 max-w-[34em] whitespace-pre-line">{business.bio}</p>
             </section>
           )}
 
-          <section>
-            <h2 className="text-xl font-semibold">Services and prices</h2>
+          <section aria-labelledby="prices-title">
+            <h2 id="prices-title" className="heading-3">
+              Services and prices
+            </h2>
             {listings.length ? (
               <>
-                <p className="mt-1 text-sm text-ink-soft">Book one of these, or ask for a quote for anything else.</p>
-                <ul className="mt-4 divide-y divide-line rounded-2xl border border-line">
+                <p className="mt-1 text-ink-soft">Book one of these, or ask for a quote for anything else.</p>
+                <ul className="mt-4 divide-y divide-line overflow-hidden rounded-card border border-line bg-white shadow-card">
                   {listings.map((l) => {
                     const listingService = getService(catalog, l.service);
                     const details = [offered.length > 1 ? listingService?.name : undefined, l.duration].filter(Boolean);
                     return (
-                      <li key={l.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
+                      <li key={l.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5">
                         <div className="min-w-0 flex-1">
-                          <p className="font-medium">{l.name}</p>
-                          {details.length > 0 && <p className="text-sm text-ink-soft">{details.join(" · ")}</p>}
-                          {l.description && <p className="mt-1 text-sm text-ink-soft">{l.description}</p>}
+                          <p className="text-lg font-bold leading-snug">{l.name}</p>
+                          {details.length > 0 && <p className="text-body-sm text-ink-soft">{details.join(" · ")}</p>}
+                          {l.description && <p className="mt-1 max-w-[34em] text-body-sm text-ink-soft">{l.description}</p>}
                         </div>
-                        <div className="flex items-center justify-between gap-4">
-                          <p className="font-semibold">{listingPrice(l)}</p>
-                          <Link
+                        <div className="flex items-center justify-between gap-4 sm:justify-end">
+                          <p className="price text-lg font-extrabold">{listingPrice(l)}</p>
+                          <ButtonLink
                             href={requestHref({ service: l.service, listing: l.id, pro: business.slug })}
-                            className="shrink-0 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-ink/85"
+                            variant="secondary"
+                            className="shrink-0"
                           >
-                            {l.priceType === "quote" ? "Ask for a quote" : "Book"}
-                          </Link>
+                            {l.priceType === "quote" ? "Get a quote" : "Book"}
+                            <span className="sr-only">: {l.name}</span>
+                          </ButtonLink>
                         </div>
                       </li>
                     );
@@ -163,103 +185,97 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
                 </ul>
               </>
             ) : (
-              <p className="mt-3 rounded-2xl bg-canvas p-5 text-sm text-ink-soft">
+              <Card tone="sand" className="mt-3">
                 {business.name} hasn&apos;t listed prices yet. Ask for a quote and they&apos;ll send you one.
-              </p>
+              </Card>
             )}
           </section>
 
-          <section>
-            <h2 className="text-xl font-semibold">Areas covered</h2>
-            <p className="mt-1 text-sm text-ink-soft">
+          <section aria-labelledby="areas-title">
+            <h2 id="areas-title" className="heading-3">
+              Areas covered
+            </h2>
+            <p className="mt-1 text-ink-soft">
               Travels up to {business.radiusKm} km from {business.base}
               {areas.length > 0 ? ", including:" : "."}
             </p>
             <ul className="mt-3 flex flex-wrap gap-2">
-              <li className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-700">
-                <MapPin className="size-3.5" />
-                {business.base}
+              <li>
+                <Badge tone="peach" icon={<MapPin aria-hidden />}>
+                  {business.base}
+                </Badge>
               </li>
               {areas.map((p) => (
-                <li key={p.name} className="rounded-full bg-canvas px-3 py-1.5 text-sm">
-                  {p.name}
+                <li key={p.name}>
+                  <Badge tone="sand">{p.name}</Badge>
                 </li>
               ))}
-              {nearby.length > areas.length && (
-                <li className="px-1 py-1.5 text-sm text-ink-soft">and {nearby.length - areas.length} more</li>
-              )}
             </ul>
+            {more.length > 0 && (
+              <details className="group mt-3">
+                <summary className={buttonClass({ variant: "tertiary", className: "-ml-3 list-none [&::-webkit-details-marker]:hidden" })}>
+                  <span className="group-open:hidden">Show {more.length} more areas</span>
+                  <span className="hidden group-open:inline">Show fewer areas</span>
+                </summary>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {more.map((p) => (
+                    <li key={p.name}>
+                      <Badge tone="sand">{p.name}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </section>
 
           {/* Keeps the main action in reach while scrolling on a phone. */}
-          <div className="sticky bottom-0 z-20 -mx-4 flex items-center justify-between gap-3 border-t border-line bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+          <div className="sticky bottom-0 z-20 -mx-4 flex items-center justify-between gap-3 border-t border-line bg-white/95 px-4 py-3 shadow-panel sm:-mx-6 sm:px-6 lg:hidden">
             <div className="min-w-0">
-              <p className="text-lg font-semibold leading-tight">{price.amount}</p>
-              {price.note && <p className="truncate text-xs text-ink-soft">{price.note}</p>}
+              <p className="price text-xl font-extrabold leading-tight">{price.amount}</p>
+              {price.note && <p className="text-badge text-ink-soft">{price.note}</p>}
             </div>
-            <Link
-              href={requestHref({ service: service.slug, pro: business.slug })}
-              className="shrink-0 rounded-full bg-brand-500 px-5 py-3 text-sm font-semibold text-white hover:bg-brand-600"
-            >
+            <ButtonLink href={requestHref({ service: service.slug, pro: business.slug })} className="shrink-0" data-testid="profile-cta-bar">
               {ctaLabel(business, service)}
-            </Link>
+            </ButtonLink>
           </div>
         </div>
 
-        <aside className="lg:sticky lg:top-24 lg:self-start">
-          <BookingCard business={business} service={service} />
+        <aside className="lg:sticky lg:top-28 lg:self-start">
+          <BookingCard business={business} service={service} firstName={firstName} />
         </aside>
       </div>
-    </div>
+    </PageContainer>
   );
 }
 
 function ctaLabel(business: Business, service: Service) {
-  return service.booking === "visit" ? `Book ${business.contactName.split(" ")[0]}` : "Request a quote";
+  return service.booking === "visit" ? `Book ${business.contactName.split(" ")[0]}` : "Get a quote";
 }
 
-function BookingCard({ business, service }: { business: Business; service: Service }) {
+function BookingCard({ business, service, firstName }: { business: Business; service: Service; firstName: string }) {
   const price = businessPrice(business);
   return (
-    <div className="rounded-3xl bg-white p-6 shadow-xl shadow-ink/5 ring-1 ring-line">
-      <p className="text-3xl font-semibold">{price.amount}</p>
-      {price.note && <p className="text-sm text-ink-soft">{price.note}</p>}
-      <Link
+    <Card panel padding="lg" className="shadow-panel!">
+      <p className="price text-[2rem] font-extrabold leading-tight">{price.amount}</p>
+      {price.note && <p className="text-ink-soft">{price.note}</p>}
+      <ButtonLink
         href={requestHref({ service: service.slug, pro: business.slug })}
-        className="mt-5 block rounded-full bg-brand-500 px-6 py-3 text-center font-semibold text-white hover:bg-brand-600"
+        size="lg"
+        block
+        icon={<ArrowRight aria-hidden />}
+        className="mt-5"
+        data-testid="profile-cta"
       >
         {ctaLabel(business, service)}
-      </Link>
+      </ButtonLink>
       {business.emergency && (
-        <Link
-          href={requestHref({ service: service.slug, pro: business.slug, urgency: "emergency" })}
-          className="mt-2 flex items-center justify-center gap-2 rounded-full px-6 py-3 font-semibold text-red-700 ring-1 ring-red-200 hover:bg-red-50"
-        >
-          <Siren className="size-4" /> Emergency call-out
-        </Link>
+        <EmergencyLink href={requestHref({ service: service.slug, pro: business.slug, urgency: "emergency" })} className="-ml-3 mt-3">
+          Need someone now?
+        </EmergencyLink>
       )}
-      <p className="mt-4 text-center text-xs text-ink-soft">
-        Asking is free. You agree on the price before any work starts, and pay {business.contactName.split(" ")[0]}{" "}
-        directly.
+      <p className="mt-4 text-body-sm text-ink-soft">
+        Asking is free. You agree on the price before any work starts, and pay {firstName} directly.
       </p>
-    </div>
-  );
-}
-
-function Stat({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="flex flex-col rounded-2xl bg-canvas p-4">
-      <Icon className="size-5 text-ink-soft" />
-      <dt className="order-last text-xs text-ink-soft">{label}</dt>
-      <dd className="mt-2 text-lg font-semibold">{value}</dd>
-    </div>
+    </Card>
   );
 }
