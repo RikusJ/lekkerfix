@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { ClipboardList, ClipboardPaste, Link2, Plus } from "lucide-react-native";
 import { getService } from "@shared/data";
 import { formatDate } from "@shared/jobs";
@@ -85,6 +85,7 @@ export default function MyRequestsScreen() {
   const signedIn = Boolean(account);
   const accountRequests = useAccountRequests();
   const params = useLocalSearchParams();
+  const navigation = useNavigation();
   const [welcome, setWelcome] = useState(false);
   const [live, setLive] = useState<Record<string, Live>>({});
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -102,8 +103,10 @@ export default function MyRequestsScreen() {
   useEffect(() => {
     if (welcomeKey !== "1") return;
     setWelcome(true);
-    router.setParams({ welcome: undefined });
-  }, [welcomeKey]);
+    // Through the screen's own navigation: router.setParams throws when the
+    // link opened the app straight onto this screen.
+    navigation.setParams({ welcome: undefined } as never);
+  }, [welcomeKey, navigation]);
 
   // The account's list (saving this phone's requests to it first), then
   // every phone-only request, without its photos (the list doesn't show
@@ -179,8 +182,8 @@ export default function MyRequestsScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={pull} gap={24} testID="my-requests">
       {welcome ? (
-        <Notice tone="success" title={`Welcome to LekkerFix${customer ? `, ${firstName(customer.name)}` : ""}!`} testID="requests-welcome">
-          Your account is ready. Requests you send are saved here.
+        <Notice tone="leaf" title={`Welcome to LekkerFix${customer ? `, ${firstName(customer.name)}` : ""}!`} testID="requests-welcome">
+          Your account is ready, and the requests from this phone are in it.
         </Notice>
       ) : null}
       {customer ? (

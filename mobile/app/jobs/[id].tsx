@@ -301,12 +301,12 @@ export default function JobScreen() {
       {job.status === "open" || (onPhone && !inAccount) ? (
         <View style={{ gap: 4, alignItems: "center" }}>
           {job.status === "open" ? (
-            <Button variant="ghost" onPress={() => void cancel()} disabled={pending} testID="job-cancel">
+            <Button variant="ghost" onPress={() => void cancel()} disabled={pending} style={{ alignSelf: "center" }} testID="job-cancel">
               Cancel request
             </Button>
           ) : null}
           {onPhone && !inAccount ? (
-            <Button variant="ghost" onPress={() => void removeFromPhone()} testID="job-remove">
+            <Button variant="ghost" onPress={() => void removeFromPhone()} style={{ alignSelf: "center" }} testID="job-remove">
               Remove from My requests on this phone
             </Button>
           ) : null}

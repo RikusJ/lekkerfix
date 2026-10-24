@@ -170,8 +170,9 @@ function Bar({
   const large = useLargeText();
   return (
     <Card style={{ paddingVertical: 12 }} testID={testID}>
-      <View style={{ flexDirection: large ? "column" : "row", alignItems: large ? "stretch" : "center", gap: 12 }}>
-        <View style={{ flex: large ? undefined : 1, flexDirection: "row", alignItems: "center", gap: 12 }}>
+      {/* The button goes under the name when they don't fit side by side. */}
+      <View style={{ flexDirection: large ? "column" : "row", flexWrap: "wrap", alignItems: large ? "stretch" : "center", gap: 12 }}>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: large ? "auto" : 150, flexDirection: "row", alignItems: "center", gap: 12 }}>
           {avatar ? (
             <Avatar name={avatar.name} color={avatar.color} size={44} />
           ) : (

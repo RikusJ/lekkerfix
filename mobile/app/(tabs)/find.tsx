@@ -182,6 +182,7 @@ export default function FindScreen() {
                   emergencyOffered={emergencyOffered}
                   sort={sort}
                   canSortByDistance={Boolean(point)}
+                  showSort={rows.length > 1}
                   onChange={apply}
                 />
               </View>
@@ -304,15 +305,19 @@ function Filters({
   emergencyOffered,
   sort,
   canSortByDistance,
+  showSort,
   onChange,
 }: {
   emergency: boolean;
   emergencyOffered: boolean;
   sort: Sort;
   canSortByDistance: boolean;
+  // Sorting only helps with two results or more.
+  showSort: boolean;
   onChange: (patch: ProsQuery) => void;
 }) {
   const options = (Object.keys(sorts) as Sort[]).filter((value) => value !== "nearest" || canSortByDistance);
+  if (!emergencyOffered && !showSort) return null;
   return (
     <View style={{ gap: 16 }}>
       {emergencyOffered ? (
@@ -325,13 +330,15 @@ function Filters({
           </View>
         </View>
       ) : null}
-      <Chips
-        label="Sort by"
-        options={options.map((value) => ({ value, label: sorts[value] }))}
-        value={sort}
-        onChange={(value) => value && onChange({ sort: value === "recommended" ? undefined : value })}
-        required
-      />
+      {showSort ? (
+        <Chips
+          label="Sort by"
+          options={options.map((value) => ({ value, label: sorts[value] }))}
+          value={sort}
+          onChange={(value) => value && onChange({ sort: value === "recommended" ? undefined : value })}
+          required
+        />
+      ) : null}
     </View>
   );
 }

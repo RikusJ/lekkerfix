@@ -6,7 +6,7 @@
 // LekkerFix data: sections with nothing in them are left out.
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { CircleCheck } from "lucide-react-native";
 import { site } from "@shared/config";
 import { businessesFor, businessOf, getService, groups, servicesInGroup } from "@shared/data";
@@ -73,6 +73,7 @@ export default function HomeScreen() {
   const gate = useCatalogGate();
   const { session } = useAuth();
   const params = useLocalSearchParams();
+  const navigation = useNavigation();
   const [notice, setNotice] = useState<string | null>(null);
 
   // Show a one-time notice, then drop it from the params.
@@ -80,8 +81,10 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!noticeKey) return;
     if (Object.hasOwn(notices, noticeKey)) setNotice(notices[noticeKey]);
-    router.setParams({ notice: undefined });
-  }, [noticeKey]);
+    // Through the screen's own navigation: router.setParams throws when the
+    // link opened the app straight onto this screen.
+    navigation.setParams({ notice: undefined } as never);
+  }, [noticeKey, navigation]);
 
   const bookable = bookableListings(catalog);
   const listed = catalog.businesses.length;

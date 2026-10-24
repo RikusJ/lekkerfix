@@ -62,8 +62,32 @@ export function ServiceTiles({
             ]}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <ServiceDisc icon={s.icon} />
-              <Text weight="medium" style={{ flex: 1, minWidth: 0 }}>
+              <View>
+                <ServiceDisc icon={s.icon} />
+                {on ? (
+                  // A tick on the disc, so the name keeps its room.
+                  <View
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={{
+                      position: "absolute",
+                      right: -6,
+                      bottom: -6,
+                      width: 24,
+                      height: 24,
+                      borderRadius: 12,
+                      borderWidth: 2,
+                      borderColor: colors.brand100,
+                      backgroundColor: colors.brand600,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Check size={14} color={colors.white} strokeWidth={3} />
+                  </View>
+                ) : null}
+              </View>
+              <Text weight={on ? "bold" : "medium"} style={{ flex: 1, minWidth: 0 }}>
                 {s.name}
                 {on ? null : (
                   <Text weight="bold" color="brand700">
@@ -71,11 +95,6 @@ export function ServiceTiles({
                   </Text>
                 )}
               </Text>
-              {on ? (
-                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Check size={22} color={colors.brand700} strokeWidth={2.75} />
-                </View>
-              ) : null}
             </View>
           </Card>
         );

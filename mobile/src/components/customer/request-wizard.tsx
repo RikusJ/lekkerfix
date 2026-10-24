@@ -14,7 +14,7 @@ import { ActivityIndicator, Image, Pressable, View, type LayoutChangeEvent, type
 import * as Crypto from "expo-crypto";
 import { router, useNavigation } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
-import { ArrowLeft, ArrowRight, Camera, Check, ChevronDown, ChevronUp, Images, MapPin, Siren, UserRound, X } from "lucide-react-native";
+import { ArrowLeft, Camera, Check, ChevronDown, ChevronUp, Images, MapPin, Siren, UserRound, X } from "lucide-react-native";
 import type { RequestInput } from "@shared/api/contract";
 import { formatMoney, site } from "@shared/config";
 import { businessOf, getBusiness, getListing, getService, groups, offers, proNoun, servicesInGroup, withDistance } from "@shared/data";
@@ -670,7 +670,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
 
   const mainButton =
     step < CHECK ? (
-      <Button size="lg" icon={ArrowRight} iconPosition="end" onPress={next} fullWidth={largeText} style={largeText ? undefined : { flex: 1 }} testID="wizard-continue">
+      <Button size="lg" onPress={next} fullWidth={largeText} style={largeText ? undefined : { flex: 1, paddingHorizontal: 16 }} testID="wizard-continue">
         {`Continue to ${steps[nextStep]}`}
       </Button>
     ) : (
@@ -690,7 +690,17 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
     );
   const backButton =
     step > SERVICE ? (
-      <Button size="lg" variant="secondary" icon={ArrowLeft} onPress={back} disabled={submitting} fullWidth={largeText} testID="wizard-back">
+      <Button
+        size={largeText ? "lg" : "md"}
+        variant="secondary"
+        icon={ArrowLeft}
+        onPress={back}
+        disabled={submitting}
+        fullWidth={largeText}
+        // As tall as the main button, and narrow, so "Continue to …" fits beside it.
+        style={largeText ? undefined : { minHeight: 56, paddingHorizontal: 16 }}
+        testID="wizard-back"
+      >
         Back
       </Button>
     ) : null;
@@ -1116,7 +1126,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
       {step === CHECK && service ? (
         <>
           <Title subtitle="Nothing is sent until you press the button below.">Check your request</Title>
-          <Card testID="wizard-summary">
+          <Card padded={false} testID="wizard-summary">
             {summary.map((row, i) => (
               <Row
                 key={row.label}
