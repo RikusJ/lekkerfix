@@ -13,7 +13,7 @@ import type { Account, LocationValue } from "@shared/types";
 import { signOutOnPurpose } from "@/components/business/flash";
 import { showBusinessTab } from "@/components/business/navigation";
 import { openPrivacyPolicy } from "@/components/privacy-link";
-import { Button, Card, Heading, LocationField, Notice, Screen, Text, TextField } from "@/components/ui";
+import { Button, Card, Field, Heading, LocationField, Notice, Screen, Text, TextField } from "@/components/ui";
 import { api, errorMessage, fieldErrors } from "@/lib/api";
 import { isCustomer, useAuth } from "@/lib/auth";
 import { useCatalogState } from "@/lib/catalog";
@@ -220,16 +220,19 @@ function MyDetails({ account }: { account: Account }) {
         maxLength={30}
         testID="details-phone"
       />
-      <LocationField
-        label="Suburb or area (optional)"
-        hint="Where you usually need help."
-        value={area}
-        onChange={(v) => {
-          setArea(v);
-          edited();
-        }}
-        testID="details-area"
-      />
+      {/* Field draws the label, so "(optional)" looks like the other fields'. */}
+      <Field label="Suburb or area" optional hint="Where you usually need help.">
+        <LocationField
+          label="Suburb or area"
+          hideLabel
+          value={area}
+          onChange={(v) => {
+            setArea(v);
+            edited();
+          }}
+          testID="details-area"
+        />
+      </Field>
       <TextField
         label="Street address"
         optional

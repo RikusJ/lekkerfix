@@ -123,8 +123,6 @@ function AccountHub({ flash }: { flash: Flash | null }) {
         </Button>
       </View>
 
-      <Notice tone="leaf">You don't need an account to ask for help.</Notice>
-
       <Card
         onPress={() => router.push("/business/how-it-works")}
         accessibilityLabel="Run a home service business? See how LekkerFix works for businesses"
@@ -148,6 +146,8 @@ function AccountHub({ flash }: { flash: Flash | null }) {
           </View>
         </View>
       </Card>
+
+      <Notice tone="leaf">You don't need an account to ask for help.</Notice>
     </Screen>
   );
 }
