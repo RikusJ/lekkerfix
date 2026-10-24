@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { MapPinOff, Search, SearchX, Siren } from "lucide-react";
+import { ArrowRight, ChevronDown, MapPinOff, Search, SearchX, Siren, Users } from "lucide-react";
 import { useCatalog } from "@/components/catalog-provider";
 import { ServiceSearch, type ServiceSearchValue } from "@/components/service-search";
 import { LocationInput } from "@/components/location-input";
 import { ProCard } from "@/components/pro-card";
-import { ServiceIcon } from "@/components/service-icon";
+import { ServiceIcon, ServiceIconDisc } from "@/components/service-icon";
+import { Button, ButtonLink, CardLink, Chip, ChipLink, EmptyState, Notice, cardClass, chipClass } from "@/components/ui";
 import {
   getService,
+  groups,
   offers,
+  proNoun,
+  servicesInGroup,
   withDistance,
   type Business,
   type BusinessWithDistance,
@@ -19,7 +22,7 @@ import {
   type Service,
 } from "@/lib/data";
 import { locationFromText, placeAt, suggestPlaces } from "@/lib/places";
-import { closestServices, matchBusinesses, matchServices } from "@/lib/search";
+import { closestServices, matchBusinesses, matchServices, popularServices } from "@/lib/search";
 import { prosHref, readLocation, requestHref, type ProsQuery } from "@/lib/urls";
 import type { LocationValue } from "@/lib/types";
 
@@ -48,6 +51,8 @@ const compare: Record<Sort, (a: BusinessWithDistance, b: BusinessWithDistance) =
 };
 
 const FALLBACK_COUNT = 6;
+// Service chips shown before "More services".
+const QUICK_SERVICES = 6;
 
 function coords(location?: LocationValue) {
   return location?.lat !== undefined && location.lng !== undefined
@@ -117,45 +122,66 @@ export function ProSearch() {
   const placeName = location && point ? placeAt(location.label, point).name : undefined;
   const unknownPlace = location && !point ? location : undefined;
 
-  const forWhat = named.length ? (
+  // "3 plumbers near Rondebosch", "2 pros for Plumbing and Electrical",
+  // "1 pro named “Thabo”".
+  const n = rows.length;
+  const closest = fallback ? "closest " : "";
+  const heading = named.length ? (
     <>
-      named <strong className="break-words font-semibold text-ink">“{q}”</strong>
+      {n} {n === 1 ? "pro" : "pros"} named <span className="break-words">“{q}”</span>
     </>
   ) : inView.length === 1 ? (
     <>
-      for <strong className="font-semibold text-ink">{inView[0].name}</strong>
+      {n} {closest}
+      {proNoun(inView[0], n !== 1)}
     </>
   ) : inView.length === 2 ? (
     <>
-      for <strong className="font-semibold text-ink">{inView[0].name}</strong> and{" "}
-      <strong className="font-semibold text-ink">{inView[1].name}</strong>
+      {n} {closest}pros for {inView[0].name} and {inView[1].name}
     </>
-  ) : null;
+  ) : (
+    <>
+      {n} {closest}
+      {n === 1 ? "pro" : "pros"}
+    </>
+  );
+
+  const emptyTitle = !all.length
+    ? "No pros are listed yet"
+    : emergency && emergencyOffered
+      ? "No pros with emergency call-outs match yet"
+      : inView.length === 1
+        ? `No pros for ${inView[0].name} yet`
+        : "No pros match your search yet";
 
   return (
-    <div className="mt-6">
+    <div className="mt-8">
       <SearchBar q={q} service={service} location={location} emergency={emergency} sort={current.sort} />
 
       {unknownPlace && <UnknownPlace label={unknownPlace.label} href={href} />}
 
-      {!q && <ServiceRow services={catalog.services} selected={service?.slug} href={href} />}
+      {!q && <ServiceChips catalog={catalog} selected={service} href={href} />}
 
       {q && chips.length > 0 && (
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          <span className="text-sm text-ink-soft">Showing results for</span>
-          {chips.map((s) => {
-            const active = !service || service.slug === s.slug;
-            return (
-              <Chip
-                key={s.slug}
-                href={href({ service: service?.slug === s.slug ? undefined : s.slug })}
-                active={active}
-                icon={<ServiceIcon icon={s.icon} className="size-4" />}
-              >
-                {s.name}
-              </Chip>
-            );
-          })}
+        <div className="mt-6">
+          <p className="font-bold" id="results-for">
+            Showing results for
+          </p>
+          <ul className="mt-2 flex flex-wrap gap-2" aria-labelledby="results-for">
+            {chips.map((s) => (
+              <li key={s.slug}>
+                <ChipLink
+                  href={href({ service: service?.slug === s.slug ? undefined : s.slug })}
+                  replace
+                  scroll={false}
+                  selected={!service || service.slug === s.slug}
+                  icon={<ServiceIcon icon={s.icon} />}
+                >
+                  {s.name}
+                </ChipLink>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -163,18 +189,15 @@ export function ProSearch() {
         <NoMatch catalog={catalog} query={q} location={location} href={href} />
       ) : (
         <>
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <p className="min-w-0 text-sm text-ink-soft" aria-live="polite">
-              {rows.length} {fallback ? "closest " : ""}
-              {rows.length === 1 ? "pro" : "pros"}
-              {forWhat && <> {forWhat}</>}
-              {placeName && !fallback && (
+          <div className="mt-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-t border-line pt-6">
+            <h2 className={`heading-3 min-w-0 ${n > 0 ? "" : "sr-only"}`} aria-live="polite">
+              {n > 0 && (
                 <>
-                  {" "}
-                  near <strong className="font-semibold text-ink">{placeName}</strong>
+                  {heading}
+                  {placeName && !fallback && <> near {placeName}</>}
                 </>
               )}
-            </p>
+            </h2>
             <Filters
               emergency={emergency}
               emergencyOffered={emergencyOffered}
@@ -185,52 +208,48 @@ export function ProSearch() {
           </div>
 
           {fallback && placeName && (
-            <p className="mt-3 flex items-start gap-2 rounded-2xl bg-canvas px-4 py-3 text-sm">
-              <MapPinOff className="mt-0.5 size-4 shrink-0 text-ink-soft" />
-              <span>
-                No one lists {placeName} in their area yet. These are the closest.
-              </span>
-            </p>
+            <Notice tone="sand" icon={<MapPinOff />} className="mt-4">
+              No one lists {placeName} in their area yet. These are the closest.
+            </Notice>
           )}
 
-          <div className="mt-3 grid gap-4">
-            {rows.map((r) => (
-              <ProCard key={r.business.slug} business={r.business} km={r.km} />
-            ))}
-          </div>
-
-          {rows.length === 0 && (
-            <div className="rounded-3xl border border-dashed border-line p-8 text-center sm:p-10">
-              <p className="font-semibold">
-                {all.length ? "No pros match those filters yet." : "No pros are listed yet."}
-              </p>
-              <p className="mx-auto mt-1 max-w-md text-sm text-ink-soft">
-                Post your job anyway. It goes to every pro who covers your area, including new ones as they join.
-              </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                {emergency && (
-                  <Link
-                    href={href({ emergency: false })}
-                    replace
-                    scroll={false}
-                    className="rounded-full px-6 py-3 text-sm font-semibold ring-1 ring-line hover:bg-canvas"
-                  >
-                    Show all pros
-                  </Link>
-                )}
-                <Link
-                  href={requestHref({
-                    service: inView.length === 1 ? inView[0].slug : undefined,
-                    q: q || undefined,
-                    location,
-                    urgency: emergency ? "emergency" : undefined,
-                  })}
-                  className="rounded-full bg-ink px-6 py-3 text-sm font-semibold text-white hover:bg-ink/85"
-                >
-                  Post a job
-                </Link>
-              </div>
+          {n > 0 ? (
+            <div className="mt-5 grid gap-4">
+              {rows.map((r) => (
+                <ProCard key={r.business.slug} business={r.business} km={r.km} />
+              ))}
             </div>
+          ) : (
+            <EmptyState
+              icon={<Users />}
+              title={emptyTitle}
+              className="mt-5"
+              actions={
+                <>
+                  <ButtonLink
+                    href={requestHref({
+                      service: inView.length === 1 ? inView[0].slug : undefined,
+                      q: q || undefined,
+                      location,
+                      urgency: emergency ? "emergency" : undefined,
+                    })}
+                    size="lg"
+                    icon={<ArrowRight aria-hidden />}
+                    data-testid="pros-empty-ask"
+                  >
+                    Ask for help
+                  </ButtonLink>
+                  {emergency && (
+                    <ButtonLink href={href({ emergency: false })} replace scroll={false} variant="secondary" size="lg">
+                      Show all pros
+                    </ButtonLink>
+                  )}
+                </>
+              }
+            >
+              Ask for help anyway. Your request goes to every business that covers your area, including new ones as
+              they join.
+            </EmptyState>
           )}
         </>
       )}
@@ -261,45 +280,49 @@ function Filters({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-3">
       {emergencyOffered && (
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-white px-3.5 py-2.5 text-sm font-medium ring-1 ring-line">
-          <input
-            type="checkbox"
-            checked={shown.emergency}
-            onChange={(e) => {
-              setShown((v) => ({ ...v, emergency: e.target.checked }));
-              onChange({ emergency: e.target.checked });
-            }}
-            className="size-4 accent-red-600"
-          />
-          <Siren className="size-4 text-red-600" /> Emergency call-outs
-        </label>
+        <Chip
+          selected={shown.emergency}
+          icon={<Siren className="text-alarm" aria-hidden />}
+          onClick={() => {
+            const next = !shown.emergency;
+            setShown((v) => ({ ...v, emergency: next }));
+            onChange({ emergency: next });
+          }}
+          data-testid="filter-emergency"
+        >
+          Emergency call-outs
+        </Chip>
       )}
-      <select
-        aria-label="Sort by"
-        value={shown.sort}
-        onChange={(e) => {
-          const next = e.target.value as Sort;
-          setShown((v) => ({ ...v, sort: next }));
-          onChange({ sort: next === "recommended" ? undefined : next });
-        }}
-        className="rounded-xl bg-white px-3.5 py-2.5 text-sm font-medium ring-1 ring-line"
-      >
-        {Object.entries(sorts)
-          .filter(([value]) => value !== "nearest" || canSortByDistance)
-          .map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-      </select>
+      <label className="flex items-center gap-2.5">
+        <span className="font-bold">Sort by</span>
+        <select
+          value={shown.sort}
+          onChange={(e) => {
+            const next = e.target.value as Sort;
+            setShown((v) => ({ ...v, sort: next }));
+            onChange({ sort: next === "recommended" ? undefined : next });
+          }}
+          className="input min-h-12 w-auto py-2"
+          data-testid="filter-sort"
+        >
+          {Object.entries(sorts)
+            .filter(([value]) => value !== "nearest" || canSortByDistance)
+            .map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+        </select>
+      </label>
     </div>
   );
 }
 
-const field =
-  "border-transparent bg-transparent py-3.5 font-medium hover:bg-canvas focus:border-brand-500 focus:bg-white";
+// The box keeps room on the right for its clear button, which only shows
+// once something is typed: until then the placeholder may use that room.
+const field = "placeholder-shown:pr-4!";
 
 function initialWhat(q: string, service?: Service): ServiceSearchValue {
   if (!service) return { q };
@@ -368,109 +391,102 @@ function SearchBar({
   }
 
   return (
-    <div
-      role="search"
-      className="flex flex-col gap-1 rounded-2xl bg-white p-2 shadow-xl shadow-ink/5 ring-1 ring-line sm:flex-row sm:items-start"
-    >
-      <ServiceSearch
-        id="pros-what"
-        value={what}
-        onChange={setWhat}
-        onSubmit={go}
-        submitOnPick
-        className="min-w-0 sm:flex-[1.2]"
-        inputClassName={field}
-      />
-      <span className="mx-3 h-px bg-line sm:mx-0 sm:my-2.5 sm:h-9 sm:w-px" aria-hidden />
-      <LocationInput
-        id="pros-where"
-        value={where}
-        onChange={setWhere}
-        onSubmit={() => go()}
-        className="min-w-0 sm:flex-1"
-        inputClassName={field}
-      />
-      <button
-        type="button"
-        onClick={() => go()}
-        className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl border border-transparent bg-ink px-6 py-3.5 font-semibold text-white transition hover:bg-ink/85 sm:mt-0"
-      >
-        <Search className="size-5" /> Search
-      </button>
+    <div role="search" aria-label="Find a pro" className={cardClass({ panel: true, padding: "md" })}>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
+        <ServiceSearch
+          id="pros-what"
+          value={what}
+          onChange={setWhat}
+          onSubmit={go}
+          submitOnPick
+          showLabel
+          className="min-w-0"
+          inputClassName={field}
+        />
+        <LocationInput
+          id="pros-where"
+          label="Your suburb"
+          value={where}
+          onChange={setWhere}
+          onSubmit={() => go()}
+          showLabel
+          className="min-w-0"
+          inputClassName={field}
+        />
+        <Button size="lg" icon={<Search aria-hidden />} onClick={() => go()} className="sm:col-span-2 lg:col-span-1" data-testid="pros-search">
+          Search
+        </Button>
+      </div>
     </div>
   );
 }
 
-function Chip({
-  href,
-  active,
-  icon,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  icon?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      replace
-      scroll={false}
-      aria-current={active ? "true" : undefined}
-      data-active={active || undefined}
-      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium ring-1 transition ${
-        active ? "bg-brand-50 text-brand-700 ring-brand-200" : "bg-white text-ink ring-line hover:ring-ink/30"
-      }`}
-    >
-      {icon}
-      {children}
-    </Link>
-  );
-}
-
-// Every service, for browsing without a search: one swipeable row on a
-// phone, wrapped onto several lines on bigger screens.
-function ServiceRow({
-  services,
+// Browsing without a search: all services, the most-asked ones, and the
+// rest a tap away under "More services".
+function ServiceChips({
+  catalog,
   selected,
   href,
 }: {
-  services: Service[];
-  selected?: string;
+  catalog: Catalog;
+  selected?: Service;
   href: (patch: ProsQuery) => string;
 }) {
-  const scroller = useRef<HTMLDivElement>(null);
-
-  // Bring the selected chip into view on narrow screens.
-  useEffect(() => {
-    const row = scroller.current;
-    const chip = row?.querySelector<HTMLElement>("[data-active]");
-    if (!row || !chip || !selected) return;
-    row.scrollLeft = chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2;
-  }, [selected]);
+  const [open, setOpen] = useState(false);
+  const quick = popularServices(catalog, QUICK_SERVICES);
+  if (selected && !quick.includes(selected)) quick.unshift(selected);
+  const chip = (s: Service) => (
+    <li key={s.slug}>
+      <ChipLink
+        href={href({ service: selected?.slug === s.slug ? undefined : s.slug })}
+        replace
+        scroll={false}
+        selected={selected?.slug === s.slug}
+        icon={<ServiceIcon icon={s.icon} />}
+      >
+        {s.name}
+      </ChipLink>
+    </li>
+  );
 
   return (
-    <nav aria-label="Services" className="-mx-4 mt-5 sm:mx-0">
-      <div ref={scroller} className="relative overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:overflow-visible sm:px-0">
-        <ul className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
-          <li>
-            <Chip href={href({ service: undefined })} active={!selected}>
-              All services
-            </Chip>
-          </li>
-          {services.map((s) => (
-            <li key={s.slug}>
-              <Chip
-                href={href({ service: selected === s.slug ? undefined : s.slug })}
-                active={selected === s.slug}
-                icon={<ServiceIcon icon={s.icon} className="size-4" />}
-              >
-                {s.name}
-              </Chip>
-            </li>
-          ))}
-        </ul>
+    <nav aria-label="Services" className="mt-6">
+      <ul className="flex flex-wrap gap-2">
+        <li>
+          <ChipLink href={href({ service: undefined })} replace scroll={false} selected={!selected}>
+            All services
+          </ChipLink>
+        </li>
+        {quick.map(chip)}
+        <li>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="more-services"
+            onClick={() => setOpen((o) => !o)}
+            className={chipClass(false)}
+            data-testid="more-services"
+          >
+            {open ? "Fewer services" : "More services"}
+            <ChevronDown className={`transition ${open ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+        </li>
+      </ul>
+      <div id="more-services" hidden={!open}>
+        {groups.map((g) => {
+          const rest = servicesInGroup(catalog, g.slug).filter((s) => !quick.includes(s));
+          if (!rest.length) return null;
+          return (
+            <div key={g.slug} className="mt-5">
+              <h2 className="text-lg font-bold" id={`more-${g.slug}`}>
+                {g.name}
+              </h2>
+              <ul className="mt-2 flex flex-wrap gap-2" aria-labelledby={`more-${g.slug}`}>
+                {rest.map(chip)}
+              </ul>
+            </div>
+          );
+        })}
       </div>
     </nav>
   );
@@ -479,30 +495,23 @@ function ServiceRow({
 function UnknownPlace({ label, href }: { label: string; href: (patch: ProsQuery) => string }) {
   const suggestions = suggestPlaces(label, 3);
   return (
-    <div className="mt-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-      <p className="flex items-start gap-2">
-        <MapPinOff className="mt-0.5 size-4 shrink-0" />
-        <span className="min-w-0 [overflow-wrap:anywhere]">
-          We couldn&apos;t find “{label}”, so these pros aren&apos;t filtered by distance.
-          {suggestions.length > 0 && " Did you mean:"}
-        </span>
+    <Notice tone="peach" icon={<MapPinOff />} className="mt-4">
+      <p className="[overflow-wrap:anywhere]">
+        We couldn&apos;t find “{label}”, so these pros aren&apos;t filtered by distance.
+        {suggestions.length > 0 && " Did you mean:"}
       </p>
       {suggestions.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-2 pl-6">
+        <ul className="mt-3 flex flex-wrap gap-2">
           {suggestions.map((p) => (
-            <Link
-              key={p.name}
-              href={href({ location: { label: p.name, lat: p.lat, lng: p.lng } })}
-              replace
-              scroll={false}
-              className="rounded-full bg-white px-3 py-1 font-medium ring-1 ring-amber-200 hover:ring-amber-400"
-            >
-              {p.name}
-            </Link>
+            <li key={p.name}>
+              <ChipLink href={href({ location: { label: p.name, lat: p.lat, lng: p.lng } })} replace scroll={false}>
+                {p.name}
+              </ChipLink>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </Notice>
   );
 }
 
@@ -518,42 +527,38 @@ function NoMatch({
   href: (patch: ProsQuery) => string;
 }) {
   const closest = closestServices(catalog, query, 6);
+  const title: ReactNode = <span className="[overflow-wrap:anywhere]">We couldn&apos;t find “{query}”</span>;
   return (
-    <div className="mt-8 rounded-3xl border border-dashed border-line p-6 text-center sm:p-10">
-      <SearchX className="mx-auto size-8 text-ink-soft" />
-      <h2 className="mt-3 text-lg font-semibold [overflow-wrap:anywhere]">We couldn&apos;t find “{query}”</h2>
-      <p className="mt-1 text-sm text-ink-soft">
-        {closest.close ? "These are the closest services on LekkerFix." : "These are the services people ask for most."}
-      </p>
-      <ul className="mt-5 grid gap-2 text-left sm:grid-cols-2 lg:grid-cols-3">
+    <div className="mt-8">
+      <EmptyState
+        icon={<SearchX />}
+        title={title}
+        actions={
+          <ButtonLink href={requestHref({ q: query, location })} size="lg" icon={<ArrowRight aria-hidden />}>
+            Ask for help anyway
+          </ButtonLink>
+        }
+      >
+        Not in our list? Ask for help anyway and local businesses who take on odd jobs will reply.
+      </EmptyState>
+      <h2 className="heading-3 mt-10">
+        {closest.close ? "The closest services on LekkerFix" : "The services people ask for most"}
+      </h2>
+      <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {closest.list.map((s) => (
-          <li key={s.slug}>
-            <Link
-              href={href({ q: undefined, service: s.slug })}
-              replace
-              scroll={false}
-              className="flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-line transition hover:ring-brand-500"
-            >
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-canvas text-ink-soft">
-                <ServiceIcon icon={s.icon} className="size-5" />
+          <li key={s.slug} className="flex min-w-0">
+            <CardLink href={href({ q: undefined, service: s.slug })} replace scroll={false} padding="sm" className="w-full">
+              <span className="flex items-center gap-3">
+                <ServiceIconDisc icon={s.icon} className="size-11 rounded-[14px]" />
+                <span className="min-w-0">
+                  <span className="block font-bold leading-snug">{s.name}</span>
+                  <span className="block text-body-sm text-ink-soft">{s.blurb}</span>
+                </span>
               </span>
-              <span className="min-w-0">
-                <span className="block font-medium">{s.name}</span>
-                <span className="block truncate text-xs text-ink-soft">{s.blurb}</span>
-              </span>
-            </Link>
+            </CardLink>
           </li>
         ))}
       </ul>
-      <p className="mt-6 text-sm text-ink-soft">
-        Not in the list? Post it anyway and local pros who take on odd jobs will reply.
-      </p>
-      <Link
-        href={requestHref({ q: query, location })}
-        className="mt-3 inline-block rounded-full bg-ink px-6 py-3 text-sm font-semibold text-white hover:bg-ink/85"
-      >
-        Post a job anyway
-      </Link>
     </div>
   );
 }

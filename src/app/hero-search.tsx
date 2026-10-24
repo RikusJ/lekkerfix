@@ -2,23 +2,24 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
-import { useCatalog } from "@/components/catalog-provider";
+import { ArrowRight } from "lucide-react";
 import { ServiceSearch, type ServiceSearchValue } from "@/components/service-search";
 import { LocationInput } from "@/components/location-input";
+import { Button, TrustLine, cardClass } from "@/components/ui";
 import { locationFromText } from "@/lib/places";
-import { prosHref, requestHref } from "@/lib/urls";
+import { requestHref } from "@/lib/urls";
 import type { LocationValue } from "@/lib/types";
 
 const WHERE_ID = "hero-where";
-const field =
-  "border-transparent bg-transparent py-3.5 font-medium hover:bg-canvas focus:border-brand-500 focus:bg-white";
+// The box keeps room on the right for its clear button, which only shows
+// once something is typed: until then the placeholder may use that room.
+const field = "placeholder-shown:pr-4!";
 
-// The home page search: what you need and where, both free text with
-// suggestions as you type.
-export function HeroSearch() {
+// The home page's main action: what you need and where, both free text with
+// suggestions as you type. "Ask for help" opens the request form with both
+// filled in; nothing here is required, the form asks for what's missing.
+export function HeroSearch({ className = "" }: { className?: string }) {
   const router = useRouter();
-  const catalog = useCatalog();
   const [what, setWhat] = useState<ServiceSearchValue>({ q: "" });
   const [where, setWhere] = useState<LocationValue>({ label: "" });
 
@@ -29,21 +30,27 @@ export function HeroSearch() {
 
   function go(value: ServiceSearchValue = what) {
     const location = locationToSend();
-    if (value.listing) {
-      router.push(requestHref({ service: value.service, listing: value.listing, pro: value.pro, location }));
-      return;
-    }
-    if (value.pro) {
+    // A business picked from the suggestions opens their profile; one of
+    // their listings opens the form to book it.
+    if (value.pro && !value.listing) {
       router.push(`/pros/${value.pro}`);
       return;
     }
-    router.push(prosHref({ q: value.q, service: value.service, location }, catalog));
+    router.push(
+      requestHref({
+        service: value.service,
+        listing: value.listing,
+        pro: value.pro,
+        q: value.listing ? undefined : value.q,
+        location,
+      }),
+    );
   }
 
   function changeWhat(value: ServiceSearchValue) {
     setWhat(value);
-    // Picking a pro opens their profile. Picking anything else moves on to
-    // the location, unless it is already filled in.
+    // Picking a business opens their profile. Picking anything else moves
+    // on to the suburb, unless it is already filled in.
     if (value.pro && !value.listing) go(value);
     else if (value.service && !where.label.trim()) document.getElementById(WHERE_ID)?.focus();
   }
@@ -51,33 +58,28 @@ export function HeroSearch() {
   return (
     <div
       role="search"
-      className="flex flex-col gap-1 rounded-2xl bg-white p-2 shadow-xl shadow-ink/5 ring-1 ring-line sm:flex-row sm:items-start"
+      aria-label="Ask for help"
+      className={cardClass({ panel: true, padding: "lg", className: `shadow-hero! ${className}` })}
     >
-      <ServiceSearch
-        id="hero-what"
-        value={what}
-        onChange={changeWhat}
-        onSubmit={go}
-        className="min-w-0 sm:flex-[1.2]"
-        inputClassName={field}
-      />
-      <span className="mx-3 h-px bg-line sm:mx-0 sm:my-2.5 sm:h-9 sm:w-px" aria-hidden />
-      <LocationInput
-        id={WHERE_ID}
-        label="Where?"
-        value={where}
-        onChange={setWhere}
-        onSubmit={() => go()}
-        className="min-w-0 sm:flex-1"
-        inputClassName={field}
-      />
-      <button
-        type="button"
-        onClick={() => go()}
-        className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl border border-transparent bg-ink px-6 py-3.5 font-semibold text-white transition hover:bg-ink/85 sm:mt-0"
-      >
-        <Search className="size-5" /> Search
-      </button>
+      {/* Side by side where both fields have room: a tablet, where the hero is
+          one column, and a wide desktop. */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+        <ServiceSearch id="hero-what" value={what} onChange={changeWhat} onSubmit={go} showLabel className="min-w-0" inputClassName={field} />
+        <LocationInput
+          id={WHERE_ID}
+          label="Your suburb"
+          value={where}
+          onChange={setWhere}
+          onSubmit={() => go()}
+          showLabel
+          className="min-w-0"
+          inputClassName={field}
+        />
+      </div>
+      <Button size="lg" block icon={<ArrowRight aria-hidden />} onClick={() => go()} className="mt-5" data-testid="hero-ask">
+        Ask for help
+      </Button>
+      <TrustLine className="mt-4" />
     </div>
   );
 }

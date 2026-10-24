@@ -1,36 +1,57 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  BadgeCheck,
-  Camera,
-  FileText,
-  Handshake,
-  IdCard,
-  ListChecks,
-  Lock,
-  MessageSquare,
-  Siren,
-  UserCheck,
-} from "lucide-react";
-import { businessesFor, businessOf, getService, groups, servicesInGroup, type Business, type Catalog, type Service } from "@/lib/data";
+import { ArrowRight, BadgeCheck, CircleCheck, IdCard, Lock, ShieldCheck, UserCheck } from "lucide-react";
+import { businessOf, getService, groups, servicesInGroup, type Catalog } from "@/lib/data";
 import { site } from "@/lib/config";
 import { listingPrice } from "@/lib/prices";
+import { popularServices } from "@/lib/search";
 import { getCatalog } from "@/lib/server/catalog";
 import { prosHref, requestHref } from "@/lib/urls";
-import { ServiceIcon } from "@/components/service-icon";
 import { ProCard } from "@/components/pro-card";
-import { Avatar } from "@/components/avatar";
+import { ServiceIconDisc } from "@/components/service-icon";
 import { SetupNotice } from "@/components/setup-notice";
+import {
+  Badge,
+  ButtonLink,
+  Card,
+  CardLink,
+  EmergencyLink,
+  Section,
+  SectionHeader,
+  containerClass,
+  signupPaths,
+} from "@/components/ui";
+import { AllServices } from "./all-services";
 import { HeroSearch } from "./hero-search";
 import { HomeNotice } from "./home-notice";
+import { HomeSignup } from "./home-signup";
 
-const popularSearches = ["domestic-workers", "plumbing", "electrical", "nannies-carers", "garden-services", "building-renovations"];
+const steps = [
+  {
+    title: "Tell us what you need",
+    text: "Search for anything, from a leaking tap to a weekly clean. Add your suburb, and photos if you like.",
+  },
+  {
+    title: "Get quotes, or book at a set price",
+    text: "Checked local businesses send you their prices. Some services can be booked at a listed price.",
+  },
+  {
+    title: "Choose, and get it done",
+    text: "Compare prices and checks, and accept the quote you like. You pay the business directly once the work is done.",
+  },
+];
+
+const checks = [
+  { icon: IdCard, title: "Approved by a person", text: `Each business is looked at by the ${site.name} team before it appears.` },
+  { icon: BadgeCheck, title: "Licences and insurance", text: "Trade registrations and liability cover are confirmed wherever the work needs them." },
+  { icon: UserCheck, title: "Checks you can see", text: "Every profile shows which checks we've confirmed, and nothing we haven't." },
+  { icon: Lock, title: "Your details stay private", text: "Your number and address only go to the business whose quote you accept." },
+];
 
 export default async function Home() {
   const catalog = await getCatalog();
-  const { services, businesses } = catalog;
-  // Listings people can book at a set price, one or two per business so a
+  const { businesses } = catalog;
+  // Listings people can book at a set price, two at most per business so a
   // single business doesn't fill the section.
   const perBusiness = new Map<string, number>();
   const bookable = catalog.listings
@@ -40,389 +61,246 @@ export default async function Home() {
       perBusiness.set(l.businessId, n + 1);
       return n < 2;
     })
-    .slice(0, 8);
+    .slice(0, 6);
 
   return (
     <>
-      <Hero catalog={catalog} />
+      <Hero />
 
-      <section id="services" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16">
-        <SectionHeading
-          title="Everything for your home"
-          subtitle={
-            services.length
-              ? `From a burst pipe to a weekly clean: ${services.length} kinds of service in ${site.city}.`
-              : undefined
-          }
-        />
-        {!catalog.configured && <SetupNotice className="mt-6" />}
-        <DomesticWorkers catalog={catalog} />
-        <div className="mt-12 space-y-12">
-          {groups.map((g) => {
-            const list = servicesInGroup(catalog, g.slug);
-            if (!list.length) return null;
-            return (
-              <div key={g.slug}>
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h3 className="text-lg font-semibold">{g.name}</h3>
-                  <p className="text-sm text-ink-soft">{g.blurb}</p>
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                  {list.map((s) => (
-                    <ServiceTile key={s.slug} service={s} listed={businessesFor(catalog, s.slug).length} />
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <Section id="how-it-works" tone="sand" labelledBy="how-title">
+        <SectionHeader id="how-title" title="How it works" intro="From a burst pipe to a spotless house, without phoning around." />
+        <ol className="grid gap-4 md:grid-cols-3">
+          {steps.map((step, i) => (
+            <Card as="li" key={step.title} padding="lg">
+              <span
+                className="grid size-12 place-items-center rounded-full bg-brand-600 text-xl font-extrabold text-white"
+                aria-hidden
+              >
+                {i + 1}
+              </span>
+              <h3 className="heading-3 mt-4">{step.title}</h3>
+              <p className="mt-2 text-ink-soft">{step.text}</p>
+            </Card>
+          ))}
+        </ol>
+        <ButtonLink href="/request" size="lg" icon={<ArrowRight aria-hidden />} className="mt-8">
+          Ask for help
+        </ButtonLink>
+      </Section>
 
-      <section className="bg-canvas">
-        <div className="mx-auto max-w-6xl px-4 py-16">
-          <SectionHeading title="How it works" subtitle="From a burst pipe to a spotless house, without phoning around." />
-          <ol className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { icon: Camera, title: "Tell us what you need", text: "Search for anything, from a leaking tap to a weekly maid. Add photos and your area. Two minutes, tops." },
-              { icon: FileText, title: "Book or get quotes", text: "Book a pro's listed service at their price, or send your job to local pros and they quote." },
-              { icon: ListChecks, title: "Pick your pro", text: "Compare prices, see which checks we've confirmed, and accept the quote you like." },
-              { icon: Handshake, title: "Get it done", text: "Your pro gets your number and address, and you pay them directly once the work is done." },
-            ].map(({ icon: Icon, title, text }, i) => (
-              <li key={title} className="relative rounded-2xl bg-white p-6">
-                <span className="absolute right-5 top-5 text-4xl font-bold text-line">{i + 1}</span>
-                <Icon className="size-6 text-brand-600" />
-                <h3 className="mt-4 font-semibold">{title}</h3>
-                <p className="mt-2 text-sm text-ink-soft">{text}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
+      <Services catalog={catalog} />
 
       {bookable.length > 0 && (
-        <section className="mx-auto max-w-6xl px-4 py-16">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <SectionHeading title="Book at a set price" subtitle="No quote needed. Pick a time and the pro confirms." />
-            <Link href="/request" className="inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:underline">
-              Something else? Get a quote <ArrowRight className="size-4" />
-            </Link>
-          </div>
-          <div className="mt-8 grid gap-3 sm:grid-cols-2">
+        <Section tone="white" labelledBy="set-price-title">
+          <SectionHeader
+            id="set-price-title"
+            title="Book at a set price"
+            intro="No quote needed. Pick a time and the business confirms."
+            action={
+              <ButtonLink href="/request" variant="tertiary">
+                Something else? Ask for help
+              </ButtonLink>
+            }
+          />
+          {/* One column on a phone: the rows' truncated lines must not
+              widen the grid past the screen. */}
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
             {bookable.map((listing) => {
               const service = getService(catalog, listing.service);
               const business = businessOf(catalog, listing);
               if (!service || !business) return null;
               return (
-                <Link
-                  key={listing.id}
-                  href={requestHref({ service: service.slug, listing: listing.id, pro: business.slug })}
-                  className="flex items-center gap-4 rounded-2xl border border-line p-4 transition hover:border-ink/25"
-                >
-                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-canvas">
-                    <ServiceIcon icon={service.icon} className="size-5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-medium">{listing.name}</span>
-                    <span className="block truncate text-sm text-ink-soft">
-                      {business.name}
-                      {listing.duration && ` · ${listing.duration}`}
+                <li key={listing.id} className="flex min-w-0">
+                  <CardLink
+                    href={requestHref({ service: service.slug, listing: listing.id, pro: business.slug })}
+                    padding="sm"
+                    className="w-full"
+                  >
+                    <span className="flex items-center gap-4">
+                      <ServiceIconDisc icon={service.icon} className="size-12 rounded-2xl max-sm:hidden" />
+                      <span className="flex min-w-0 flex-1 flex-wrap items-end justify-between gap-x-4 gap-y-1">
+                        <span className="min-w-0 flex-1 basis-48">
+                          <span className="block font-bold leading-snug">{listing.name}</span>
+                          <span className="block text-body-sm text-ink-soft [overflow-wrap:anywhere]">
+                            {business.name}
+                            {listing.duration && ` · ${listing.duration}`}
+                          </span>
+                        </span>
+                        <span className="sm:text-right">
+                          <span className="price block text-lg font-extrabold">{listingPrice(listing)}</span>
+                          <span className="block text-body-sm font-bold text-brand-700">Book</span>
+                        </span>
+                      </span>
                     </span>
-                  </span>
-                  <span className="text-right">
-                    <span className="block font-semibold">{listingPrice(listing)}</span>
-                    <span className="text-xs text-brand-600">Book</span>
-                  </span>
-                </Link>
+                  </CardLink>
+                </li>
               );
             })}
-          </div>
-        </section>
+          </ul>
+        </Section>
       )}
 
-      <section id="trust" className="scroll-mt-20 bg-ink text-white">
-        <div className="mx-auto grid max-w-6xl gap-12 px-4 py-20 lg:grid-cols-2">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-wider text-brand-500">Trust comes first</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-              Only checked businesses get through your door.
-            </h2>
-            <p className="mt-4 text-white/70">
-              You are letting someone into your home, sometimes every week. Every business on {site.name}, from
-              electricians to domestic workers, is reviewed by our team before it can take a job.
-            </p>
-          </div>
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {[
-              { icon: IdCard, title: "Approved by a person", text: "Each business is looked at by the LekkerFix team before it appears on the site." },
-              { icon: BadgeCheck, title: "Licences and insurance", text: "Trade registrations and liability cover are confirmed wherever the work needs them." },
-              { icon: UserCheck, title: "Checks you can see", text: "Every profile shows exactly which checks we've confirmed, and nothing we haven't." },
-              { icon: Lock, title: "Your details stay private", text: "Your number and address only go to the pro whose quote you accept." },
-            ].map(({ icon: Icon, title, text }) => (
-              <li key={title} className="rounded-2xl bg-white/5 p-5 ring-1 ring-white/10">
-                <Icon className="size-6 text-brand-500" />
-                <h3 className="mt-3 font-semibold">{title}</h3>
-                <p className="mt-1 text-sm text-white/65">{text}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      <Section id="trust" tone="sand" labelledBy="trust-title">
+        <SectionHeader
+          id="trust-title"
+          title="Every business is checked before you see it."
+          intro={`You're letting someone into your home. So a person at ${site.name} looks at every business before it can take a job.`}
+        />
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {checks.map(({ icon: Icon, title, text }) => (
+            <Card as="li" key={title}>
+              <span className="grid size-12 place-items-center rounded-full bg-brand-100 text-brand-700" aria-hidden>
+                <Icon className="size-6" />
+              </span>
+              <h3 className="heading-3 mt-4">{title}</h3>
+              <p className="mt-2 text-ink-soft">{text}</p>
+            </Card>
+          ))}
+        </ul>
+      </Section>
 
-      <section className="mx-auto max-w-6xl px-4 py-16">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <SectionHeading title={`New on ${site.name}`} subtitle={`Local businesses that recently joined in ${site.city}.`} />
-          {businesses.length > 0 && (
-            <Link href="/pros" className="inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:underline">
-              See all pros <ArrowRight className="size-4" />
-            </Link>
-          )}
-        </div>
-        {businesses.length > 0 ? (
-          <div className="mt-8 grid gap-4">
+      {/* Real businesses only: with none approved yet, the section is left out. */}
+      {businesses.length > 0 && (
+        <Section labelledBy="new-title">
+          <SectionHeader
+            id="new-title"
+            title={`New on ${site.name}`}
+            intro={`Local businesses that recently joined in ${site.city}.`}
+            action={
+              <ButtonLink href="/pros" variant="tertiary">
+                See all businesses
+              </ButtonLink>
+            }
+          />
+          <div className="grid gap-4">
             {businesses.slice(0, 3).map((b) => (
               <ProCard key={b.slug} business={b} />
             ))}
           </div>
-        ) : (
-          <div className="mt-8 rounded-2xl border border-dashed border-line p-8 text-center">
-            <p className="font-semibold">The first businesses are joining now.</p>
-            <p className="mx-auto mt-1 max-w-md text-sm text-ink-soft">
-              Post your job anyway: it goes to every pro who covers your area as they join.
-            </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <Link href="/request" className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white hover:bg-ink/85">
-                Post a job
-              </Link>
-              <Link href="/signup" className="rounded-full px-5 py-2.5 text-sm font-semibold ring-1 ring-line hover:ring-ink/25">
-                List your business
-              </Link>
-            </div>
-          </div>
-        )}
-      </section>
+        </Section>
+      )}
 
-      <section className="mx-auto max-w-6xl px-4 pb-20">
-        <div className="flex flex-col items-start justify-between gap-6 rounded-3xl bg-brand-500 p-8 text-white sm:p-12 lg:flex-row lg:items-center">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Do you offer a home service?</h2>
-            <p className="mt-2 max-w-xl text-white/85">
-              Tradespeople, cleaners, domestic workers, gardeners and more: list your services and prices, get requests
-              from customers nearby and send quotes from your phone. Free to join.
+      <Section tone="ember" labelledBy="join-title">
+        <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-16">
+          <div className="min-w-0 max-w-[36em]">
+            <h2 id="join-title" className="heading-2">
+              Do you offer a home service?
+            </h2>
+            <p className="mt-3 text-lg md:text-xl">
+              Plumbers, electricians, cleaners, domestic workers, gardeners and more: list your services, get requests
+              from people nearby and send quotes from your phone. Free to join.
             </p>
+            <p className="mt-4 flex items-start gap-2.5 font-semibold">
+              <CircleCheck className="mt-1 size-[1.375rem] shrink-0" aria-hidden />
+              We check every business before it goes live.
+            </p>
+            {businesses.length === 0 && (
+              <p className="mt-2 font-semibold">The first businesses are joining now. Be one of the first in {site.city}.</p>
+            )}
           </div>
-          <Link href="/signup" className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 font-semibold text-brand-700 hover:bg-brand-50">
-            List your business <ArrowRight className="size-4" />
-          </Link>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:flex-col">
+            <ButtonLink href={signupPaths.business.href} variant="on-dark" size="lg" data-testid="home-signup-business">
+              {signupPaths.business.title}
+            </ButtonLink>
+            <ButtonLink href="/for-pros" variant="on-dark-outline" size="lg">
+              How it works for businesses
+            </ButtonLink>
+          </div>
         </div>
-      </section>
+      </Section>
     </>
   );
 }
 
-function Hero({ catalog }: { catalog: Catalog }) {
-  const listed = catalog.businesses.length;
-  const popular = popularSearches.map((slug) => getService(catalog, slug)).filter((s) => s !== undefined);
-
+function Hero() {
   return (
-    <section className="relative overflow-x-clip bg-gradient-to-b from-brand-50 to-white">
+    <section
+      aria-labelledby="home-title"
+      className="bg-[radial-gradient(760px_520px_at_88%_18%,var(--color-brand-100),transparent_70%),radial-gradient(520px_360px_at_6%_100%,var(--color-sand),transparent_70%)] pb-16 pt-8 md:pb-20 md:pt-14"
+    >
       <Suspense fallback={null}>
         <HomeNotice />
       </Suspense>
-      {/* On large screens the search gets a full-width row under the
-          headline and picture, so both fields have room to read. */}
-      <div className="mx-auto grid max-w-6xl items-center gap-x-12 gap-y-10 px-4 py-14 sm:py-20 lg:grid-cols-[1.15fr_1fr]">
+      {/* On a phone the sign-up choice comes after the search, so asking
+          for help stays the first thing. */}
+      <div className={`${containerClass()} grid items-start gap-x-10 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]`}>
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-sm font-medium text-ink-soft ring-1 ring-line">
-            <span className="size-2 rounded-full bg-emerald-500" />
-            {listed > 0 ? `${listed} checked ${listed === 1 ? "business" : "businesses"} in ${site.city}` : `Now open in ${site.city}`}
-          </p>
-          <h1 className="mt-5 text-4xl font-semibold tracking-tight sm:text-6xl">
-            Everything your home needs, <span className="text-brand-600">sorted.</span>
+          <Badge tone="leaf" icon={<ShieldCheck aria-hidden />}>
+            Every business is checked by our team
+          </Badge>
+          <h1 id="home-title" className="heading-display mt-5 max-w-[13.5em]">
+            Help for your home, from people <span className="text-brand-600">we&apos;ve checked.</span>
           </h1>
-          <p className="mt-5 max-w-lg text-lg text-ink-soft">
-            Find checked local pros, from plumbers and electricians to domestic workers, nannies, cleaners, gardeners,
-            builders, pool and security pros. Book a service at its listed price, or get quotes for anything else.
+          <p className="lead mt-4 max-w-[34em] text-ink-soft">
+            Plumbers, electricians, domestic workers, gardeners and more in {site.city}. Tell us what you need and get
+            quotes. Asking is free.
           </p>
+          <HeroSearch className="mt-7" />
+          <div className="mt-5 flex flex-col items-start gap-1">
+            <EmergencyLink className="-ml-3" />
+            <p className="flex flex-wrap items-center gap-x-1.5 text-ink-soft">
+              Rather choose a business yourself?
+              <Link href="/pros" className="link inline-flex min-h-11 items-center">
+                Find a pro
+              </Link>
+            </p>
+          </div>
         </div>
-
-        <div className="order-last lg:order-none">
-          <HeroVisual />
-        </div>
-
-        <div className="min-w-0 lg:col-span-2">
-          <HeroSearch />
-
-          {popular.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-ink-soft">Popular:</span>
-              {popular.map((s) => (
-                <Link
-                  key={s.slug}
-                  href={prosHref({ service: s.slug })}
-                  className="rounded-full bg-white px-3 py-1 font-medium ring-1 ring-line transition hover:ring-brand-500"
-                >
-                  {s.name}
-                </Link>
-              ))}
-            </div>
-          )}
-
-          <Link
-            href={requestHref({ urgency: "emergency" })}
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-red-600/20 hover:bg-red-700"
-          >
-            <Siren className="size-4" /> Emergency? Ask for someone now
-          </Link>
-        </div>
+        <HomeSignup className="lg:mt-2" />
       </div>
     </section>
   );
 }
 
-// An illustration of a request on its way, not real data.
-function HeroVisual() {
+// The most-asked services as tiles, and the rest a tap away.
+function Services({ catalog }: { catalog: Catalog }) {
+  const popular = popularServices(catalog, 8);
   return (
-    <div className="relative mx-auto w-full max-w-sm" aria-hidden>
-      <div className="absolute -inset-6 -z-10 rounded-[2.5rem] bg-brand-200/40 blur-2xl" />
-      <div className="rounded-3xl bg-white p-5 pb-12 shadow-2xl shadow-ink/10 ring-1 ring-line sm:pb-14">
-        <div className="flex items-center justify-between text-xs text-ink-soft">
-          <span>Your request · Rondebosch</span>
-          <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">Booked</span>
-        </div>
-        <h3 className="mt-3 text-lg font-semibold">Geyser leaking through ceiling</h3>
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          {["bg-sky-100", "bg-slate-200", "bg-amber-100"].map((c) => (
-            <div key={c} className={`grid aspect-square place-items-center rounded-xl ${c}`}>
-              <Camera className="size-5 text-ink/30" />
-            </div>
-          ))}
-        </div>
-        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-canvas p-3">
-          <Avatar name="Your Plumber" color="bg-sky-600" size="size-10 text-sm" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">Your plumber</p>
-            <p className="text-xs text-ink-soft">Quote accepted · 3.2 km away</p>
-          </div>
-          <MessageSquare className="size-5 text-ink-soft" />
-        </div>
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-canvas">
-          <div className="h-full w-2/3 rounded-full bg-brand-500" />
-        </div>
-        <div className="mt-2 flex justify-between text-[11px] text-ink-soft">
-          <span>Requested</span>
-          <span>Quotes in</span>
-          <span className="font-medium text-ink">Booked</span>
-          <span>Done</span>
-        </div>
-      </div>
-      <div className="absolute -bottom-6 -left-6 hidden rounded-2xl bg-white p-3 shadow-xl ring-1 ring-line sm:block">
-        <p className="flex items-center gap-1 text-sm font-semibold">
-          <BadgeCheck className="size-4 text-emerald-600" /> Licence checked
-        </p>
-        <p className="text-xs text-ink-soft">ID verified · Insured</p>
-      </div>
-    </div>
-  );
-}
-
-// Domestic workers get their own spot near the top: it is one of the most
-// asked-for services and easy to miss in the list.
-function DomesticWorkers({ catalog }: { catalog: Catalog }) {
-  const service = getService(catalog, "domestic-workers");
-  if (!service) return null;
-  const helpers = businessesFor(catalog, service.slug).slice(0, 3);
-
-  return (
-    <div className="mt-8 grid gap-6 rounded-3xl bg-brand-50 p-6 ring-1 ring-brand-100 sm:p-8 lg:grid-cols-[1.3fr_1fr] lg:items-center">
-      <div>
-        <p className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700">
-          <ServiceIcon icon={service.icon} className="size-4" /> Domestic workers and maids
-        </p>
-        <h3 className="mt-2 text-2xl font-semibold tracking-tight">A trusted helper for your home</h3>
-        <p className="mt-2 max-w-lg text-ink-soft">
-          Domestic workers for cleaning, laundry and ironing. Keep the same person every week, or book a once-off
-          clean.
-        </p>
-        <div className="mt-5 flex flex-wrap gap-3">
-          <Link
-            href={prosHref({ service: service.slug })}
-            className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white hover:bg-ink/85"
-          >
-            Find a domestic worker <ArrowRight className="size-4" />
-          </Link>
-          <Link
-            href={requestHref({ service: service.slug })}
-            className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold ring-1 ring-line hover:ring-ink/25"
-          >
-            Ask for a visit
-          </Link>
-        </div>
-      </div>
-      {helpers.length > 0 ? (
-        <ul className="grid gap-2">
-          {helpers.map((b) => (
-            <li key={b.slug}>
-              <HelperRow business={b} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="rounded-2xl bg-white p-5 ring-1 ring-line">
-          <p className="font-semibold">Are you a domestic worker?</p>
-          <p className="mt-1 text-sm text-ink-soft">
-            List your services and rates on {site.name} and get asked for visits by families near you.
-          </p>
-          <Link href="/signup" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline">
-            List your services <ArrowRight className="size-4" />
-          </Link>
-        </div>
+    <Section id="services" labelledBy="services-title">
+      <SectionHeader
+        id="services-title"
+        title="What can we help with?"
+        intro="Our most-asked services. Choose one to ask for quotes."
+      />
+      {!catalog.configured && <SetupNotice className="mb-6" />}
+      {popular.length > 0 && (
+        <>
+          <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            {popular.map((s) => (
+              <li key={s.slug} className="flex min-w-0">
+                <CardLink href={prosHref({ service: s.slug })} cue="Get quotes" padding="sm" className="w-full">
+                  <ServiceIconDisc icon={s.icon} className="size-11 rounded-[14px] sm:size-12 sm:rounded-2xl" />
+                  <span className="heading-tile mt-2 block [overflow-wrap:anywhere]">{s.name}</span>
+                  <span className="block text-body-sm text-ink-soft max-sm:hidden">{s.blurb}</span>
+                </CardLink>
+              </li>
+            ))}
+          </ul>
+          <AllServices count={catalog.services.length}>
+            {groups.map((g) => {
+              const list = servicesInGroup(catalog, g.slug);
+              if (!list.length) return null;
+              return (
+                <section key={g.slug} aria-labelledby={`group-${g.slug}`} className="mt-8">
+                  <h3 id={`group-${g.slug}`} className="heading-3">
+                    {g.name}
+                  </h3>
+                  <p className="text-ink-soft">{g.blurb}</p>
+                  <ul className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+                    {list.map((s) => (
+                      <li key={s.slug} className="flex min-w-0">
+                        <CardLink href={prosHref({ service: s.slug })} padding="sm" className="min-h-16 w-full gap-2!">
+                          <span className="block font-bold leading-snug [overflow-wrap:anywhere]">{s.name}</span>
+                        </CardLink>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </AllServices>
+        </>
       )}
-    </div>
-  );
-}
-
-function HelperRow({ business }: { business: Business }) {
-  return (
-    <Link
-      href={`/pros/${business.slug}`}
-      className="flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-line transition hover:ring-ink/25"
-    >
-      <Avatar name={business.name} color={business.color} size="size-10 text-sm" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">{business.name}</span>
-        <span className="block truncate text-xs text-ink-soft">
-          {business.base}
-          {business.yearsExperience ? ` · ${business.yearsExperience} years experience` : ""}
-        </span>
-      </span>
-      <ArrowRight className="size-4 shrink-0 text-ink-soft" />
-    </Link>
-  );
-}
-
-function ServiceTile({ service, listed }: { service: Service; listed: number }) {
-  return (
-    <Link
-      href={prosHref({ service: service.slug })}
-      className="group flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 transition hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-lg hover:shadow-brand-500/10"
-    >
-      <span className="grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-600 transition group-hover:bg-brand-500 group-hover:text-white">
-        <ServiceIcon icon={service.icon} className="size-5" />
-      </span>
-      <span className="font-semibold leading-snug">{service.name}</span>
-      <span className="line-clamp-2 text-xs text-ink-soft">{service.blurb}</span>
-      <span className="mt-auto text-xs font-medium">
-        {listed ? `${listed} ${listed === 1 ? "pro" : "pros"} listed` : "Get quotes"}
-      </span>
-    </Link>
-  );
-}
-
-function SectionHeading({ title, subtitle }: { title: string; subtitle?: string }) {
-  return (
-    <div>
-      <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h2>
-      {subtitle && <p className="mt-2 text-ink-soft">{subtitle}</p>}
-    </div>
+    </Section>
   );
 }
