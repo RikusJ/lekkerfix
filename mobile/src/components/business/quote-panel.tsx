@@ -316,7 +316,8 @@ function QuoteForm({
           ref={focus.input("available")}
           label="When can you come?"
           optional
-          placeholder="For example: Tomorrow morning"
+          hint="A day and a time helps the customer choose."
+          placeholder="For example: Saturday"
           value={values.available}
           onChangeText={set("available")}
           error={errors.available}
