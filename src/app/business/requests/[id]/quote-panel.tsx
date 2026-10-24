@@ -193,11 +193,15 @@ function QuoteForm({
           <textarea name="message" rows={4} maxLength={2000} defaultValue={values.message} className="input" />
         </Field>
 
-        <Field label="When can you come?" optional error={errors.available}>
+        <Field
+          label="When can you come?"
+          optional
+          hint="For example: Tomorrow 08:00 to 10:00"
+          error={errors.available}
+        >
           <input
             name="available"
             maxLength={120}
-            placeholder="For example: Tomorrow 08:00 to 10:00"
             defaultValue={values.available}
             className="input"
           />

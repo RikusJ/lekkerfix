@@ -105,7 +105,7 @@ export default async function BusinessProfilePage() {
               block
               className="mt-6"
             >
-              Email the LekkerFix team
+              Email our team
             </ButtonLink>
           </Panel>
         </aside>

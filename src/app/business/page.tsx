@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { ArrowUpRight, Ban, CircleCheck, Hourglass, Inbox, PartyPopper } from "lucide-react";
+import { ArrowUpRight, Ban, Circle, CircleCheck, Hourglass, Inbox, PartyPopper } from "lucide-react";
 import { DashboardHeading } from "@/components/dashboard-shell";
 import { Badge, ButtonLink, Card, CardLink, EmptyState, Notice } from "@/components/ui";
 import { site } from "@/lib/config";
@@ -162,12 +162,7 @@ function StatusCard({ business, listings }: { business: OwnBusiness; listings: O
   }
   return (
     <Card tone="sand">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <StatusTitle icon={<Hourglass />}>Waiting for approval</StatusTitle>
-        <Badge tone="outline" icon={<Hourglass aria-hidden />}>
-          Not on LekkerFix yet
-        </Badge>
-      </div>
+      <StatusTitle icon={<Hourglass />}>Waiting for approval</StatusTitle>
       <p className="mt-2 max-w-[40em]">
         Our team checks every business by hand before customers can see it. This page says so as soon as your business
         is live. You can set up your services while you wait.
@@ -272,18 +267,18 @@ function Checklist({ business, listings }: { business: OwnBusiness; listings: Ow
         {steps.map((step) => (
           <li key={step.label} className="min-w-0">
             <CardLink href={step.href} padding="sm">
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="font-bold">
-                  {step.label}
-                  {step.optional && <span className="font-medium text-ink-soft"> (if it applies)</span>}
-                </span>
-                {step.done ? (
-                  <Badge tone="leaf" icon={<CircleCheck aria-hidden />}>
-                    Done
-                  </Badge>
-                ) : (
-                  <Badge tone="sand">To do</Badge>
-                )}
+              {step.done ? (
+                <Badge tone="leaf" icon={<CircleCheck aria-hidden />}>
+                  Done
+                </Badge>
+              ) : (
+                <Badge tone="sand" icon={<Circle aria-hidden />}>
+                  To do
+                </Badge>
+              )}
+              <span className="mt-2 block font-bold">
+                {step.label}
+                {step.optional && <span className="font-medium text-ink-soft"> (if it applies)</span>}
               </span>
               <span className="mt-0.5 block text-ink-soft">{step.detail}</span>
             </CardLink>

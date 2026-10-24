@@ -70,7 +70,6 @@ export function BusinessForm({
           name="base"
           label="Where do you work from?"
           hint="Your suburb. We send you requests from customers near here."
-          placeholder="For example: Rondebosch"
           defaultValue={
             values.baseLabel
               ? {
@@ -140,32 +139,30 @@ export function BusinessForm({
             className="input tabular-nums sm:max-w-[10rem]"
           />
         </Field>
-        <Field label="Languages you speak" optional hint="Separate them with commas." error={errors.languages}>
-          <input
-            name="languages"
-            maxLength={500}
-            placeholder="For example: English, Afrikaans, isiXhosa"
-            defaultValue={values.languages}
-            className="input"
-          />
+        {/* Examples go in the hints: as placeholders they get cut off on a phone. */}
+        <Field
+          label="Languages you speak"
+          optional
+          hint="Separate them with commas. For example: English, Afrikaans, isiXhosa"
+          error={errors.languages}
+        >
+          <input name="languages" maxLength={500} defaultValue={values.languages} className="input" />
         </Field>
-        <Field label="Licence or registration" optional hint="If your trade has one." error={errors.licence}>
-          <input
-            name="licence"
-            maxLength={120}
-            placeholder="For example: PIRB registered plumber"
-            defaultValue={values.licence}
-            className="input"
-          />
+        <Field
+          label="Licence or registration"
+          optional
+          hint="If your trade has one. For example: PIRB registered plumber"
+          error={errors.licence}
+        >
+          <input name="licence" maxLength={120} defaultValue={values.licence} className="input" />
         </Field>
-        <Field label="Insurance" optional hint="If you have it." error={errors.insuredFor}>
-          <input
-            name="insuredFor"
-            maxLength={120}
-            placeholder="For example: R2 million public liability"
-            defaultValue={values.insuredFor}
-            className="input"
-          />
+        <Field
+          label="Insurance"
+          optional
+          hint="If you have it. For example: R2 million public liability"
+          error={errors.insuredFor}
+        >
+          <input name="insuredFor" maxLength={120} defaultValue={values.insuredFor} className="input" />
         </Field>
       </Section>
 
