@@ -1,5 +1,6 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
-import { Panel } from "@/components/dashboard-shell";
+import { DashboardHeading, Panel } from "@/components/dashboard-shell";
 import { getAllServices } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
 import { BackLink } from "../../ui";
@@ -8,6 +9,8 @@ import { ServiceForm } from "../service-form";
 export const metadata: Metadata = { title: "Add a service · Admin" };
 
 export default async function NewServicePage() {
+  // The session read uses the clock, so render at request time first.
+  await connection();
   await requireAdmin("/admin/services/new");
   const services = await getAllServices();
   // New services go to the end of their group unless given a position.
@@ -15,8 +18,11 @@ export default async function NewServicePage() {
 
   return (
     <>
-      <BackLink href="/admin/services">All services</BackLink>
-      <h1 className="mb-6 text-2xl font-semibold tracking-tight sm:text-3xl">Add a service</h1>
+      <BackLink href="/admin/services">Back to all services</BackLink>
+      <DashboardHeading
+        title="Add a service"
+        subtitle="A new kind of work that businesses can offer and customers can search for."
+      />
       <Panel>
         <ServiceForm nextPosition={nextPosition} />
       </Panel>

@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 const nav: NavItem[] = [
   { href: "/admin", label: "Overview", icon: <LayoutDashboard />, exact: true },
   { href: "/admin/businesses", label: "Businesses", icon: <Building2 /> },
-  { href: "/admin/services", label: "Services", icon: <Shapes /> },
   { href: "/admin/requests", label: "Requests", icon: <Inbox /> },
+  { href: "/admin/services", label: "Services", icon: <Shapes /> },
   { href: "/admin/accounts", label: "Accounts", icon: <Users /> },
 ];
 

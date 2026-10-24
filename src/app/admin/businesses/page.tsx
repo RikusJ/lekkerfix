@@ -1,17 +1,20 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
+import { Building2, SearchX } from "lucide-react";
 import { DashboardHeading } from "@/components/dashboard-shell";
+import { ButtonLink, EmptyState, Notice } from "@/components/ui";
 import { cleanSearch, getAllServices, listBusinesses, type BusinessFilter } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
-import { BusinessRow } from "../rows";
-import { Empty, FilterTabs, ListFooter, ListPanel, Notice, one, SearchBox, type SearchParams } from "../ui";
+import { BusinessList } from "../rows";
+import { FilterChips, ListFooter, ListTools, one, SearchBox, type SearchParams } from "../ui";
 
 export const metadata: Metadata = { title: "Businesses · Admin" };
 
-const filters: { value: BusinessFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "pending", label: "Waiting" },
-  { value: "approved", label: "Approved" },
-  { value: "suspended", label: "Suspended" },
+const filters: { value: BusinessFilter; label: string; empty: string }[] = [
+  { value: "all", label: "All", empty: "No businesses yet" },
+  { value: "pending", label: "Waiting for approval", empty: "No businesses waiting for approval" },
+  { value: "approved", label: "Approved", empty: "No approved businesses yet" },
+  { value: "suspended", label: "Suspended", empty: "No suspended businesses" },
 ];
 
 function href(status: BusinessFilter, q: string) {
@@ -23,9 +26,12 @@ function href(status: BusinessFilter, q: string) {
 }
 
 export default async function AdminBusinessesPage({ searchParams }: { searchParams: SearchParams }) {
+  // The session read uses the clock, so render at request time first.
+  await connection();
   await requireAdmin("/admin/businesses");
   const params = await searchParams;
-  const status = filters.find((f) => f.value === one(params.status))?.value ?? "all";
+  const filter = filters.find((f) => f.value === one(params.status)) ?? filters[0];
+  const status = filter.value;
   const q = cleanSearch(one(params.q));
   const [{ businesses, matching, counts }, services] = await Promise.all([
     listBusinesses({ status, q }),
@@ -39,40 +45,59 @@ export default async function AdminBusinessesPage({ searchParams }: { searchPara
         title="Businesses"
         subtitle="Approve new businesses, confirm their checks and keep an eye on the ones listed."
       />
-      {one(params.notice) === "deleted" && <Notice>The business is deleted.</Notice>}
+      {one(params.notice) === "deleted" && (
+        <Notice tone="leaf" role="status" className="mb-6">
+          The business is deleted.
+        </Notice>
+      )}
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <FilterTabs
-          tabs={filters.map((f) => ({
-            href: href(f.value, q),
-            label: f.label,
-            count: counts[f.value],
-            active: f.value === status,
-          }))}
-        />
-        <SearchBox
-          action="/admin/businesses"
-          q={q}
-          placeholder="Search by business name"
-          keep={status === "all" ? {} : { status }}
-        />
-      </div>
+      <ListTools
+        q={q}
+        clearHref={href(status, "")}
+        found={matching}
+        filters={
+          <FilterChips
+            label="Show businesses"
+            chips={filters.map((f) => ({
+              href: href(f.value, q),
+              label: f.label,
+              count: counts[f.value],
+              active: f.value === status,
+            }))}
+          />
+        }
+        search={
+          <SearchBox
+            action="/admin/businesses"
+            q={q}
+            label="Search by business name"
+            placeholder="For example: Mokoena"
+            keep={status === "all" ? {} : { status }}
+          />
+        }
+      />
 
-      <ListPanel>
-        {businesses.length ? (
-          <ul className="divide-y divide-line">
-            {businesses.map((b) => (
-              <li key={b.id}>
-                <BusinessRow business={b} services={bySlug} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="p-4 sm:p-5">
-            <Empty>{q ? `No businesses match "${q}".` : "No businesses here yet."}</Empty>
-          </div>
-        )}
-      </ListPanel>
+      {businesses.length ? (
+        <BusinessList businesses={businesses} services={bySlug} label={`Businesses: ${filter.label}`} />
+      ) : q ? (
+        <EmptyState
+          icon={<SearchX />}
+          title={`No businesses match “${q}”`}
+          actions={
+            <ButtonLink href={href(status, "")} variant="secondary">
+              Clear search
+            </ButtonLink>
+          }
+        >
+          Check the spelling, or search for one word of the name.
+        </EmptyState>
+      ) : (
+        <EmptyState icon={<Building2 />} title={filter.empty}>
+          {status === "pending"
+            ? "You're all caught up. New businesses show up here when they sign up."
+            : "Businesses show up here when they sign up as a Contractor or Business."}
+        </EmptyState>
+      )}
       <ListFooter shown={businesses.length} matching={matching} what="businesses" />
     </>
   );
