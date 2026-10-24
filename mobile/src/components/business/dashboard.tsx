@@ -1,18 +1,23 @@
 // The signed-in business's home: the website's /business overview and
-// /business/requests on one screen. Status, what's left to set up, the
-// requests in tabs, and links to services, profile and account.
-import { useMemo, useState, type ReactNode } from "react";
-import { Linking, Pressable, View } from "react-native";
+// /business/requests on one screen. Where the business stands, the
+// requests in tabs, what's left to set up, and links to services, profile
+// and account. Once approved, requests come first: they're what owners
+// open the app for.
+import { useMemo, useState } from "react";
+import { Linking, View } from "react-native";
 import { router } from "expo-router";
 import {
   ArrowUpRight,
   Ban,
-  ChevronRight,
+  CalendarCheck,
   Circle,
   CircleCheck,
+  FileText,
   Hourglass,
   Inbox,
+  Mail,
   PartyPopper,
+  Archive,
   Store,
   Tag,
   UserRound,
@@ -22,15 +27,14 @@ import type { LeadsResponse } from "@shared/api/contract";
 import { site } from "@shared/config";
 import { getService } from "@shared/data";
 import type { Account, OwnBusiness, OwnListing } from "@shared/types";
-import { Button, Card, EmptyState, ErrorView, LoadingView, Notice, Screen, Text } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, ErrorView, Heading, LoadingView, Notice, Screen, Text, Title } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCatalog, useCatalogState } from "@/lib/catalog";
 import { businessHref, proHref } from "@/lib/routes";
-import { colors, radii, touchTarget } from "@/lib/theme";
+import { colors, radii } from "@/lib/theme";
 import { AdminNote } from "./admin";
 import type { Flash } from "./flash";
-import { CanvasNotice } from "./form-bits";
 import { LeadList } from "./lead-card";
 import { LeadTabs } from "./lead-tabs";
 import { useOnForeground, useResource } from "./use-resource";
@@ -56,198 +60,177 @@ export function Dashboard({ account, business, flash }: { account: Account; busi
 
   const firstName = business.contactName.split(" ")[0];
   const refreshError = leads.refreshError ?? listings.refreshError;
+  const approved = business.status === "approved";
+  const checklist = listings.data ? <Checklist business={business} listings={listings.data.listings} /> : null;
 
   return (
-    <Screen background="canvas" refreshing={refreshing} onRefresh={refresh} gap={20} testID="dashboard">
-      <View style={{ gap: 4 }}>
-        <Text size="2xl" weight="semibold" tracking="tight" accessibilityRole="header">
-          {business.name}
-        </Text>
-        <Text color="inkSoft">{[service?.name, business.base].filter(Boolean).join(" · ")}</Text>
-      </View>
+    <Screen refreshing={refreshing} onRefresh={refresh} gap={24} testID="dashboard">
+      <Title size="2xl" subtitle={[service?.name, business.base].filter(Boolean).join(" · ")}>
+        {business.name}
+      </Title>
 
       {account.role === "admin" ? <AdminNote /> : null}
 
       {flash?.welcome ? (
-        <Banner icon={PartyPopper} bg={colors.brand50} border={colors.brand100} iconColor={colors.brand600}>
-          <Text weight="semibold">Welcome to LekkerFix, {firstName}!</Text>
-          <Text color="inkSoft">
-            Your business account is ready. Start by adding the services you offer and what you charge, so customers know
-            what to expect.
-          </Text>
-        </Banner>
+        <Notice
+          tone="peach"
+          icon={PartyPopper}
+          title={`Welcome to LekkerFix, ${firstName}!`}
+          action={
+            <Button size="sm" variant="secondary" icon={Tag} onPress={() => router.push(businessHref.services)} testID="welcome-services">
+              Add your services
+            </Button>
+          }
+        >
+          Your business account is ready. Start by adding the services you offer and what you charge, so customers know what
+          to expect.
+        </Notice>
       ) : flash ? (
-        <CanvasNotice tone={flash.tone} title={flash.title}>
+        <Notice tone={flash.tone} title={flash.title}>
           {flash.text}
-        </CanvasNotice>
+        </Notice>
       ) : null}
 
       {refreshError && !refreshing ? <Notice tone="error">{refreshError}</Notice> : null}
 
       <StatusBanner business={business} />
 
-      <QuickLinks />
+      {approved ? <Requests business={business} leads={leads} /> : checklist}
+      {approved ? checklist : <Requests business={business} leads={leads} />}
 
-      {/* Once approved, requests are what they come for; until then, getting ready. */}
-      {business.status === "approved" ? <Requests business={business} leads={leads} /> : null}
-      {listings.data ? <Checklist business={business} listings={listings.data.listings} /> : null}
-      {business.status !== "approved" ? <Requests business={business} leads={leads} /> : null}
+      <ManageLinks />
     </Screen>
-  );
-}
-
-// A tinted box with an icon, like the website's rounded-3xl status panels.
-function Banner({
-  icon: Icon,
-  bg,
-  border,
-  iconColor,
-  children,
-  testID,
-}: {
-  icon: LucideIcon;
-  bg: string;
-  border?: string;
-  iconColor: string;
-  children: ReactNode;
-  testID?: string;
-}) {
-  return (
-    <View
-      testID={testID}
-      style={{
-        flexDirection: "row",
-        alignItems: "flex-start",
-        gap: 12,
-        padding: 20,
-        borderRadius: radii["3xl"],
-        backgroundColor: bg,
-        borderWidth: border ? 1 : 0,
-        borderColor: border,
-      }}
-    >
-      <View style={{ paddingTop: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Icon size={24} color={iconColor} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>{children}</View>
-    </View>
   );
 }
 
 function TeamNote({ note }: { note: string }) {
   if (!note) return null;
   return (
-    <View style={{ marginTop: 8, padding: 16, borderRadius: radii["2xl"], backgroundColor: "rgba(255, 255, 255, 0.7)", gap: 4 }}>
-      <Text size="sm" weight="semibold">
-        A note from the LekkerFix team
-      </Text>
+    <View style={{ marginTop: 8, padding: 12, borderRadius: radii.input, backgroundColor: colors.white, gap: 2 }}>
+      <Text weight="bold">A note from the LekkerFix team</Text>
       <Text selectable>{note}</Text>
     </View>
   );
 }
 
+// Where the business stands. Live is one short line with the way to the
+// public page; waiting and paused say what happens next.
 export function StatusBanner({ business }: { business: OwnBusiness }) {
   const { refresh } = useCatalogState();
   if (business.status === "approved") {
     return (
-      <Banner icon={CircleCheck} bg={colors.emerald50} iconColor={colors.emerald900} testID="status-approved">
-        <Text weight="semibold" style={{ color: colors.emerald900 }}>
-          Your business is live on LekkerFix
-        </Text>
-        <Text style={{ color: colors.emerald900 }}>
-          Customers can find you and book your services. New requests in your area show up under Requests below.
-        </Text>
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={ArrowUpRight}
-          onPress={() => {
-            // The app's copy of the public catalog may not have caught up yet.
-            void refresh();
-            router.push(proHref(business.slug));
-          }}
-          style={{ marginTop: 8 }}
-        >
-          See your public page
-        </Button>
-      </Banner>
+      <Notice
+        tone="success"
+        title="Your business is live on LekkerFix"
+        testID="status-approved"
+        action={
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={ArrowUpRight}
+            iconPosition="end"
+            onPress={() => {
+              // The app's copy of the public catalog may not have caught up yet.
+              void refresh();
+              router.push(proHref(business.slug));
+            }}
+            testID="see-public-page"
+          >
+            See your public page
+          </Button>
+        }
+      />
     );
   }
   if (business.status === "suspended") {
     return (
-      <Banner icon={Ban} bg={colors.red50} iconColor={colors.red900} testID="status-suspended">
-        <Text weight="semibold" style={{ color: colors.red900 }}>
-          Your business is paused
-        </Text>
-        <Text style={{ color: colors.red900 }}>
-          It's hidden from LekkerFix for now and won't get new requests. Your details and services are kept.
-        </Text>
-        <TeamNote note={business.note} />
-        <Text size="sm" style={{ color: colors.red900, marginTop: 8 }}>
-          Questions? Email{" "}
-          <Text
+      <Notice
+        tone="warning"
+        icon={Ban}
+        title="Your business is paused"
+        testID="status-suspended"
+        action={
+          <Button
             size="sm"
-            weight="semibold"
-            accessibilityRole="link"
+            variant="secondary"
+            icon={Mail}
             onPress={() => void Linking.openURL(`mailto:${site.supportEmail}`)}
-            style={{ color: colors.red900, textDecorationLine: "underline" }}
+            accessibilityLabel={`Email ${site.supportEmail}`}
+            testID="email-support"
           >
-            {site.supportEmail}
-          </Text>
-          .
-        </Text>
-      </Banner>
+            {`Email ${site.supportEmail}`}
+          </Button>
+        }
+      >
+        <Text>It's hidden from LekkerFix for now and won't get new requests. Your details and services are kept.</Text>
+        <TeamNote note={business.note} />
+      </Notice>
     );
   }
   return (
-    <Banner icon={Hourglass} bg={colors.amber50} iconColor={colors.amber900} testID="status-pending">
-      <Text weight="semibold" style={{ color: colors.amber900 }}>
-        Waiting for approval
-      </Text>
-      <Text style={{ color: colors.amber900 }}>
-        We're checking your details. Your business appears on LekkerFix once approved; you can add services meanwhile.
+    <Notice tone="info" icon={Hourglass} title="Waiting for approval" testID="status-pending">
+      <Text>
+        We're checking your details. Your business appears on LekkerFix once it's approved. Meanwhile, add your services and
+        finish your page below.
       </Text>
       <TeamNote note={business.note} />
-    </Banner>
+    </Notice>
   );
 }
 
-const links: { label: string; href: string; icon: LucideIcon; testID: string }[] = [
-  { label: "My services", href: businessHref.services, icon: Tag, testID: "link-services" },
-  { label: "Business profile", href: businessHref.profile, icon: Store, testID: "link-profile" },
-  { label: "Account", href: businessHref.account, icon: UserRound, testID: "link-account" },
+const links: { label: string; detail: string; href: string; icon: LucideIcon; testID: string }[] = [
+  {
+    label: "My services",
+    detail: "Your price list. Add, change or hide services.",
+    href: businessHref.services,
+    icon: Tag,
+    testID: "link-services",
+  },
+  {
+    label: "Business profile",
+    detail: "What customers see on your page, and how we reach you.",
+    href: businessHref.profile,
+    icon: Store,
+    testID: "link-profile",
+  },
+  {
+    label: "Account",
+    detail: "Your login, password and Log out.",
+    href: businessHref.account,
+    icon: UserRound,
+    testID: "link-account",
+  },
 ];
 
-function QuickLinks() {
+// A peach square with an ember icon, like the service discs.
+function IconDisc({ icon: Icon }: { icon: LucideIcon }) {
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-      {links.map(({ label, href, icon: Icon, testID }) => (
-        <Pressable
-          key={href}
-          onPress={() => router.push(href)}
-          accessibilityRole="button"
-          testID={testID}
-          style={({ pressed }) => ({
-            flexGrow: 1,
-            flexBasis: 96,
-            minHeight: touchTarget + 28,
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 6,
-            padding: 12,
-            borderRadius: radii["2xl"],
-            borderWidth: 1,
-            borderColor: pressed ? colors.brand500 : colors.line,
-            backgroundColor: colors.white,
-          })}
-        >
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Icon size={22} color={colors.brand600} />
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ width: 44, height: 44, borderRadius: radii.input, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center" }}
+    >
+      <Icon size={24} color={colors.brand600} />
+    </View>
+  );
+}
+
+function ManageLinks() {
+  return (
+    <View style={{ gap: 12 }}>
+      <Heading>Manage your business</Heading>
+      {links.map(({ label, detail, href, icon, testID }) => (
+        <Card key={href} onPress={() => router.push(href)} accessibilityLabel={`${label}. ${detail}`} testID={testID}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <IconDisc icon={icon} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text size="lg" weight="bold">
+                {label}
+              </Text>
+              <Text color="inkSoft">{detail}</Text>
+            </View>
           </View>
-          <Text size="sm" weight="semibold" align="center">
-            {label}
-          </Text>
-        </Pressable>
+        </Card>
       ))}
     </View>
   );
@@ -260,16 +243,16 @@ function Checklist({ business, listings }: { business: OwnBusiness; listings: Ow
   const shown = listings.filter((l) => l.active).length;
   const steps: Step[] = [
     {
-      label: "Describe your business",
-      detail: "A few lines about what you do and how you work.",
-      href: businessHref.profile,
-      done: business.bio.trim().length > 0,
-    },
-    {
       label: "Add at least one service",
       detail: "With a fixed price, starting price, hourly rate or quote only.",
       href: businessHref.services,
       done: shown > 0,
+    },
+    {
+      label: "Describe your business",
+      detail: "A few lines about what you do and how you work.",
+      href: businessHref.profile,
+      done: business.bio.trim().length > 0,
     },
     {
       label: "Add your experience and languages",
@@ -290,73 +273,54 @@ function Checklist({ business, listings }: { business: OwnBusiness; listings: Ow
   if (done === required.length) return null;
 
   return (
-    <Card testID="checklist">
-      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-        <Text size="lg" weight="semibold" accessibilityRole="header">
-          Get your page ready
-        </Text>
-        <Text size="sm" color="inkSoft">
+    <View style={{ gap: 12 }} testID="checklist">
+      <Heading>Get your page ready</Heading>
+      <Text color="inkSoft">Customers choose businesses that tell them more. Tap a step to do it.</Text>
+      <View style={{ gap: 6 }}>
+        <Text weight="bold">
           {done} of {required.length} done
         </Text>
+        <View
+          accessibilityRole="progressbar"
+          accessibilityLabel="Setup progress"
+          accessibilityValue={{ min: 0, max: required.length, now: done }}
+          style={{ height: 10, borderRadius: radii.full, backgroundColor: colors.sand, overflow: "hidden" }}
+        >
+          <View style={{ height: "100%", width: `${(done / required.length) * 100}%`, borderRadius: radii.full, backgroundColor: colors.brand600 }} />
+        </View>
       </View>
-      <View
-        accessibilityRole="progressbar"
-        accessibilityLabel="Setup progress"
-        accessibilityValue={{ min: 0, max: required.length, now: done }}
-        style={{ marginTop: 12, height: 8, borderRadius: radii.full, backgroundColor: colors.canvas, overflow: "hidden" }}
-      >
-        <View style={{ height: "100%", width: `${(done / required.length) * 100}%`, borderRadius: radii.full, backgroundColor: colors.brand500 }} />
-      </View>
-      <View style={{ marginTop: 8 }}>
-        {steps.map((step, i) => (
-          <Pressable
-            key={step.label}
-            onPress={() => router.push(step.href)}
-            accessibilityRole="button"
-            accessibilityLabel={`${step.label}${step.done ? ", done" : ""}`}
-            accessibilityHint={step.detail}
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "flex-start",
-              gap: 12,
-              paddingVertical: 12,
-              borderTopWidth: i ? 1 : 0,
-              borderTopColor: colors.line,
-              opacity: pressed ? 0.6 : 1,
-            })}
-          >
-            <View style={{ paddingTop: 2 }}>
-              {step.done ? <CircleCheck size={20} color={colors.emerald600} /> : <Circle size={20} color="rgba(75, 85, 101, 0.4)" />}
+      {steps.map((step) => (
+        <Card
+          key={step.label}
+          onPress={() => router.push(step.href)}
+          accessibilityLabel={`${step.label}${step.done ? ", done" : ""}`}
+          accessibilityHint={step.detail}
+        >
+          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+            <View style={{ paddingTop: 1 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              {step.done ? <CircleCheck size={24} color={colors.success} /> : <Circle size={24} color={colors.lineStrong} strokeWidth={2.25} />}
             </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text weight="medium" color={step.done ? "inkSoft" : "ink"}>
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+              <Text size="lg" weight="bold">
                 {step.label}
                 {step.optional ? (
-                  <Text weight="normal" color="inkSoft">
+                  <Text size="lg" color="inkSoft">
                     {" "}(if it applies)
                   </Text>
                 ) : null}
               </Text>
-              <Text size="sm" color="inkSoft">
-                {step.detail}
-              </Text>
+              {step.done ? <Badge tone="check">Done</Badge> : <Text color="inkSoft">{step.detail}</Text>}
             </View>
-            <View style={{ paddingTop: 2 }}>
-              <ChevronRight size={20} color={colors.inkSoft} />
-            </View>
-          </Pressable>
-        ))}
-      </View>
-    </Card>
+          </View>
+        </Card>
+      ))}
+    </View>
   );
 }
 
-function Empty({ children }: { children: ReactNode }) {
-  return (
-    <View style={{ padding: 20, borderRadius: radii["2xl"], borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, gap: 12 }}>
-      {typeof children === "string" ? <Text color="inkSoft">{children}</Text> : children}
-    </View>
-  );
+// A short line saying what a tab holds, above its list.
+function TabIntro({ children }: { children: string }) {
+  return <Text color="inkSoft">{children}</Text>;
 }
 
 function Requests({
@@ -374,33 +338,32 @@ function Requests({
   if (business.status !== "approved") {
     const paused = business.status === "suspended";
     return (
-      <EmptyState
-        icon={paused ? Ban : Inbox}
-        title={paused ? "Your business is paused" : "Requests appear here once you're approved"}
-        message={
-          paused
-            ? "You won't get new requests while your business is paused."
-            : `Once your business is approved, requests from customers ${area} show up here and you can send them quotes.`
-        }
-        action={
-          paused ? undefined : (
-            <Button onPress={() => router.push(businessHref.services)} testID="services-meanwhile">
-              Set up your services meanwhile
-            </Button>
-          )
-        }
-      />
+      <View style={{ gap: 12 }}>
+        <Heading>Requests</Heading>
+        <EmptyState
+          icon={paused ? Ban : Inbox}
+          title={paused ? "No requests while you're paused" : "Requests appear here once you're approved"}
+          message={
+            paused
+              ? "You won't get new requests while your business is paused."
+              : `Once your business is approved, requests from customers ${area} show up here and you can send them quotes.`
+          }
+          action={
+            paused ? undefined : (
+              <Button variant="secondary" icon={Tag} onPress={() => router.push(businessHref.services)} testID="services-meanwhile">
+                Set up your services meanwhile
+              </Button>
+            )
+          }
+        />
+      </View>
     );
   }
 
   const header = (
     <View style={{ gap: 4 }}>
-      <Text size="lg" weight="semibold" accessibilityRole="header">
-        Requests
-      </Text>
-      <Text size="sm" color="inkSoft">
-        Jobs from customers {area}.
-      </Text>
+      <Heading>Requests</Heading>
+      <Text color="inkSoft">Jobs from customers {area}. Tap a request to see it and send a quote.</Text>
     </View>
   );
 
@@ -426,7 +389,7 @@ function Requests({
   const done = booked.filter((l) => l.status === "done");
 
   return (
-    <View style={{ gap: 12 }} testID="requests">
+    <View style={{ gap: 16 }} testID="requests">
       {header}
       <LeadTabs
         active={tab}
@@ -437,17 +400,22 @@ function Requests({
             label: "New",
             count: open.length,
             content: open.length ? (
-              <LeadList leads={open} services={services} />
+              <View style={{ gap: 12 }}>
+                <TabIntro>Waiting for your quote. Open one to see the details and send your price.</TabIntro>
+                <LeadList leads={open} services={services} />
+              </View>
             ) : (
-              <Empty>
-                <Text color="inkSoft">
-                  No new requests right now. Requests for the services you offer, {area}, show up here. Adding more services
-                  brings in more requests.
-                </Text>
-                <Button size="sm" variant="secondary" onPress={() => router.push(businessHref.services)}>
-                  My services
-                </Button>
-              </Empty>
+              <EmptyState
+                icon={Inbox}
+                title="No new requests right now"
+                message={`Requests for the services you offer, ${area}, show up here. Adding more services brings in more requests.`}
+                action={
+                  <Button variant="secondary" icon={Tag} onPress={() => router.push(businessHref.services)} testID="new-empty-services">
+                    My services
+                  </Button>
+                }
+                testID="new-empty"
+              />
             ),
           },
           {
@@ -455,9 +423,12 @@ function Requests({
             label: "Quoted",
             count: quoted.length,
             content: quoted.length ? (
-              <LeadList leads={quoted} services={services} />
+              <View style={{ gap: 12 }}>
+                <TabIntro>Quotes you've sent. The customer compares them and accepts one.</TabIntro>
+                <LeadList leads={quoted} services={services} />
+              </View>
             ) : (
-              <Empty>No quotes waiting for an answer. Quotes you send show here until the customer decides.</Empty>
+              <EmptyState icon={FileText} title="No quotes waiting" message="Quotes you send show here until the customer decides." />
             ),
           },
           {
@@ -466,18 +437,25 @@ function Requests({
             count: toDo.length,
             content: booked.length ? (
               <View style={{ gap: 24 }}>
-                {toDo.length ? <LeadList leads={toDo} services={services} /> : null}
+                {toDo.length ? (
+                  <View style={{ gap: 12 }}>
+                    <TabIntro>Customers who accepted your quote. Call them to confirm the time.</TabIntro>
+                    <LeadList leads={toDo} services={services} />
+                  </View>
+                ) : null}
                 {done.length ? (
                   <View style={{ gap: 12 }}>
-                    <Text size="sm" weight="semibold" color="inkSoft" accessibilityRole="header">
-                      Done
-                    </Text>
+                    <Heading size="xl">Done</Heading>
                     <LeadList leads={done} services={services} />
                   </View>
                 ) : null}
               </View>
             ) : (
-              <Empty>No bookings yet. When a customer accepts your quote, their contact details show here.</Empty>
+              <EmptyState
+                icon={CalendarCheck}
+                title="No bookings yet"
+                message="When a customer accepts your quote, their contact details show here."
+              />
             ),
           },
           {
@@ -486,13 +464,15 @@ function Requests({
             count: closed.length,
             content: closed.length ? (
               <View style={{ gap: 12 }}>
-                <Text size="sm" color="inkSoft">
-                  Requests you quoted on that were cancelled, went to someone else, or that you withdrew from.
-                </Text>
+                <TabIntro>Requests you quoted on that were cancelled, went to someone else, or that you withdrew from.</TabIntro>
                 <LeadList leads={closed} services={services} />
               </View>
             ) : (
-              <Empty>Nothing here yet.</Empty>
+              <EmptyState
+                icon={Archive}
+                title="Nothing closed yet"
+                message="Requests you quoted on that are cancelled or go to someone else show here."
+              />
             ),
           },
         ]}

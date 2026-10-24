@@ -5,9 +5,9 @@ import { useState, type ReactNode } from "react";
 import { Linking, Platform, View } from "react-native";
 import { CircleCheck, MapPin, MessageCircle, Phone } from "lucide-react-native";
 import type { Lead } from "@shared/types";
-import { Button, Notice, Text, confirm, showMessage } from "@/components/ui";
+import { Badge, Button, Card, Heading, Notice, Text, confirm, showMessage, useLargeText } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { colors, radii } from "@/lib/theme";
+import { colors } from "@/lib/theme";
 import { quoteLine } from "./lead-card";
 
 // "082 123 4567" -> "27821234567" for a wa.me link; other formats get none.
@@ -34,11 +34,15 @@ async function open(url: string, fallback: string) {
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <View style={{ gap: 2 }}>
-      <Text size="sm" color="inkSoft">
-        {label}
-      </Text>
-      {typeof children === "string" ? <Text selectable>{children}</Text> : children}
+    <View style={{ gap: 4, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.line }}>
+      <Text color="inkSoft">{label}</Text>
+      {typeof children === "string" ? (
+        <Text size="lg" selectable>
+          {children}
+        </Text>
+      ) : (
+        children
+      )}
     </View>
   );
 }
@@ -52,6 +56,7 @@ export function BookedPanel({
   contact: NonNullable<Lead["contact"]>;
   onLead: (lead: Lead) => void;
 }) {
+  const large = useLargeText();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const done = lead.status === "done";
@@ -64,6 +69,7 @@ export function BookedPanel({
       title: "Mark this job as done?",
       message: "Do this once the work is finished. It moves to Done in your bookings.",
       confirmText: "Mark as done",
+      cancelText: "Not yet",
     });
     if (!sure) return;
     setError(null);
@@ -79,46 +85,48 @@ export function BookedPanel({
   }
 
   return (
-    <View
-      testID="booked"
-      style={{ padding: 20, borderRadius: radii["3xl"], borderWidth: 2, borderColor: colors.emerald200, backgroundColor: colors.white, gap: 16 }}
-    >
-      <View style={{ gap: 4 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <CircleCheck size={16} color={colors.emerald700} />
-          <Text size="sm" weight="semibold" color="emerald700">
-            {done ? "Done" : "Booked with you"}
-          </Text>
-        </View>
-        <Text size="lg" weight="semibold" accessibilityRole="header">
-          Customer details
-        </Text>
-        <Text size="sm" color="inkSoft">
+    <Card panel style={{ gap: 16 }} testID="booked">
+      <View style={{ gap: 8 }}>
+        {done ? <Badge tone="done">Done</Badge> : <Badge tone="booked">Booked with you</Badge>}
+        <Heading size="xl">Customer details</Heading>
+        <Text color="inkSoft">
           {done ? "You marked this job as done. Thanks for using LekkerFix." : "Contact them to confirm the time. Only you can see these details."}
         </Text>
       </View>
 
       <Row label="Name">
-        <Text weight="medium" selectable>
+        <Text size="xl" weight="bold" selectable>
           {contact.name}
         </Text>
       </Row>
 
       <Row label="Phone">
-        <View style={{ gap: 8 }}>
-          <Text weight="medium" selectable>
+        <View style={{ gap: 12 }}>
+          <Text size="xl" weight="bold" tabular selectable>
             {contact.phone}
           </Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            <Button size="sm" variant="secondary" icon={Phone} onPress={() => void open(`tel:${tel}`, `Call ${contact.phone} from your phone.`)} testID="call">
+          <View style={{ flexDirection: large ? "column" : "row", gap: 8 }}>
+            <Button
+              size={done ? "md" : "lg"}
+              variant={done ? "secondary" : "primary"}
+              icon={Phone}
+              onPress={() => void open(`tel:${tel}`, `Call ${contact.phone} from your phone.`)}
+              accessibilityLabel={`Call ${contact.name}`}
+              fullWidth={large || !whatsapp}
+              style={large || !whatsapp ? undefined : { flex: 1 }}
+              testID="call"
+            >
               Call
             </Button>
             {whatsapp ? (
               <Button
-                size="sm"
+                size={done ? "md" : "lg"}
                 variant="secondary"
                 icon={MessageCircle}
                 onPress={() => void open(`https://wa.me/${whatsapp}`, `Message ${contact.phone} on WhatsApp.`)}
+                accessibilityLabel={`WhatsApp ${contact.name}`}
+                fullWidth={large}
+                style={large ? undefined : { flex: 1 }}
                 testID="whatsapp"
               >
                 WhatsApp
@@ -129,9 +137,11 @@ export function BookedPanel({
       </Row>
 
       <Row label="Address">
-        <View style={{ gap: 8 }}>
-          <Text selectable>{address}</Text>
-          <Button size="sm" variant="secondary" icon={MapPin} onPress={() => void open(mapsUrl(address), address)} testID="open-maps">
+        <View style={{ gap: 12 }}>
+          <Text size="lg" selectable>
+            {address}
+          </Text>
+          <Button variant="secondary" icon={MapPin} onPress={() => void open(mapsUrl(address), address)} testID="open-maps">
             Open in maps
           </Button>
         </View>
@@ -141,18 +151,21 @@ export function BookedPanel({
 
       {lead.myQuote ? (
         <Row label="Your quote">
-          <Text weight="medium">{quoteLine(lead.myQuote)}</Text>
+          <Text size="lg" weight="bold" tabular>
+            {quoteLine(lead.myQuote)}
+          </Text>
         </Row>
       ) : null}
 
       {!done ? (
-        <View style={{ gap: 12 }}>
+        <View style={{ gap: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.line }}>
+          <Text color="inkSoft">Finished the work? Mark it as done so it moves out of your bookings.</Text>
           {error ? <Notice tone="error">{error}</Notice> : null}
-          <Button onPress={markDone} loading={saving} loadingText="Saving…" fullWidth testID="mark-done">
+          <Button variant="secondary" icon={CircleCheck} onPress={markDone} loading={saving} loadingText="Saving…" fullWidth testID="mark-done">
             Mark as done
           </Button>
         </View>
       ) : null}
-    </View>
+    </Card>
   );
 }

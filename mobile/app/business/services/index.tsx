@@ -1,24 +1,27 @@
 // The business's price list (the website's /business/services): each
-// service with its price, shown or hidden, moved up and down, edited or
-// deleted, and a button to add one, up to the API's maximum.
+// service with its price, shown or hidden, moved up and down, or edited
+// (deleting is on the edit screen), and a button to add one, up to the
+// API's maximum.
 import { useState, type SetStateAction } from "react";
 import { Switch, View } from "react-native";
-import { router } from "expo-router";
-import { ArrowDown, ArrowUp, CircleAlert, Pencil, Plus, Tag, Trash2 } from "lucide-react-native";
+import { Stack, router } from "expo-router";
+import { ArrowDown, ArrowUp, EyeOff, Pencil, Plus, Tag, TriangleAlert } from "lucide-react-native";
 import type { ListingsResponse } from "@shared/api/contract";
 import { getService } from "@shared/data";
 import { listingPrice, priceTypeOptions } from "@shared/prices";
 import type { OwnBusiness, OwnListing, Service } from "@shared/types";
 import { listingExamples } from "@/components/business/examples";
-import { setFlash, useFlash } from "@/components/business/flash";
-import { CanvasNotice, IconButton } from "@/components/business/form-bits";
+import { useFlash } from "@/components/business/flash";
+import { OnOff, switchColors } from "@/components/business/form-bits";
 import { RequireBusiness } from "@/components/business/require-business";
 import { useResource } from "@/components/business/use-resource";
-import { Badge, Button, Card, ErrorView, LoadingView, Notice, Screen, Text, confirm } from "@/components/ui";
+import { Badge, Button, Card, ErrorView, Heading, LoadingView, Notice, Screen, Text } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useCatalog, useCatalogState } from "@/lib/catalog";
 import { businessHref } from "@/lib/routes";
 import { colors, radii } from "@/lib/theme";
+
+const title = "My services";
 
 export default function ServicesScreen() {
   return <RequireBusiness>{(business) => <Services business={business} />}</RequireBusiness>;
@@ -36,14 +39,16 @@ function Services({ business }: { business: OwnBusiness }) {
 
   if (res.loading) {
     return (
-      <Screen scroll={false} background="canvas">
+      <Screen scroll={false}>
+        <Stack.Screen options={{ title }} />
         <LoadingView />
       </Screen>
     );
   }
   if (!res.data) {
     return (
-      <Screen scroll={false} background="canvas">
+      <Screen scroll={false}>
+        <Stack.Screen options={{ title }} />
         <ErrorView error={res.error} onRetry={res.retry} />
       </Screen>
     );
@@ -55,13 +60,12 @@ function Services({ business }: { business: OwnBusiness }) {
 
   // `change` answers with the new list, or how to change the list as it is
   // by then (not as it was when the button was pressed).
-  async function run(key: string, change: () => Promise<SetStateAction<ListingsResponse | null>>, done?: string) {
+  async function run(key: string, change: () => Promise<SetStateAction<ListingsResponse | null>>) {
     setError(null);
     clearFlash();
     setBusy(key);
     try {
       res.setData(await change());
-      if (done) setFlash("services", { tone: "success", text: done });
       void refreshCatalog();
     } catch (e) {
       setError(errorMessage(e));
@@ -77,58 +81,44 @@ function Services({ business }: { business: OwnBusiness }) {
     busy,
     setActive: (l, active) => run(`${l.id}:active`, async () => replace((await api.setListingActive(l.id, active)).listing)),
     move: (l, direction) => run(`${l.id}:${direction}`, () => api.moveListing(l.id, direction)),
-    remove: async (l) => {
-      const sure = await confirm({
-        title: `Delete “${l.name}”?`,
-        message: "Customers won't be able to book it any more. This can't be undone.",
-        confirmText: "Yes, delete it",
-        destructive: true,
-      });
-      if (!sure) return;
-      await run(
-        `${l.id}:delete`,
-        async () => {
-          await api.deleteListing(l.id);
-          return (now: ListingsResponse | null) => now && { ...now, listings: now.listings.filter((x) => x.id !== l.id) };
-        },
-        "The service is deleted.",
-      );
-    },
   };
 
   return (
     <Screen
-      background="canvas"
       refreshing={res.refreshing}
       onRefresh={res.refresh}
-      gap={16}
+      gap={20}
       testID="services"
       footer={
         listings.length > 0 && !full ? (
-          <Button variant="brand" icon={Plus} onPress={() => router.push(businessHref.newService)} fullWidth testID="add-service">
+          <Button size="lg" icon={Plus} onPress={() => router.push(businessHref.newService)} fullWidth testID="add-service">
             Add a service
           </Button>
         ) : undefined
       }
     >
-      <Text color="inkSoft">Your price list. Customers see these on your page and can book them.</Text>
+      <Stack.Screen options={{ title }} />
+      <Text color="inkSoft">
+        Your price list. Customers see these on your page and can book them. Switch one off to hide it for a while.
+      </Text>
 
       {flash ? <Notice tone={flash.tone}>{flash.text}</Notice> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
       {res.refreshError && !res.refreshing ? <Notice tone="error">{res.refreshError}</Notice> : null}
 
       {business.status !== "approved" ? (
-        <CanvasNotice>
+        <Notice>
           {business.status === "suspended"
             ? "Your business is paused, so your services are hidden from customers for now."
             : "Your services show on LekkerFix once your business is approved. Set them up now so you're ready."}
-        </CanvasNotice>
+        </Notice>
       ) : null}
 
       {listings.length === 0 ? (
         <FirstService service={getService(catalog, business.service)} />
       ) : (
         <View style={{ gap: 12 }}>
+          <Text weight="bold">{`${listings.length} of ${max} services`}</Text>
           {listings.map((listing, i) => (
             <ListingRow
               key={listing.id}
@@ -144,9 +134,9 @@ function Services({ business }: { business: OwnBusiness }) {
       )}
 
       {full ? (
-        <Text size="sm" color="inkSoft">
-          You've listed {max} services, the most a business can have. Delete one you no longer offer to add another.
-        </Text>
+        <Notice testID="services-full">
+          {`You've listed ${max} services, the most a business can have. Delete one you no longer offer to add another: open it with Edit.`}
+        </Notice>
       ) : null}
     </Screen>
   );
@@ -156,7 +146,6 @@ type RowActions = {
   busy: string | null;
   setActive: (listing: OwnListing, active: boolean) => void;
   move: (listing: OwnListing, direction: "up" | "down") => void;
-  remove: (listing: OwnListing) => void;
 };
 
 function ListingRow({
@@ -177,144 +166,147 @@ function ListingRow({
   const { busy } = actions;
   const anyBusy = busy !== null;
   return (
-    <Card style={{ opacity: listing.active ? 1 : 0.85, gap: 8 }} testID={`listing-${listing.id}`}>
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text weight="semibold" color={listing.active ? "ink" : "inkSoft"}>
+    <Card style={{ gap: 12 }} testID={`listing-${listing.id}`}>
+      <View style={{ gap: 4 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: 12 }}>
+          <Text size="lg" weight="bold" style={{ flexShrink: 1 }}>
             {listing.name}
           </Text>
-          <Text size="sm" color="inkSoft">
-            {service?.name ?? (catalogLoaded ? "Unknown service" : "Service")}
-            {listing.duration ? ` · ${listing.duration}` : ""}
+          <Text size="lg" weight="bold" tabular>
+            {listingPrice(listing)}
           </Text>
         </View>
-        <View style={{ alignItems: "flex-end", gap: 4 }}>
-          <Text weight="semibold">{listingPrice(listing)}</Text>
-          {!listing.active ? <Badge style={{ alignSelf: "flex-end" }}>Hidden</Badge> : null}
-        </View>
-      </View>
-      {listing.description ? (
-        <Text size="sm" color="inkSoft" numberOfLines={2}>
-          {listing.description}
+        <Text color="inkSoft">
+          {service?.name ?? (catalogLoaded ? "Unknown service" : "Service")}
+          {listing.duration ? ` · ${listing.duration}` : ""}
         </Text>
-      ) : null}
+        {!listing.active ? (
+          <Badge icon={EyeOff} style={{ marginTop: 4 }}>
+            Hidden from customers
+          </Badge>
+        ) : null}
+      </View>
+      {listing.description ? <Text color="inkSoft">{listing.description}</Text> : null}
       {!service && catalogLoaded ? (
-        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
-          <CircleAlert size={16} color={colors.amber800} style={{ marginTop: 2 }} />
-          <Text size="sm" color="amber800" style={{ flex: 1 }}>
-            This kind of service is no longer on LekkerFix, so customers can't see it. Edit it to choose another.
-          </Text>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+          <TriangleAlert size={20} color={colors.brand700} style={{ marginTop: 3 }} />
+          <Text style={{ flex: 1 }}>This kind of service is no longer on LekkerFix, so customers can't see it. Edit it to choose another.</Text>
         </View>
       ) : null}
 
-      <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8, marginTop: 4, gap: 8 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>
-          <Text size="sm" weight="medium" style={{ flex: 1 }}>
-            {listing.active ? "Shown on your page" : "Hidden from customers"}
-          </Text>
-          <Switch
-            value={listing.active}
-            onValueChange={(active) => actions.setActive(listing, active)}
-            disabled={anyBusy}
-            accessibilityLabel={`Show ${listing.name} on your page`}
-            trackColor={{ false: colors.slate200, true: colors.brand500 }}
-            thumbColor={colors.white}
-            ios_backgroundColor={colors.slate200}
-            testID={`active-${listing.id}`}
-          />
-        </View>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-          <Button size="sm" variant="secondary" icon={Pencil} onPress={() => router.push(businessHref.service(listing.id))} testID={`edit-${listing.id}`}>
-            Edit
-          </Button>
-          <IconButton
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line }}>
+        <Text weight="bold" style={{ flex: 1 }}>
+          Show on my page
+        </Text>
+        <OnOff value={listing.active} />
+        <Switch
+          value={listing.active}
+          onValueChange={(active) => actions.setActive(listing, active)}
+          disabled={anyBusy}
+          accessibilityLabel={`Show ${listing.name} on your page`}
+          {...switchColors}
+          testID={`active-${listing.id}`}
+        />
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+        {/* Edit, then Up and Down as a pair: on a narrow phone the pair moves to its own row together. */}
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={Pencil}
+          onPress={() => router.push(businessHref.service(listing.id))}
+          accessibilityLabel={`Edit ${listing.name}`}
+          style={{ flexGrow: 1 }}
+          testID={`edit-${listing.id}`}
+        >
+          Edit
+        </Button>
+        <View style={{ flexDirection: "row", gap: 8, flexGrow: 1 }}>
+          <Button
+            size="sm"
+            variant="secondary"
+            style={{ flexGrow: 1 }}
             icon={ArrowUp}
-            label={`Move ${listing.name} up`}
             onPress={() => actions.move(listing, "up")}
             disabled={first || (anyBusy && busy !== `${listing.id}:up`)}
-            busy={busy === `${listing.id}:up`}
+            loading={busy === `${listing.id}:up`}
+            accessibilityLabel={`Move ${listing.name} up`}
             testID={`up-${listing.id}`}
-          />
-          <IconButton
+          >
+            Up
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            style={{ flexGrow: 1 }}
             icon={ArrowDown}
-            label={`Move ${listing.name} down`}
             onPress={() => actions.move(listing, "down")}
             disabled={last || (anyBusy && busy !== `${listing.id}:down`)}
-            busy={busy === `${listing.id}:down`}
+            loading={busy === `${listing.id}:down`}
+            accessibilityLabel={`Move ${listing.name} down`}
             testID={`down-${listing.id}`}
-          />
-          <View style={{ flex: 1 }} />
-          <IconButton
-            icon={Trash2}
-            label={`Delete ${listing.name}`}
-            tone="danger"
-            onPress={() => actions.remove(listing)}
-            disabled={anyBusy && busy !== `${listing.id}:delete`}
-            busy={busy === `${listing.id}:delete`}
-            testID={`delete-${listing.id}`}
-          />
+          >
+            Down
+          </Button>
         </View>
       </View>
     </Card>
   );
 }
 
-// No services yet: what they are, ideas for the business's main service,
-// and the button to add one.
+// No services yet: what they are, the button to add one, and ideas for the
+// business's main service to start from.
 function FirstService({ service }: { service?: Service }) {
   const examples = listingExamples(service);
   return (
-    <Card style={{ padding: 20, borderRadius: radii["3xl"], gap: 12 }} testID="first-service">
-      <View style={{ width: 48, height: 48, borderRadius: radii["2xl"], backgroundColor: colors.brand50, alignItems: "center", justifyContent: "center" }}>
-        <Tag size={24} color={colors.brand600} />
-      </View>
-      <Text size="xl" weight="semibold" accessibilityRole="header">
-        Add your first service
-      </Text>
-      <Text color="inkSoft">
-        Services are what customers book from your page. Fixed prices can be booked straight away; starting prices and hourly
-        rates help customers compare. Choose quote only for work you need to see first.
-      </Text>
-      <Text weight="semibold" style={{ marginTop: 8 }}>
-        Ideas{service ? ` for ${service.name.toLowerCase()}` : ""}
-      </Text>
-      <View style={{ borderRadius: radii["2xl"], borderWidth: 1, borderColor: colors.line }}>
-        {examples.map((example, i) => (
-          <View
-            key={example.name}
-            style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              alignItems: "center",
-              justifyContent: "space-between",
-              columnGap: 16,
-              rowGap: 8,
-              padding: 16,
-              borderTopWidth: i ? 1 : 0,
-              borderTopColor: colors.line,
-            }}
-          >
-            <View style={{ flexShrink: 1, minWidth: 0 }}>
-              <Text weight="medium">{example.name}</Text>
-              <Text size="sm" color="inkSoft">
-                {priceTypeOptions.find((o) => o.value === example.priceType)?.label} · {example.duration}
-              </Text>
-            </View>
-            <Button
-              size="sm"
-              variant="secondary"
+    <View style={{ gap: 24 }}>
+      <Card panel style={{ gap: 12, alignItems: "flex-start" }} testID="first-service">
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ width: 56, height: 56, borderRadius: radii.full, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center" }}
+        >
+          <Tag size={28} color={colors.brand700} />
+        </View>
+        <Heading size="xl">Add your first service</Heading>
+        <Text color="inkSoft">
+          Services are what customers book from your page. Fixed prices can be booked straight away; starting prices and hourly
+          rates help customers compare. Choose quote only for work you need to see first.
+        </Text>
+        <Button size="lg" icon={Plus} onPress={() => router.push(businessHref.newService)} fullWidth testID="add-first-service">
+          Add a service
+        </Button>
+      </Card>
+
+      <View style={{ gap: 12 }}>
+        <Heading size="xl">{`Or start from an idea${service ? ` for ${service.name.toLowerCase()}` : ""}`}</Heading>
+        <Text color="inkSoft">You set your own price on the next screen.</Text>
+        {examples.map((example, i) => {
+          const kind = priceTypeOptions.find((o) => o.value === example.priceType)?.label;
+          return (
+            <Card
+              key={example.name}
               onPress={() => router.push(`${businessHref.newService}?example=${i}`)}
+              chevron={false}
               accessibilityLabel={`Use ${example.name}`}
+              accessibilityHint={`${kind}, ${example.duration}`}
               testID={`use-example-${i}`}
             >
-              Use this
-            </Button>
-          </View>
-        ))}
+              <View style={{ gap: 2 }}>
+                <Text size="lg" weight="bold">
+                  {example.name}
+                </Text>
+                <Text color="inkSoft">
+                  {kind} · {example.duration}
+                </Text>
+                <Text weight="bold" color="brand700" style={{ marginTop: 4 }}>
+                  Use this ›
+                </Text>
+              </View>
+            </Card>
+          );
+        })}
       </View>
-      <Button variant="brand" icon={Plus} onPress={() => router.push(businessHref.newService)} style={{ marginTop: 8 }} testID="add-first-service">
-        Add a service
-      </Button>
-    </Card>
+    </View>
   );
 }
