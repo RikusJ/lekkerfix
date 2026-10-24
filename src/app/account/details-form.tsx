@@ -30,7 +30,6 @@ export function DetailsForm({ details }: { details: CustomerPrefill }) {
 
   return (
     <form ref={form} action={action} noValidate className="grid gap-5">
-      <FormMessage error={state.error} ok={state.ok} />
       <Field label="Your name" error={errors.name}>
         <input name="name" autoComplete="name" defaultValue={values.name ?? details.name} className="input" />
       </Field>
@@ -62,7 +61,9 @@ export function DetailsForm({ details }: { details: CustomerPrefill }) {
           className="input"
         />
       </Field>
-      <SubmitButton className="w-full sm:w-auto" pendingText="Saving…" data-testid="account-save">
+      {/* Next to the button, where the person is looking when it comes back. */}
+      <FormMessage error={state.error} ok={state.ok} />
+      <SubmitButton className="w-full sm:w-auto sm:justify-self-start" pendingText="Saving…" data-testid="account-save">
         Save my details
       </SubmitButton>
     </form>

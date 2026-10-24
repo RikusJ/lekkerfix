@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { ChevronRight, KeyRound, LogOut, Trash2 } from "lucide-react";
 import { logOut } from "@/app/auth/actions";
@@ -33,6 +34,9 @@ const row =
   "flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left font-semibold transition focus-visible:-outline-offset-4 sm:px-5 [&_svg]:size-[1.375rem] [&_svg]:shrink-0";
 
 async function Details() {
+  // The session read checks the token's expiry against the clock, so this
+  // part waits for the request instead of being prerendered.
+  await connection();
   const signedIn = await getAccount();
   if (signedIn && !isCustomer(signedIn) && signedIn.role !== "admin") redirect("/business/profile");
   const account = await requireCustomer("/account");

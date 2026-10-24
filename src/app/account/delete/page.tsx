@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { AuthShell, FormSkeleton } from "@/components/auth-shell";
 import { FormMessage } from "@/components/form";
 import { ButtonLink } from "@/components/ui";
@@ -25,7 +26,7 @@ export default function DeleteAccountPage() {
 
 function SupportEmail() {
   return (
-    <a href={`mailto:${site.supportEmail}`} className="link break-all">
+    <a href={`mailto:${site.supportEmail}`} className="link [overflow-wrap:anywhere]">
       {site.supportEmail}
     </a>
   );
@@ -79,6 +80,9 @@ function BusinessCopy() {
 }
 
 async function Delete() {
+  // The session read checks the token's expiry against the clock, so this
+  // part waits for the request instead of being prerendered.
+  await connection();
   const account = await getAccount();
   if (!account) {
     return (

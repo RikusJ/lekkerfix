@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { ArrowRight, Inbox, PartyPopper } from "lucide-react";
 import { CustomerShell } from "@/components/customer-shell";
 import { DashboardHeading, DashboardLoading } from "@/components/dashboard-shell";
@@ -38,6 +39,9 @@ export default function MyRequestsPage(props: PageProps<"/my-requests">) {
 }
 
 async function Requests({ searchParams }: Pick<PageProps<"/my-requests">, "searchParams">) {
+  // The session read checks the token's expiry against the clock, so this
+  // part waits for the request instead of being prerendered.
+  await connection();
   const account = await requireCustomer("/my-requests");
   const [{ welcome }, catalog] = await Promise.all([searchParams, getCatalog()]);
   let requests: RequestListItem[] | null = null;
@@ -113,9 +117,10 @@ function RequestCard({ request, catalog }: { request: RequestListItem; catalog: 
         Request <span className="price">#{request.number}</span> · {serviceName(catalog, request.service)} · Sent{" "}
         {sentOn(request.createdAt)}
       </span>
-      <span className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2">
-        <JobStatusBadge status={request.status} quotes={request.quotes} />
-        {withBusiness && <span className="font-semibold [overflow-wrap:anywhere]">with {request.bookedWith}</span>}
+      {/* "[Booked] with Mokoena Plumbing" reads as one phrase and wraps like text. */}
+      <span className="mt-3 block font-semibold leading-8 [overflow-wrap:anywhere]">
+        <JobStatusBadge status={request.status} quotes={request.quotes} className="mr-2 align-middle" />
+        {withBusiness && <>with {request.bookedWith}</>}
       </span>
     </CardLink>
   );
