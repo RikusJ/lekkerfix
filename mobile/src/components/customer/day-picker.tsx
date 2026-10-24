@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Pressable, ScrollView } from "react-native";
 import { isoDay } from "@shared/jobs";
 import { Text } from "@/components/ui";
-import { colors, radii } from "@/lib/theme";
+import { colors, radii, touchTarget } from "@/lib/theme";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -44,7 +44,6 @@ export function DayPicker({ value, onChange, count = 21 }: { value: string; onCh
         const selected = iso === value;
         const top = i === 0 ? "Today" : i === 1 ? "Tomorrow" : WEEKDAYS[date.getDay()];
         const spoken = `${i === 0 ? "Today, " : i === 1 ? "Tomorrow, " : ""}${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
-        const color = selected ? colors.white : colors.ink;
         return (
           <Pressable
             key={iso}
@@ -55,22 +54,25 @@ export function DayPicker({ value, onChange, count = 21 }: { value: string; onCh
             aria-checked={selected}
             testID={`day-${iso}`}
             style={({ pressed }) => ({
-              width: DAY_WIDTH,
+              minWidth: DAY_WIDTH,
+              minHeight: touchTarget,
               paddingVertical: 10,
+              paddingHorizontal: 10,
               alignItems: "center",
-              borderRadius: radii["2xl"],
-              borderWidth: 1,
-              borderColor: selected ? colors.ink : pressed ? "rgba(18, 24, 38, 0.3)" : colors.line,
-              backgroundColor: selected ? colors.ink : colors.white,
+              borderRadius: radii.input,
+              borderWidth: selected ? 2 : 1.5,
+              margin: selected ? 0 : 0.5,
+              borderColor: selected ? colors.brand600 : pressed ? colors.ink : colors.lineStrong,
+              backgroundColor: selected ? colors.brand100 : pressed ? colors.brand50 : colors.white,
             })}
           >
-            <Text size="xs" weight="medium" numberOfLines={1} style={{ color: selected ? colors.white : colors.inkSoft }}>
+            <Text size="xs" weight={selected ? "bold" : "medium"} color={selected ? "ink" : "inkSoft"}>
               {top}
             </Text>
-            <Text size="xl" weight="semibold" style={{ color }}>
+            <Text size="xl" weight="bold" tabular>
               {date.getDate()}
             </Text>
-            <Text size="xs" style={{ color: selected ? colors.white : colors.inkSoft }}>
+            <Text size="xs" color={selected ? "ink" : "inkSoft"}>
               {MONTHS[date.getMonth()]}
             </Text>
           </Pressable>

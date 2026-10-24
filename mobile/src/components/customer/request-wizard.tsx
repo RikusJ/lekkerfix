@@ -3,11 +3,18 @@
 // photos, when, where, how to reach them, then a check before sending.
 // The website asks for the address and contact details on one step; on a
 // phone they get a step each.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, BackHandler, Image, Platform, Pressable, ScrollView, View } from "react-native";
+//
+// Continue is never greyed out: it checks the step when pressed, shows what's
+// missing under the field and moves to the first problem. The header's back
+// arrow (and Android's back button) steps back like the Back button, and
+// leaving from the first step after getting further asks first. A signed-in
+// customer's name, number and address are filled in from their account.
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ActivityIndicator, Image, Pressable, View, type LayoutChangeEvent, type ScrollView, type TextInput } from "react-native";
 import * as Crypto from "expo-crypto";
-import { router, useFocusEffect } from "expo-router";
-import { ArrowLeft, Camera, Check, ChevronDown, ChevronUp, Images, Info, MapPin, Siren, X } from "lucide-react-native";
+import { router, useNavigation } from "expo-router";
+import { usePreventRemove } from "expo-router/react-navigation";
+import { ArrowLeft, Camera, Check, ChevronDown, ChevronUp, Images, MapPin, Siren, UserRound, X } from "lucide-react-native";
 import type { RequestInput } from "@shared/api/contract";
 import { formatMoney, site } from "@shared/config";
 import { businessOf, getBusiness, getListing, getService, groups, offers, proNoun, servicesInGroup, withDistance } from "@shared/data";
@@ -29,8 +36,10 @@ import { matchServices } from "@shared/search";
 import type { Business, Catalog, Listing, LocationValue, Service, Urgency, VisitFrequency } from "@shared/types";
 import {
   Button,
+  Card,
   Chips,
   Choice,
+  confirm,
   Field,
   FieldError,
   LocationField,
@@ -41,18 +50,20 @@ import {
   Text,
   TextField,
   Title,
+  useLargeText,
   type ServiceSearchValue,
 } from "@/components/ui";
-import { PrivacyLink } from "@/components/privacy-link";
+import { PrivacyButton } from "@/components/privacy-link";
 import { ApiError, api, errorMessage } from "@/lib/api";
+import { isCustomer, useAuth } from "@/lib/auth";
 import { useCatalog } from "@/lib/catalog";
-import { addMyRequest } from "@/lib/my-requests";
+import { addMyRequest, syncAccountRequests } from "@/lib/my-requests";
 import { jobHref, readLocation } from "@/lib/routes";
 import { colors, radii } from "@/lib/theme";
 import { DayPicker } from "./day-picker";
-import { InfoBox } from "./parts";
+import { ServiceTiles, topServices } from "./parts";
 import { addPhotos, MAX_PHOTOS } from "./photos";
-import { loadContact, saveContact } from "./saved-contact";
+import { loadContact, saveContact, type SavedContact } from "./saved-contact";
 
 const steps = ["Service", "Details", "When", "Where", "Contact", "Check"] as const;
 const [SERVICE, DETAILS, WHEN, WHERE, CONTACT, CHECK] = [0, 1, 2, 3, 4, 5];
@@ -76,8 +87,9 @@ type Draft = {
   preferredPro?: string; // business slug
 };
 
-// The fields a message can be shown on.
-type FieldName = "search" | "details" | "photos" | "when" | "location" | "address" | "name" | "phone";
+// The fields a message can be shown on, in the order they appear.
+const fieldOrder = ["search", "details", "photos", "when", "location", "address", "name", "phone"] as const;
+type FieldName = (typeof fieldOrder)[number];
 type Errors = Partial<Record<FieldName, string>>;
 
 // Which field a change to the draft fixes.
@@ -122,9 +134,15 @@ const bookingHints = {
   quote: "Rough sizes, what you have in mind, and anything that makes access tricky.",
 };
 
+const detailExamples = {
+  callout: "For example: The kitchen tap drips all night.",
+  visit: "For example: 3 bedrooms, 2 bathrooms, and some ironing.",
+  quote: "For example: Paint 2 bedrooms, about 4 by 4 metres each.",
+};
+
 const photoHints = {
   callout: "Photos help pros quote accurately and bring the right parts.",
-  visit: "Optional. Photos of the space help them plan the time.",
+  visit: "Photos of the space help them plan the time.",
   quote: "Photos help pros give a closer estimate, sometimes without a site visit.",
 };
 
@@ -262,20 +280,40 @@ function initialState(params: URLSearchParams, catalog: Catalog) {
 
 export function RequestWizard({ params }: { params: URLSearchParams }) {
   const catalog = useCatalog();
+  const navigation = useNavigation();
+  const largeText = useLargeText();
+  const { account } = useAuth();
+  const customer = isCustomer(account) ? account : null;
   const scroller = useRef<ScrollView>(null);
   const [init] = useState(() => initialState(params, catalog));
   const [step, setStep] = useState(init.step);
+  // The furthest step reached, so leaving after that asks first.
+  const [furthest, setFurthest] = useState(init.step);
+  // Opened from the Check step's "Change": Continue goes back to Check.
+  const [fromCheck, setFromCheck] = useState(false);
   const [draft, setDraft] = useState(init.draft);
   const [search, setSearch] = useState(init.search);
   const [searchNote, setSearchNote] = useState(init.note);
+  const [allServices, setAllServices] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
+  // The field to move to after showing what's missing.
+  const [focusOn, setFocusOn] = useState<{ field: FieldName } | null>(null);
   // A message from the API about this step, shown at its top.
   const [stepError, setStepError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // The name and number from the last request on this phone.
+  const [lastContact, setLastContact] = useState<SavedContact | null>(null);
   // The request last sent and its key: sending the same again reuses the
   // key, so one that arrived but whose answer was lost isn't made twice.
   const sent = useRef<{ body: string; key: string } | null>(null);
+  // Fields the person has changed, which filling in from the account leaves alone.
+  const touched = useRef(new Set<keyof Draft>());
+  // Where each field sits in the scrolling content, and the text boxes.
+  const positions = useRef<Partial<Record<FieldName, number>>>({});
+  const inputs = useRef<Partial<Record<FieldName, TextInput | null>>>({});
+  // Set once the request is sent, so moving on to it isn't held up.
+  const leaving = useRef(false);
   const [addingPhotos, setAddingPhotos] = useState(false);
   const today = isoDay(new Date());
 
@@ -307,34 +345,89 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
         ).filter((r) => r.covers).length
       : 0;
 
+  // What was filled in for them, to say so.
+  const saved = customer?.customer;
+  const contactFromAccount =
+    customer !== null && ((customer.name.trim() !== "" && draft.name.trim() === customer.name.trim()) || (!!saved?.phone && draft.phone === saved.phone));
+  const contactFromLast =
+    !contactFromAccount && lastContact !== null && (draft.name || draft.phone) !== "" && draft.name === lastContact.name && draft.phone === lastContact.phone;
+  const addressFromAccount = !!saved?.address && draft.address === saved.address;
+
   // The name and number from the last request on this phone.
   useEffect(() => {
-    void loadContact().then((saved) => {
-      if (saved) setDraft((d) => ({ ...d, name: d.name || saved.name, phone: d.phone || saved.phone }));
+    void loadContact().then((last) => {
+      if (!last) return;
+      setLastContact(last);
+      setDraft((d) => ({ ...d, name: d.name || last.name, phone: d.phone || last.phone }));
     });
   }, []);
+
+  // A signed-in customer's details from their account, ahead of the last
+  // request's. Fields they've changed are left alone, and all stay editable.
+  useEffect(() => {
+    if (!customer) return;
+    const details = customer.customer;
+    setDraft((d) => {
+      const t = touched.current;
+      const patch: Partial<Draft> = {};
+      if (!t.has("name") && customer.name.trim()) patch.name = customer.name.trim();
+      if (!t.has("phone") && details?.phone) patch.phone = details.phone;
+      if (details?.address && !t.has("address") && !t.has("location")) {
+        // The saved address only where it fits the suburb already chosen.
+        if (!d.location.label.trim()) Object.assign(patch, { location: details.location, address: details.address });
+        else if (normalize(d.location.label) === normalize(details.location.label)) patch.address = details.address;
+      }
+      return { ...d, ...patch };
+    });
+  }, [customer]);
 
   // Each step starts at the top.
   useEffect(() => {
     scroller.current?.scrollTo({ y: 0, animated: false });
   }, [step]);
 
-  // Android's back button goes back a step before it leaves the form.
-  const stepRef = useRef(step);
-  stepRef.current = step;
-  useFocusEffect(
-    useCallback(() => {
-      if (Platform.OS !== "android") return;
-      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-        if (stepRef.current === SERVICE) return false;
-        goTo(stepRef.current - 1);
-        return true;
-      });
-      return () => sub.remove();
-    }, []),
-  );
+  // Move to the first field with a problem, once it's on screen.
+  useEffect(() => {
+    if (!focusOn) return;
+    const timer = setTimeout(() => {
+      const y = positions.current[focusOn.field];
+      if (y !== undefined) scroller.current?.scrollTo({ y: Math.max(0, y - 24), animated: true });
+      inputs.current[focusOn.field]?.focus();
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [focusOn]);
+
+  // The header's back arrow and Android's back button step back through the
+  // form; from the first step, after getting further, they ask first.
+  usePreventRemove(step > SERVICE || furthest > SERVICE, ({ data }) => {
+    if (leaving.current) {
+      navigation.dispatch(data.action);
+      return;
+    }
+    if (step > SERVICE) {
+      back();
+      return;
+    }
+    void confirm({
+      title: "Leave your request?",
+      message: "What you've filled in will be lost.",
+      confirmText: "Leave",
+      cancelText: "Keep editing",
+      destructive: true,
+    }).then((ok) => {
+      if (ok) navigation.dispatch(data.action);
+    });
+  });
+
+  const at = (field: FieldName) => (e: LayoutChangeEvent) => {
+    positions.current[field] = e.nativeEvent.layout.y;
+  };
+  const inputRef = (field: FieldName) => (el: TextInput | null) => {
+    inputs.current[field] = el;
+  };
 
   function update(patch: Partial<Draft>) {
+    for (const key of Object.keys(patch)) touched.current.add(key as keyof Draft);
     setDraft((d) => ({ ...d, ...patch }));
     setStepError(null);
     const fixedFields = Object.keys(patch).map((k) => fieldOf[k as keyof Draft]);
@@ -343,9 +436,29 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
 
   function goTo(next: number) {
     setStep(next);
+    setFurthest((f) => Math.max(f, next));
+    if (next === CHECK || next === SERVICE) setFromCheck(false);
     setErrors({});
     setStepError(null);
     setSubmitError(null);
+  }
+
+  function back() {
+    setFromCheck(false);
+    goTo(Math.max(SERVICE, step - 1));
+  }
+
+  // From the Check step straight to the step with that detail. Changing the
+  // service can change the rest of the form, so that goes through it again.
+  function change(at: number) {
+    goTo(at);
+    setFromCheck(at !== SERVICE);
+  }
+
+  function showProblems(problems: Errors) {
+    setErrors(problems);
+    const first = fieldOrder.find((f) => problems[f]);
+    if (first) setFocusOn({ field: first });
   }
 
   function chooseService(s: Service, pick: { listingId?: string; problem?: string; preferredPro?: string } = {}) {
@@ -438,18 +551,20 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
     return null;
   }
 
+  const nextStep = fromCheck && step !== SERVICE ? CHECK : step + 1;
+
   function next() {
     const problems = problemsOn(step);
     if (problems) {
-      setErrors(problems);
+      showProblems(problems);
       return;
     }
     // Text typed but not picked from the list (even after picking a service
     // earlier) decides the service.
     if (step === SERVICE && search.q.trim() && !search.service && !matchTyped(search)) return;
-    if (step === DETAILS && booking === "visit" && (!draft.date || draft.date < today)) update({ date: tomorrow() });
-    if (step === WHERE && !hasCoords && typedPlace) update({ location: locationFromText(label) ?? draft.location });
-    goTo(step + 1);
+    if (step === DETAILS && booking === "visit" && (!draft.date || draft.date < today)) setDraft((d) => ({ ...d, date: tomorrow() }));
+    if (step === WHERE && !hasCoords && typedPlace) setDraft((d) => ({ ...d, location: locationFromText(label) ?? d.location }));
+    goTo(nextStep);
   }
 
   // A street address picked from the suggestions fills in the street too.
@@ -510,11 +625,15 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
     const body = JSON.stringify(request);
     if (sent.current?.body !== body) sent.current = { body, key: Crypto.randomUUID() };
     try {
+      // Signed in, the request is saved to the account too.
       const { id } = await api.createRequest({ ...request, key: sent.current.key });
       await Promise.all([
         addMyRequest({ id, title: requestTitle(request, listing), service: service.slug, createdAt: new Date().toISOString() }),
         saveContact({ name: request.name, phone: request.phone }),
       ]);
+      // Refresh the account's list, so the request page shows it's saved there.
+      if (customer) await syncAccountRequests().catch(() => {});
+      leaving.current = true;
       router.replace(`${jobHref(id)}?new=1`);
     } catch (e) {
       setSubmitting(false);
@@ -524,7 +643,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
         // Back to the step it's about, with the message there.
         goTo(place.step);
         setStepError(message);
-        if (place.field) setErrors({ [place.field]: message });
+        if (place.field) showProblems({ [place.field]: message });
       } else {
         setSubmitError(message);
       }
@@ -532,18 +651,14 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
   }
 
   const serviceTag = service ? (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <View style={{ width: 28, height: 28, borderRadius: radii.lg, backgroundColor: colors.brand50, alignItems: "center", justifyContent: "center" }}>
-        <ServiceIcon icon={service.icon} size={16} color={colors.brand600} />
+    <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 10 }}>
+      <View style={{ width: 36, height: 36, borderRadius: radii.full, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center" }}>
+        <ServiceIcon icon={service.icon} size={20} color={colors.brand700} />
       </View>
-      <Text size="sm" weight="medium">
-        {service.name}
-      </Text>
-      <Pressable onPress={() => goTo(SERVICE)} accessibilityRole="button" accessibilityLabel="Change service" hitSlop={12} testID="wizard-change-service">
-        <Text size="sm" weight="medium" color="brand700">
-          Change
-        </Text>
-      </Pressable>
+      <Text weight="bold">{service.name}</Text>
+      <Button variant="ghost" size="sm" onPress={() => goTo(SERVICE)} accessibilityLabel="Change service" testID="wizard-change-service">
+        Change
+      </Button>
     </View>
   ) : null;
 
@@ -555,42 +670,83 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
         ? "See who's available"
         : "Get quotes";
 
-  const footer = (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      {step > SERVICE ? (
-        <Button variant="secondary" icon={ArrowLeft} onPress={() => goTo(step - 1)} disabled={submitting} testID="wizard-back">
-          Back
-        </Button>
-      ) : null}
-      {step < CHECK ? (
-        <Button onPress={next} style={{ flex: 1 }} testID="wizard-continue">
-          Continue
-        </Button>
-      ) : (
-        <Button
-          variant={emergency ? "danger" : "brand"}
-          icon={Check}
-          onPress={submit}
-          loading={submitting}
-          loadingText="Sending..."
-          style={{ flex: 1 }}
-          testID="wizard-send"
-        >
-          {sendLabel}
-        </Button>
-      )}
+  const mainButton =
+    step < CHECK ? (
+      <Button size="lg" onPress={next} fullWidth={largeText} style={largeText ? undefined : { flex: 1, paddingHorizontal: 16 }} testID="wizard-continue">
+        {`Continue to ${steps[nextStep]}`}
+      </Button>
+    ) : (
+      <Button
+        size="lg"
+        variant={emergency ? "danger" : "primary"}
+        icon={emergency ? Siren : Check}
+        onPress={submit}
+        loading={submitting}
+        loadingText="Sending…"
+        fullWidth={largeText}
+        style={largeText ? undefined : { flex: 1 }}
+        testID="wizard-send"
+      >
+        {sendLabel}
+      </Button>
+    );
+  const backButton =
+    step > SERVICE ? (
+      <Button
+        size={largeText ? "lg" : "md"}
+        variant="secondary"
+        icon={ArrowLeft}
+        onPress={back}
+        disabled={submitting}
+        fullWidth={largeText}
+        // As tall as the main button, and narrow, so "Continue to …" fits beside it.
+        style={largeText ? undefined : { minHeight: 56, paddingHorizontal: 16 }}
+        testID="wizard-back"
+      >
+        Back
+      </Button>
+    ) : null;
+  const footer = largeText ? (
+    <View style={{ gap: 8 }}>
+      {mainButton}
+      {backButton}
+    </View>
+  ) : (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      {backButton}
+      {mainButton}
     </View>
   );
+
+  // The services to pick from: the popular ones (the emergency ones in an
+  // emergency), then the rest by group behind "See all".
+  const firstTiles = emergency ? catalog.services.filter((s) => s.emergency) : topServices(catalog);
+  const shown = new Set(firstTiles.map((s) => s.slug));
+
+  // The Check step's rows; "Change" on the first row of each step.
+  const summary: { label: string; value: ReactNode; at: number; key: string }[] = service
+    ? [
+        { label: "Service", value: service.name, at: SERVICE, key: "service" },
+        ...(listing
+          ? [{ label: "Booking", value: `${listing.name} (${listingPrice(listing)})`, at: DETAILS, key: "details" }]
+          : draft.problem
+            ? [{ label: booking === "callout" ? "Problem" : booking === "quote" ? "Job" : "What", value: draft.problem, at: DETAILS, key: "details" }]
+            : []),
+        ...(draft.description.trim() ? [{ label: "Details", value: draft.description.trim(), at: DETAILS, key: "details" }] : []),
+        { label: "Photos", value: draft.photos.length ? `${draft.photos.length} added` : "None", at: DETAILS, key: "details" },
+        { label: "When", value: whenPreview(), at: WHEN, key: "when" },
+        { label: "Where", value: `${draft.address.trim()}, ${buildRequest().location.label}`, at: WHERE, key: "where" },
+        ...(draft.accessNotes.trim() ? [{ label: "Access", value: draft.accessNotes.trim(), at: WHERE, key: "where" }] : []),
+        { label: "Contact", value: `${draft.name.trim()}, ${draft.phone.trim()}`, at: CONTACT, key: "contact" },
+      ]
+    : [];
 
   return (
     <Screen scrollRef={scroller} footer={footer} gap={24} testID="wizard">
       {emergency ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: radii["2xl"], backgroundColor: colors.red600, paddingHorizontal: 16, paddingVertical: 12 }}>
-          <Siren size={16} color={colors.white} />
-          <Text size="sm" weight="medium" style={{ flex: 1, color: colors.white }}>
-            Emergency request: pros nearby see it marked as urgent.
-          </Text>
-        </View>
+        <Notice tone="alarm" icon={Siren} title="Emergency request" testID="wizard-emergency">
+          Pros nearby see it marked as urgent.
+        </Notice>
       ) : null}
 
       <Progress step={step} />
@@ -600,7 +756,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
       {step === SERVICE ? (
         <>
           <Title>{emergency ? "What's the emergency?" : "What do you need?"}</Title>
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: 8 }} onLayout={at("search")}>
             <ServiceSearchField
               label="Search for a service"
               value={search}
@@ -611,44 +767,64 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
               testID="wizard-what"
             />
             {searchNote ? (
-              <Text size="sm" color="inkSoft" testID="wizard-search-note">
+              <Text color="inkSoft" testID="wizard-search-note">
                 {searchNote}
               </Text>
             ) : null}
           </View>
 
           {service ? (
-            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, borderRadius: radii["2xl"], backgroundColor: colors.brand50, paddingHorizontal: 16, paddingVertical: 12 }}>
-              <View style={{ paddingTop: 2 }}>
-                <Check size={16} color={colors.brand600} />
-              </View>
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text size="sm" testID="wizard-selected">
-                  Selected: <Text size="sm" weight="semibold">{service.name}</Text>
-                  {preferredPro ? <Text size="sm" color="inkSoft">{` with ${preferredPro.name}`}</Text> : null}
-                </Text>
-                {preferredPro ? (
-                  <Pressable onPress={askEveryone} accessibilityRole="button" hitSlop={8} style={{ alignSelf: "flex-start" }}>
-                    <Text size="sm" weight="medium" color="brand700">
+            <Card tone="peach" padded style={{ borderWidth: 2, borderColor: colors.brand600 }}>
+              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
+                <View style={{ paddingTop: 2 }}>
+                  <Check size={22} color={colors.brand700} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                  <Text testID="wizard-selected">
+                    Selected: <Text weight="bold">{service.name}</Text>
+                    {preferredPro ? ` with ${preferredPro.name}` : null}
+                  </Text>
+                  {preferredPro ? (
+                    <Button variant="ghost" size="sm" onPress={askEveryone} style={{ marginLeft: -12 }} testID="wizard-ask-all-service">
                       Ask all pros instead
-                    </Text>
-                  </Pressable>
-                ) : null}
+                    </Button>
+                  ) : null}
+                </View>
               </View>
-            </View>
+            </Card>
           ) : null}
 
-          <View style={{ gap: 16 }}>
-            <Text size="sm" weight="semibold">
-              Or choose a service
+          <View style={{ gap: 12 }}>
+            <Text size="lg" weight="bold" accessibilityRole="header">
+              {emergency ? "Emergency call-outs" : "Or choose a service"}
             </Text>
-            {emergency ? (
-              <ServiceGroupTiles title="Emergency call-outs" list={catalog.services.filter((s) => s.emergency)} selected={draft.service} onPick={pickTile} />
-            ) : null}
-            {groups.map((g) => (
-              <ServiceGroupTiles key={g.slug} title={g.name} list={servicesInGroup(catalog, g.slug)} selected={draft.service} onPick={pickTile} />
-            ))}
+            <ServiceTiles services={firstTiles} onPick={pickTile} selected={draft.service} testIDPrefix="tile" />
+            <Button
+              variant="secondary"
+              icon={allServices ? ChevronUp : ChevronDown}
+              iconPosition="end"
+              onPress={() => setAllServices((open) => !open)}
+              accessibilityHint={allServices ? "Hides the other services" : "Shows every service, by group"}
+              fullWidth
+              testID="wizard-all-services"
+            >
+              {allServices ? "Show fewer services" : `See all ${catalog.services.length} services`}
+            </Button>
           </View>
+          {allServices
+            ? groups.map((g) => {
+                const list = servicesInGroup(catalog, g.slug).filter((s) => !shown.has(s.slug));
+                if (!list.length) return null;
+                return (
+                  <View key={g.slug} style={{ gap: 12 }}>
+                    <Text size="lg" weight="bold" accessibilityRole="header">
+                      {g.name}
+                    </Text>
+                    <ServiceTiles services={list} onPick={pickTile} selected={draft.service} testIDPrefix="tile" />
+                  </View>
+                );
+              })
+            : null}
         </>
       ) : null}
 
@@ -658,35 +834,30 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
             {listing ? "Your booking" : booking === "visit" ? "What do you need done?" : booking === "quote" ? "What's the job?" : "What's the problem?"}
           </StepTitle>
           {listing ? (
-            <View style={{ gap: 8, borderRadius: radii["2xl"], borderWidth: 1, borderColor: colors.brand200, backgroundColor: colors.brand50, padding: 16 }} testID="wizard-listing">
-              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 16 }}>
-                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                  <Text weight="semibold">{listing.name}</Text>
-                  {preferredPro ? <Text size="sm">{preferredPro.name}</Text> : null}
-                  {listing.description ? (
-                    <Text size="sm" color="inkSoft">
-                      {listing.description}
+            <Card tone="peach" padded testID="wizard-listing">
+              <View style={{ gap: 8 }}>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", columnGap: 16, rowGap: 4 }}>
+                  <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 180, gap: 4 }}>
+                    <Text size="lg" weight="bold">
+                      {listing.name}
                     </Text>
-                  ) : null}
-                  {listing.duration ? (
-                    <Text size="sm" color="inkSoft">
-                      {listing.duration}
-                    </Text>
-                  ) : null}
+                    {preferredPro ? <Text>{preferredPro.name}</Text> : null}
+                    {listing.description ? <Text color="inkSoft">{listing.description}</Text> : null}
+                    {listing.duration ? <Text color="inkSoft">{listing.duration}</Text> : null}
+                  </View>
+                  <Text size="xl" weight="bold" tabular>
+                    {listingPrice(listing)}
+                  </Text>
                 </View>
-                <Text size="xl" weight="semibold">
-                  {listingPrice(listing)}
-                </Text>
+                <Button variant="ghost" size="sm" onPress={() => chooseService(service, { problem: "" })} style={{ marginLeft: -12 }} testID="wizard-describe-instead">
+                  Describe what you need instead
+                </Button>
               </View>
-              <Pressable onPress={() => chooseService(service, { problem: "" })} accessibilityRole="button" hitSlop={8} style={{ alignSelf: "flex-start" }}>
-                <Text size="sm" weight="medium" color="brand700">
-                  Not quite right? Describe what you need instead
-                </Text>
-              </Pressable>
-            </View>
+            </Card>
           ) : (
             <>
               <Chips
+                label="Choose the closest, or describe it below"
                 options={service.problems.map((p) => ({ value: p, label: p }))}
                 value={draft.problem || null}
                 onChange={(problem) => update({ problem: problem ?? "" })}
@@ -701,64 +872,81 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
             </>
           )}
 
-          <TextField
-            label={`Tell the ${proNoun(service)} more`}
-            hint={detailHints[service.slug] ?? bookingHints[booking]}
-            value={draft.description}
-            onChangeText={(description) => update({ description })}
-            placeholder="In your own words"
-            multiline
-            error={errors.details}
-            testID="wizard-details"
-          />
+          <View onLayout={at("details")}>
+            <TextField
+              ref={inputRef("details")}
+              label={`Tell the ${proNoun(service)} more`}
+              optional={Boolean(listing || draft.problem)}
+              hint={detailHints[service.slug] ?? bookingHints[booking]}
+              value={draft.description}
+              onChangeText={(description) => update({ description })}
+              placeholder={detailExamples[booking]}
+              multiline
+              error={errors.details}
+              testID="wizard-details"
+            />
+          </View>
 
-          <Field label="Photos" hint={photoHints[booking]} error={errors.photos}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {draft.photos.map((src, i) => (
-                <View key={i} style={{ width: "31%", aspectRatio: 1, borderRadius: radii.xl, overflow: "hidden", backgroundColor: colors.canvas }}>
-                  <Image source={{ uri: src }} accessibilityLabel={`Photo ${i + 1}`} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
-                  <Pressable
-                    onPress={() => update({ photos: draft.photos.filter((_, j) => j !== i) })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Remove photo ${i + 1}`}
-                    hitSlop={8}
-                    style={{ position: "absolute", top: 6, right: 6, width: 28, height: 28, borderRadius: 14, backgroundColor: "rgba(18, 24, 38, 0.7)", alignItems: "center", justifyContent: "center" }}
-                  >
-                    <X size={16} color={colors.white} />
-                  </Pressable>
+          <View onLayout={at("photos")}>
+            <Field label="Photos" optional hint={photoHints[booking]} error={errors.photos}>
+              {draft.photos.length ? (
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                  {draft.photos.map((src, i) => (
+                    <View key={i} style={{ width: "31%", aspectRatio: 1, borderRadius: radii.input, overflow: "hidden", backgroundColor: colors.sand }}>
+                      <Image source={{ uri: src }} accessibilityLabel={`Photo ${i + 1}`} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+                      <Pressable
+                        onPress={() => update({ photos: draft.photos.filter((_, j) => j !== i) })}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove photo ${i + 1}`}
+                        hitSlop={4}
+                        testID={`wizard-photo-${i}-remove`}
+                        style={({ pressed }) => ({
+                          position: "absolute",
+                          top: 4,
+                          right: 4,
+                          width: 40,
+                          height: 40,
+                          borderRadius: radii.full,
+                          backgroundColor: pressed ? colors.ink : "rgba(43, 32, 25, 0.78)",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        })}
+                      >
+                        <X size={20} color={colors.white} />
+                      </Pressable>
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
-            {addingPhotos ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: draft.photos.length ? 12 : 0 }}>
-                <ActivityIndicator color={colors.brand500} />
-                <Text size="sm" color="inkSoft">
-                  Adding photos...
+              ) : null}
+              {addingPhotos ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: draft.photos.length ? 12 : 0 }}>
+                  <ActivityIndicator color={colors.brand600} />
+                  <Text color="inkSoft">Adding photos...</Text>
+                </View>
+              ) : draft.photos.length < MAX_PHOTOS ? (
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: draft.photos.length ? 12 : 0 }}>
+                  <Button size="sm" variant="secondary" icon={Camera} onPress={() => takePhotos("camera")} testID="wizard-camera">
+                    Take a photo
+                  </Button>
+                  <Button size="sm" variant="secondary" icon={Images} onPress={() => takePhotos("library")} testID="wizard-gallery">
+                    Choose from gallery
+                  </Button>
+                </View>
+              ) : null}
+              {draft.photos.length > 0 ? (
+                <Text size="sm" color="inkSoft" tabular style={{ marginTop: 8 }}>
+                  {draft.photos.length} of {MAX_PHOTOS} photos
                 </Text>
-              </View>
-            ) : draft.photos.length < MAX_PHOTOS ? (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: draft.photos.length ? 12 : 0 }}>
-                <Button size="sm" variant="secondary" icon={Camera} onPress={() => takePhotos("camera")} testID="wizard-camera">
-                  Take a photo
-                </Button>
-                <Button size="sm" variant="secondary" icon={Images} onPress={() => takePhotos("library")} testID="wizard-gallery">
-                  Choose from gallery
-                </Button>
-              </View>
-            ) : null}
-            {draft.photos.length > 0 ? (
-              <Text size="xs" color="inkSoft" style={{ marginTop: 8 }}>
-                {draft.photos.length} of {MAX_PHOTOS} photos
-              </Text>
-            ) : null}
-          </Field>
+              ) : null}
+            </Field>
+          </View>
         </>
       ) : null}
 
       {step === WHEN && service && booking === "callout" ? (
         <>
           <StepTitle tag={serviceTag}>How soon do you need someone?</StepTitle>
-          <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
+          <View accessibilityRole="radiogroup" style={{ gap: 10 }} onLayout={at("when")}>
             {urgencyChoices(service).map((u) => (
               <Choice
                 key={u.value}
@@ -766,14 +954,14 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
                 onPress={() => update({ urgency: u.value })}
                 title={u.label}
                 detail={u.detail}
-                icon={u.value === "emergency" ? <Siren size={20} color={colors.red600} /> : undefined}
+                icon={u.value === "emergency" ? <Siren size={22} color={colors.danger} /> : undefined}
               />
             ))}
           </View>
+          <FieldError error={errors.when} />
           {!emergency ? (
             <Chips label="Preferred time" options={timeWindows.map((w) => ({ value: w, label: w }))} value={draft.timeWindow} onChange={(w) => w && update({ timeWindow: w })} required />
           ) : null}
-          <FieldError error={errors.when} />
         </>
       ) : null}
 
@@ -787,14 +975,14 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
             onChange={(frequency) => frequency && update({ frequency })}
             required
           />
-          <Field label={draft.frequency === "once" ? "Date" : "First visit"} error={errors.when}>
-            <DayPicker value={draft.date} onChange={(date) => update({ date })} />
-          </Field>
+          <View onLayout={at("when")}>
+            <Field label={draft.frequency === "once" ? "Date" : "First visit"} hint="Swipe sideways for more dates." error={errors.when}>
+              <DayPicker value={draft.date} onChange={(date) => update({ date })} />
+            </Field>
+          </View>
           {listing?.duration ? (
             <Field label="How long?">
-              <Text size="sm" color="inkSoft">
-                {listing.duration}, as listed.
-              </Text>
+              <Text color="inkSoft">{listing.duration}, as listed.</Text>
             </Field>
           ) : (
             <Chips
@@ -812,11 +1000,12 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
       {step === WHEN && service && booking === "quote" ? (
         <>
           <StepTitle tag={serviceTag}>When do you want it done?</StepTitle>
-          <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
+          <View accessibilityRole="radiogroup" style={{ gap: 10 }} onLayout={at("when")}>
             {timeframeOptions.map((u) => (
               <Choice key={u.value} selected={draft.urgency === u.value} onPress={() => update({ urgency: u.value })} title={u.label} detail={u.detail} />
             ))}
           </View>
+          <FieldError error={errors.when} />
           <Chips
             label={fixed ? "Best time to start" : "Best time for a site visit"}
             options={timeWindows.map((w) => ({ value: w, label: w }))}
@@ -824,52 +1013,68 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
             onChange={(w) => w && update({ timeWindow: w })}
             required
           />
-          <FieldError error={errors.when} />
-          <InfoBox icon={Info}>
+          <Notice tone="info">
             {fixed
               ? `This has a listed price, so no site visit should be needed. ${preferredPro?.name ?? `Your ${proNoun(service)}`} confirms the start time.`
               : `A ${proNoun(service)} may need to visit to measure up before giving a final price. You agree a time once you pick a quote.`}
-          </InfoBox>
+          </Notice>
         </>
       ) : null}
 
       {step === WHERE ? (
         <>
           <StepTitle tag={serviceTag}>{booking === "visit" ? "Where do they need to come?" : "Where should the pro come?"}</StepTitle>
-          <View style={{ gap: 6 }}>
-            <LocationField label="Suburb or area" value={draft.location} onChange={changeLocation} error={errors.location} testID="wizard-where" />
+          {addressFromAccount ? (
+            <Notice tone="info" icon={UserRound} testID="wizard-filled-address">
+              Filled in from your account. Change anything for this request.
+            </Notice>
+          ) : null}
+          <View style={{ gap: 8 }} onLayout={at("location")}>
+            <LocationField
+              label="Suburb or area"
+              placeholder="For example: Claremont"
+              value={draft.location}
+              onChange={changeLocation}
+              error={errors.location}
+              locateButton
+              testID="wizard-where"
+            />
             {label && !placeName ? (
-              <Text size="sm" color="amber700">
+              <Text color="inkSoft">
                 We can&apos;t place “{label}” on the map yet. Add your suburb so we can find {plural} near you, or carry on and we&apos;ll ask {plural} across {site.city}.
               </Text>
             ) : placeName ? (
-              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 4 }}>
+              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
                 <View style={{ paddingTop: 3 }}>
-                  <MapPin size={14} color={colors.inkSoft} />
+                  <MapPin size={20} color={colors.inkSoft} />
                 </View>
-                <Text size="sm" color="inkSoft" style={{ flex: 1 }} testID="wizard-place">
+                <Text color="inkSoft" style={{ flex: 1 }} testID="wizard-place">
                   We&apos;ll look for {plural} near {placeName}.
                 </Text>
               </View>
             ) : null}
           </View>
-          <TextField
-            label="Street address"
-            hint="Only shared with the pro whose quote you accept."
-            value={draft.address}
-            onChangeText={(address) => update({ address })}
-            placeholder="12 Main Road"
-            autoComplete="street-address"
-            textContentType="fullStreetAddress"
-            error={errors.address}
-            testID="wizard-address"
-          />
+          <View onLayout={at("address")}>
+            <TextField
+              ref={inputRef("address")}
+              label="Street address"
+              hint="Only shared with the pro whose quote you accept."
+              value={draft.address}
+              onChangeText={(address) => update({ address })}
+              placeholder="For example: 12 Main Road"
+              autoComplete="street-address"
+              textContentType="fullStreetAddress"
+              error={errors.address}
+              testID="wizard-address"
+            />
+          </View>
           <TextField
             label="Access notes"
+            optional
             hint="Gate code, parking, pets, which unit."
             value={draft.accessNotes}
             onChangeText={(accessNotes) => update({ accessNotes })}
-            placeholder="Ring the intercom at gate 2. Friendly dog."
+            placeholder="For example: Ring the intercom at gate 2. Friendly dog."
             multiline
             testID="wizard-access"
           />
@@ -881,67 +1086,75 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
           <StepTitle tag={serviceTag} subtitle="Only shared with the pro you book, so they can call you.">
             How can they reach you?
           </StepTitle>
-          <TextField
-            label="Your name"
-            value={draft.name}
-            onChangeText={(name) => update({ name })}
-            autoComplete="name"
-            textContentType="name"
-            autoCapitalize="words"
-            error={errors.name}
-            testID="wizard-name"
-          />
-          <TextField
-            label="Mobile number"
-            value={draft.phone}
-            onChangeText={(phone) => update({ phone })}
-            keyboardType="phone-pad"
-            autoComplete="tel"
-            textContentType="telephoneNumber"
-            placeholder="082 123 4567"
-            error={errors.phone}
-            testID="wizard-phone"
-          />
+          {contactFromAccount ? (
+            <Notice tone="info" icon={UserRound} testID="wizard-filled-account">
+              Filled in from your account. Change anything for this request.
+            </Notice>
+          ) : contactFromLast ? (
+            <Notice tone="info" testID="wizard-filled-last">
+              We filled this in from your last request.
+            </Notice>
+          ) : null}
+          <View onLayout={at("name")}>
+            <TextField
+              ref={inputRef("name")}
+              label="Your name"
+              value={draft.name}
+              onChangeText={(name) => update({ name })}
+              autoComplete="name"
+              textContentType="name"
+              autoCapitalize="words"
+              error={errors.name}
+              testID="wizard-name"
+            />
+          </View>
+          <View onLayout={at("phone")}>
+            <TextField
+              ref={inputRef("phone")}
+              label="Mobile number"
+              value={draft.phone}
+              onChangeText={(phone) => update({ phone })}
+              keyboardType="phone-pad"
+              autoComplete="tel"
+              textContentType="telephoneNumber"
+              placeholder="For example: 082 123 4567"
+              error={errors.phone}
+              testID="wizard-phone"
+            />
+          </View>
         </>
       ) : null}
 
       {step === CHECK && service ? (
         <>
-          <StepTitle tag={serviceTag}>Check your request</StepTitle>
-          <View style={{ borderRadius: radii["2xl"], borderWidth: 1, borderColor: colors.line }} testID="wizard-summary">
-            <Row label="Service">{service.name}</Row>
-            <Row label={booking === "callout" ? "Problem" : booking === "quote" ? "Job" : "What"}>
-              {listing ? `${listing.name} (${listingPrice(listing)})` : draft.problem || "Described below"}
-            </Row>
-            {draft.description.trim() ? <Row label="Details">{draft.description.trim()}</Row> : null}
-            <Row label="Photos">{draft.photos.length ? `${draft.photos.length} added` : "None"}</Row>
-            <Row label="When">{whenPreview()}</Row>
-            <Row label="Where">
-              {draft.address.trim()}, {buildRequest().location.label}
-            </Row>
-            {draft.accessNotes.trim() ? <Row label="Access">{draft.accessNotes.trim()}</Row> : null}
-            <Row label="Contact">
-              {draft.name.trim()}, {draft.phone.trim()}
-            </Row>
+          <Title subtitle="Nothing is sent until you press the button below.">Check your request</Title>
+          <Card padded={false} testID="wizard-summary">
+            {summary.map((row, i) => (
+              <Row
+                key={row.label}
+                label={row.label}
+                first={i === 0}
+                onChange={i === 0 || summary[i - 1].at !== row.at ? () => change(row.at) : undefined}
+                testID={`wizard-edit-${row.key}`}
+              >
+                {row.value}
+              </Row>
+            ))}
             {preferredPro ? (
               <Row label="Sent to">
-                <View style={{ gap: 4 }}>
-                  <Text size="sm" weight="medium">
-                    {preferredPro.name}
-                  </Text>
+                <View style={{ alignItems: "flex-start", gap: 2 }}>
+                  <Text weight="medium">{preferredPro.name}</Text>
                   {!listing ? (
-                    <Pressable onPress={askEveryone} accessibilityRole="button" hitSlop={8} style={{ alignSelf: "flex-start" }} testID="wizard-ask-all">
-                      <Text size="sm" weight="medium" color="brand700">
-                        Ask all pros instead
-                      </Text>
-                    </Pressable>
+                    <Button variant="ghost" size="sm" onPress={askEveryone} style={{ marginLeft: -12 }} testID="wizard-ask-all">
+                      Ask all pros instead
+                    </Button>
                   ) : null}
                 </View>
               </Row>
             ) : null}
-          </View>
+          </Card>
           <View style={{ gap: 8 }}>
-            <Text size="sm" color="inkSoft" testID="wizard-reach">
+            <Text testID="wizard-reach">
               {preferredPro
                 ? `Only ${preferredPro.name} sees this. They confirm the price and time, and nothing is booked until you accept. You can ask other pros too at any time.`
                 : reach === 0
@@ -952,12 +1165,22 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
                       ? `${reach} local ${reach === 1 ? proNoun(service) : plural} will see this and can send estimates. The final price is confirmed before any work starts.`
                       : `${reach} local ${reach === 1 ? proNoun(service) : plural} will see this and can send quotes. Nothing is booked until you accept one.`}
             </Text>
+            <Text color="inkSoft">You pay the pro directly once the work is done.</Text>
+          </View>
+          {customer ? (
+            <Notice tone="leaf" testID="wizard-saved-account">
+              It will be saved in your account, under My requests.
+            </Notice>
+          ) : (
+            <Text color="inkSoft">It will be kept under My requests on this phone.</Text>
+          )}
+          <View style={{ gap: 2 }}>
             <Text size="sm" color="inkSoft">
-              You pay the pro directly once the work is done.
+              Only the pro you book gets your name, number and address.
             </Text>
-            <Text size="xs" color="inkSoft">
-              Only the pro you book gets your name, number and address. See our <PrivacyLink size="xs" />.
-            </Text>
+            <View style={{ marginLeft: -12 }}>
+              <PrivacyButton />
+            </View>
           </View>
           {submitError ? (
             <Notice tone="error" title="Your request wasn't sent">
@@ -967,56 +1190,6 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
         </>
       ) : null}
     </Screen>
-  );
-}
-
-function ServiceGroupTiles({ title, list, selected, onPick }: { title: string; list: Service[]; selected: string; onPick: (s: Service) => void }) {
-  if (!list.length) return null;
-  const rows: Service[][] = [];
-  for (let i = 0; i < list.length; i += 2) rows.push(list.slice(i, i + 2));
-  return (
-    <View style={{ gap: 8 }}>
-      <Text size="xs" weight="semibold" color="inkSoft" accessibilityRole="header" style={{ textTransform: "uppercase", letterSpacing: 0.6 }}>
-        {title}
-      </Text>
-      {rows.map((row) => (
-        <View key={row[0].slug} style={{ flexDirection: "row", gap: 8 }}>
-          {row.map((s) => {
-            const on = s.slug === selected;
-            return (
-              <Pressable
-                key={s.slug}
-                onPress={() => onPick(s)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                testID={`tile-${s.slug}`}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  minHeight: 56,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 10,
-                  padding: 10,
-                  borderRadius: radii.xl,
-                  borderWidth: on ? 2 : 1,
-                  margin: on ? 0 : 1,
-                  borderColor: on ? colors.brand500 : pressed ? "rgba(18, 24, 38, 0.3)" : colors.line,
-                  backgroundColor: on ? colors.brand50 : colors.white,
-                })}
-              >
-                <View style={{ width: 32, height: 32, borderRadius: radii.lg, backgroundColor: on ? colors.white : colors.canvas, alignItems: "center", justifyContent: "center" }}>
-                  <ServiceIcon icon={s.icon} size={16} color={on ? colors.brand600 : colors.inkSoft} />
-                </View>
-                <Text size="sm" weight="medium" style={{ flex: 1, lineHeight: 18 }}>
-                  {s.name}
-                </Text>
-              </Pressable>
-            );
-          })}
-          {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
-        </View>
-      ))}
-    </View>
   );
 }
 
@@ -1037,55 +1210,34 @@ function ListingChoices({
   const [open, setOpen] = useState(startOpen);
   if (!list.length) return null;
   return (
-    <View style={{ gap: 8 }}>
-      <Pressable
+    <View style={{ gap: 10 }}>
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={open ? ChevronUp : ChevronDown}
+        iconPosition="end"
         onPress={() => setOpen((o) => !o)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        hitSlop={8}
-        style={{ flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", minHeight: 32 }}
+        accessibilityHint={open ? "Hides the listed services" : "Shows services with a listed price"}
+        style={{ marginLeft: -12 }}
         testID="wizard-listings-toggle"
       >
-        <Text size="sm" weight="medium" color="brand700">
-          Or book a listed service
-        </Text>
-        {open ? <ChevronUp size={16} color={colors.brand700} /> : <ChevronDown size={16} color={colors.brand700} />}
-      </Pressable>
+        Or book a listed service
+      </Button>
       {open
         ? list.map((l) => {
             const details = [showBusiness ? businessOf(catalog, l)?.name : undefined, l.duration].filter(Boolean);
             return (
-              <Pressable
-                key={l.id}
-                onPress={() => onPick(l)}
-                accessibilityRole="button"
-                testID={`wizard-listing-${l.id}`}
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  paddingHorizontal: 16,
-                  paddingVertical: 12,
-                  borderRadius: radii.xl,
-                  borderWidth: 1,
-                  borderColor: pressed ? "rgba(18, 24, 38, 0.3)" : colors.line,
-                })}
-              >
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text size="sm" weight="medium">
-                    {l.name}
+              <Card key={l.id} onPress={() => onPick(l)} chevron={false} padded accessibilityLabel={`${l.name}, ${listingPrice(l)}`} testID={`wizard-listing-${l.id}`}>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 12, rowGap: 4 }}>
+                  <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 160, gap: 2 }}>
+                    <Text weight="bold">{l.name}</Text>
+                    {details.length > 0 ? <Text color="inkSoft">{details.join(" · ")}</Text> : null}
+                  </View>
+                  <Text size="lg" weight="bold" tabular>
+                    {listingPrice(l)}
                   </Text>
-                  {details.length > 0 ? (
-                    <Text size="xs" color="inkSoft" numberOfLines={1}>
-                      {details.join(" · ")}
-                    </Text>
-                  ) : null}
                 </View>
-                <Text size="sm" weight="semibold">
-                  {listingPrice(l)}
-                </Text>
-              </Pressable>
+              </Card>
             );
           })
         : null}
@@ -1108,49 +1260,61 @@ function VisitPriceHint({ service, hours, frequency, listing }: { service: Servi
           : `${formatMoney(perVisit)} per visit.`;
     if (perMonth > 0) text += ` That's roughly ${formatMoney(Math.round((perVisit * perMonth) / 10) * 10)} a month.`;
   }
-  return <InfoBox icon={Info}>{`${text} You pay your pro directly after each visit.`}</InfoBox>;
+  return <Notice tone="info">{`${text} You pay your pro directly after each visit.`}</Notice>;
 }
 
 // A step's heading, with the chosen service (and "Change") above it.
 function StepTitle({ tag, subtitle, children }: { tag: ReactNode; subtitle?: string; children: ReactNode }) {
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 8 }}>
       {tag}
       <Title subtitle={subtitle}>{children}</Title>
     </View>
   );
 }
 
+// "Step 2 of 6: Details" over a bar of six parts.
 function Progress({ step }: { step: number }) {
+  const label = `Step ${step + 1} of ${steps.length}: ${steps[step]}`;
   return (
-    <View style={{ gap: 8 }} accessibilityRole="progressbar" accessibilityLabel={`Step ${step + 1} of ${steps.length}: ${steps[step]}`}>
+    <View style={{ gap: 8 }} accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{ min: 1, max: steps.length, now: step + 1 }}>
+      <Text weight="bold" color="brand700">
+        {label}
+      </Text>
       <View style={{ flexDirection: "row", gap: 6 }}>
         {steps.map((s, i) => (
-          <View key={s} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= step ? colors.brand500 : colors.line }} />
+          <View key={s} style={{ flex: 1, height: 6, borderRadius: radii.full, backgroundColor: i <= step ? colors.brand600 : colors.line }} />
         ))}
       </View>
-      <Text size="xs" color="inkSoft">
-        Step {step + 1} of {steps.length} · <Text size="xs" weight="semibold">{steps[step]}</Text>
-      </Text>
     </View>
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({ label, first, onChange, testID, children }: { label: string; first?: boolean; onChange?: () => void; testID?: string; children: ReactNode }) {
   return (
-    <View style={{ flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: label === "Service" ? 0 : 1, borderTopColor: colors.line }}>
-      <Text size="sm" color="inkSoft" style={{ width: 72 }}>
-        {label}
-      </Text>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        {typeof children === "string" || Array.isArray(children) ? (
-          <Text size="sm" weight="medium">
-            {children}
-          </Text>
-        ) : (
-          children
-        )}
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: 8,
+        paddingLeft: 16,
+        paddingRight: onChange ? 4 : 16,
+        paddingVertical: 12,
+        borderTopWidth: first ? 0 : 1,
+        borderTopColor: colors.line,
+      }}
+    >
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text size="sm" color="inkSoft">
+          {label}
+        </Text>
+        {typeof children === "string" ? <Text weight="medium">{children}</Text> : children}
       </View>
+      {onChange ? (
+        <Button variant="ghost" size="sm" onPress={onChange} accessibilityLabel={`Change ${label.toLowerCase()}`} testID={testID}>
+          Change
+        </Button>
+      ) : null}
     </View>
   );
 }

@@ -1,23 +1,26 @@
 // "Find a pro", like the website's /pros: search by what and where,
 // browse by service, filter emergency call-outs and sort. The search lives
 // in the screen's params (q, service, loc, lat, lng, emergency, sort), so
-// links from other screens open a search the same way.
+// links from other screens open a search the same way. The header already
+// says "Find a pro", so the screen starts with the search. When nothing
+// matches it says so, and offers Ask for help, which reaches businesses as
+// they join.
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { MapPinOff, SearchX, Siren } from "lucide-react-native";
+import { MapPinOff, SearchX, ShieldCheck, Siren, Users } from "lucide-react-native";
 import { site } from "@shared/config";
 import { getService, offers, withDistance, type BusinessWithDistance } from "@shared/data";
 import { placeAt, suggestPlaces } from "@shared/places";
 import { closestServices, matchBusinesses, matchServices } from "@shared/search";
 import type { Business, Catalog, LocationValue, Service } from "@shared/types";
 import { ProCard } from "@/components/customer/pro-card";
-import { InfoBox, NotSetUpNotice, useCatalogGate, usePullToRefresh } from "@/components/customer/parts";
+import { NotSetUpNotice, useCatalogGate, usePullToRefresh } from "@/components/customer/parts";
 import { SearchBar, locationToSend } from "@/components/customer/search-bar";
-import { Button, Card, Chip, Chips, Notice, Screen, ServiceIcon, Text, Title, type ServiceSearchValue } from "@/components/ui";
+import { Button, Card, Chip, Chips, EmptyState, Notice, Screen, ServiceDisc, ServiceIcon, Text, type ServiceSearchValue } from "@/components/ui";
 import { useCatalog, useCatalogState } from "@/lib/catalog";
 import { findHref, param, proHref, readLocation, requestHref, searchParams, type ProsQuery } from "@/lib/routes";
-import { colors, radii } from "@/lib/theme";
+import { colors } from "@/lib/theme";
 
 const sorts = {
   recommended: "Recommended",
@@ -126,8 +129,15 @@ export default function FindScreen() {
   const countLine = `${rows.length} ${fallback ? "closest " : ""}${rows.length === 1 ? "pro" : "pros"}${forWhat}${placeName && !fallback ? ` near ${placeName}` : ""}`;
 
   return (
-    <Screen scrollRef={scroller} {...pull} testID="find">
-      <Title subtitle="Every business is checked by our team before it's listed.">{`Find a pro in ${site.city}`}</Title>
+    <Screen scrollRef={scroller} gap={20} {...pull} testID="find">
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+        <View style={{ paddingTop: 3 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <ShieldCheck size={20} color={colors.success} />
+        </View>
+        <Text color="inkSoft" style={{ flex: 1 }}>
+          {`Every business in ${site.city} is checked by our team before it's listed.`}
+        </Text>
+      </View>
       {gate ?? (
         <>
           {!catalog.configured ? <NotSetUpNotice /> : null}
@@ -139,21 +149,22 @@ export default function FindScreen() {
             <ServiceRow services={catalog.services} selected={service?.slug} onPick={(slug) => apply({ service: slug })} />
           ) : chips.length > 0 ? (
             <View style={{ gap: 8 }}>
-              <Text size="sm" color="inkSoft">
-                Showing results for
-              </Text>
+              <Text weight="bold">Showing results for</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                {chips.map((s) => (
-                  <Chip
-                    key={s.slug}
-                    selected={!service || service.slug === s.slug}
-                    multiple
-                    onPress={() => apply({ service: service?.slug === s.slug ? undefined : s.slug })}
-                    icon={<ServiceIcon icon={s.icon} size={16} color={!service || service.slug === s.slug ? colors.white : colors.inkSoft} />}
-                  >
-                    {s.name}
-                  </Chip>
-                ))}
+                {chips.map((s) => {
+                  const on = !service || service.slug === s.slug;
+                  return (
+                    <Chip
+                      key={s.slug}
+                      selected={on}
+                      multiple
+                      onPress={() => apply({ service: service?.slug === s.slug ? undefined : s.slug })}
+                      icon={on ? undefined : <ServiceIcon icon={s.icon} size={20} color={colors.inkSoft} />}
+                    >
+                      {s.name}
+                    </Chip>
+                  );
+                })}
               </View>
             </View>
           ) : null}
@@ -162,8 +173,8 @@ export default function FindScreen() {
             <NoMatch catalog={catalog} query={q} location={location} onPick={(slug) => apply({ q: undefined, service: slug })} />
           ) : (
             <>
-              <View style={{ gap: 12 }}>
-                <Text size="sm" color="inkSoft" accessibilityLiveRegion="polite" testID="find-count">
+              <View style={{ gap: 16 }}>
+                <Text size="lg" weight="bold" accessibilityLiveRegion="polite" testID="find-count">
                   {countLine}
                 </Text>
                 <Filters
@@ -171,51 +182,54 @@ export default function FindScreen() {
                   emergencyOffered={emergencyOffered}
                   sort={sort}
                   canSortByDistance={Boolean(point)}
+                  showSort={rows.length > 1}
                   onChange={apply}
                 />
               </View>
 
               {fallback && placeName ? (
-                <InfoBox icon={MapPinOff}>{`No one lists ${placeName} in their area yet. These are the closest.`}</InfoBox>
+                <Notice tone="info" icon={MapPinOff}>{`No one lists ${placeName} in their area yet. These are the closest.`}</Notice>
               ) : null}
 
-              {rows.map((r) => (
-                <ProCard key={r.business.slug} business={r.business} km={r.km} />
-              ))}
-
-              {rows.length === 0 ? (
-                <View style={{ gap: 4, alignItems: "center", borderRadius: radii["3xl"], borderWidth: 1, borderStyle: "dashed", borderColor: colors.line, padding: 24 }}>
-                  <Text weight="semibold" align="center">
-                    {all.length ? "No pros match those filters yet." : "No pros are listed yet."}
-                  </Text>
-                  <Text size="sm" color="inkSoft" align="center">
-                    Post your job anyway. It goes to every pro who covers your area, including new ones as they join.
-                  </Text>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8, marginTop: 12 }}>
-                    {emergency ? (
-                      <Button size="sm" variant="secondary" onPress={() => apply({ emergency: false })}>
-                        Show all pros
-                      </Button>
-                    ) : null}
-                    <Button
-                      size="sm"
-                      testID="find-post-job"
-                      onPress={() =>
-                        router.push(
-                          requestHref({
-                            service: inView.length === 1 ? inView[0].slug : undefined,
-                            q: q || undefined,
-                            location,
-                            urgency: emergency ? "emergency" : undefined,
-                          }),
-                        )
-                      }
-                    >
-                      Post a job
-                    </Button>
-                  </View>
+              {rows.length > 0 ? (
+                <View style={{ gap: 12 }}>
+                  {rows.map((r) => (
+                    <ProCard key={r.business.slug} business={r.business} km={r.km} />
+                  ))}
                 </View>
-              ) : null}
+              ) : (
+                <EmptyState
+                  icon={Users}
+                  title={all.length ? "No pros match that yet" : "No pros are listed yet"}
+                  message="Ask for help anyway. Your request goes to every business that covers your area, including new ones as they join."
+                  testID="find-empty"
+                  action={
+                    <View style={{ gap: 8, alignItems: "center" }}>
+                      <Button
+                        size="lg"
+                        testID="find-post-job"
+                        onPress={() =>
+                          router.push(
+                            requestHref({
+                              service: inView.length === 1 ? inView[0].slug : undefined,
+                              q: q || undefined,
+                              location,
+                              urgency: emergency ? "emergency" : undefined,
+                            }),
+                          )
+                        }
+                      >
+                        Ask for help
+                      </Button>
+                      {emergency ? (
+                        <Button variant="secondary" onPress={() => apply({ emergency: false })} testID="find-show-all">
+                          Show all pros
+                        </Button>
+                      ) : null}
+                    </View>
+                  }
+                />
+              )}
             </>
           )}
         </>
@@ -283,43 +297,48 @@ function FindSearchBar({
   return <SearchBar what={what} where={where} onWhatChange={setWhat} onWhereChange={setWhere} onSearch={go} submitOnPick testID="find-search" />;
 }
 
-// The emergency filter and the order. They show the new value straight
-// away, while the params (which drive the results) catch up.
+// The emergency filter and the order, as chips with the one selected look.
+// They show the new value straight away, while the params (which drive the
+// results) catch up.
 function Filters({
   emergency,
   emergencyOffered,
   sort,
   canSortByDistance,
+  showSort,
   onChange,
 }: {
   emergency: boolean;
   emergencyOffered: boolean;
   sort: Sort;
   canSortByDistance: boolean;
+  // Sorting only helps with two results or more.
+  showSort: boolean;
   onChange: (patch: ProsQuery) => void;
 }) {
   const options = (Object.keys(sorts) as Sort[]).filter((value) => value !== "nearest" || canSortByDistance);
+  if (!emergencyOffered && !showSort) return null;
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: 16 }}>
       {emergencyOffered ? (
-        <View style={{ flexDirection: "row" }}>
-          <Chip
-            selected={emergency}
-            multiple
-            onPress={() => onChange({ emergency: !emergency })}
-            icon={<Siren size={16} color={emergency ? colors.white : colors.red600} />}
-          >
-            Emergency call-outs
-          </Chip>
+        <View style={{ gap: 8 }}>
+          <Text weight="bold">Show</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+            <Chip selected={emergency} multiple onPress={() => onChange({ emergency: !emergency })} icon={emergency ? undefined : <Siren size={20} color={colors.danger} />}>
+              Only emergency call-outs
+            </Chip>
+          </View>
         </View>
       ) : null}
-      <Chips
-        label="Sort by"
-        options={options.map((value) => ({ value, label: sorts[value] }))}
-        value={sort}
-        onChange={(value) => value && onChange({ sort: value === "recommended" ? undefined : value })}
-        required
-      />
+      {showSort ? (
+        <Chips
+          label="Sort by"
+          options={options.map((value) => ({ value, label: sorts[value] }))}
+          value={sort}
+          onChange={(value) => value && onChange({ sort: value === "recommended" ? undefined : value })}
+          required
+        />
+      ) : null}
     </View>
   );
 }
@@ -339,36 +358,40 @@ function ServiceRow({ services, selected, onPick }: { services: Service[]; selec
   useEffect(reveal, [selected, width]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <ScrollView
-      ref={scroller}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      accessibilityLabel="Services"
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={{ marginHorizontal: -16 }}
-      contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
-    >
-      <Chip selected={!selected} onPress={() => onPick(undefined)}>
-        All services
-      </Chip>
-      {services.map((s) => (
-        <View
-          key={s.slug}
-          onLayout={(e) => {
-            positions.current.set(s.slug, { x: e.nativeEvent.layout.x, width: e.nativeEvent.layout.width });
-            if (s.slug === selected) reveal();
-          }}
-        >
-          <Chip
-            selected={selected === s.slug}
-            onPress={() => onPick(selected === s.slug ? undefined : s.slug)}
-            icon={<ServiceIcon icon={s.icon} size={16} color={selected === s.slug ? colors.white : colors.inkSoft} />}
+    <View style={{ gap: 8 }}>
+      <Text weight="bold">Services</Text>
+      <ScrollView
+        ref={scroller}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        accessibilityLabel="Services"
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        style={{ marginHorizontal: -16 }}
+        // Room for the focus ring above and below.
+        contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 6, gap: 8 }}
+      >
+        <Chip selected={!selected} onPress={() => onPick(undefined)}>
+          All services
+        </Chip>
+        {services.map((s) => (
+          <View
+            key={s.slug}
+            onLayout={(e) => {
+              positions.current.set(s.slug, { x: e.nativeEvent.layout.x, width: e.nativeEvent.layout.width });
+              if (s.slug === selected) reveal();
+            }}
           >
-            {s.name}
-          </Chip>
-        </View>
-      ))}
-    </ScrollView>
+            <Chip
+              selected={selected === s.slug}
+              onPress={() => onPick(selected === s.slug ? undefined : s.slug)}
+              icon={selected === s.slug ? undefined : <ServiceIcon icon={s.icon} size={20} color={colors.inkSoft} />}
+            >
+              {s.name}
+            </Chip>
+          </View>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -376,12 +399,12 @@ function UnknownPlace({ label, onPick }: { label: string; onPick: (location: Loc
   const suggestions = suggestPlaces(label, 3);
   return (
     <Notice tone="warning" icon={MapPinOff}>
-      <Text size="sm" style={{ color: colors.amber900 }}>
+      <Text>
         We couldn&apos;t find “{label}”, so these pros aren&apos;t filtered by distance.
         {suggestions.length > 0 ? " Did you mean:" : ""}
       </Text>
       {suggestions.length > 0 ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
           {suggestions.map((p) => (
             <Button key={p.name} size="sm" variant="secondary" onPress={() => onPick({ label: p.name, lat: p.lat, lng: p.lng })}>
               {p.name}
@@ -406,37 +429,35 @@ function NoMatch({
 }) {
   const closest = closestServices(catalog, query, 6);
   return (
-    <View style={{ gap: 12, borderRadius: radii["3xl"], borderWidth: 1, borderStyle: "dashed", borderColor: colors.line, padding: 20 }} testID="find-no-match">
-      <View style={{ alignItems: "center", gap: 6 }}>
-        <SearchX size={32} color={colors.inkSoft} />
-        <Text size="lg" weight="semibold" align="center" accessibilityRole="header">
-          We couldn&apos;t find “{query}”
-        </Text>
-        <Text size="sm" color="inkSoft" align="center">
-          {closest.close ? "These are the closest services on LekkerFix." : "These are the services people ask for most."}
-        </Text>
-      </View>
+    <View style={{ gap: 12 }} testID="find-no-match">
+      <EmptyState
+        icon={SearchX}
+        title={`We couldn't find “${query}”`}
+        message={
+          closest.close
+            ? "These are the closest services on LekkerFix. Tap one to see its pros."
+            : "These are the services people ask for most. Tap one to see its pros."
+        }
+      />
       {closest.list.map((s) => (
-        <Card key={s.slug} onPress={() => onPick(s.slug)} padded={false} style={{ padding: 12 }}>
+        <Card key={s.slug} onPress={() => onPick(s.slug)} accessibilityLabel={`${s.name}. ${s.blurb}`} testID={`find-closest-${s.slug}`}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View style={{ width: 40, height: 40, borderRadius: radii.xl, backgroundColor: colors.canvas, alignItems: "center", justifyContent: "center" }}>
-              <ServiceIcon icon={s.icon} size={20} />
-            </View>
+            <ServiceDisc icon={s.icon} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text weight="medium">{s.name}</Text>
-              <Text size="xs" color="inkSoft" numberOfLines={1}>
-                {s.blurb}
+              <Text size="lg" weight="bold">
+                {s.name}
               </Text>
+              <Text color="inkSoft">{s.blurb}</Text>
             </View>
           </View>
         </Card>
       ))}
-      <Text size="sm" color="inkSoft" align="center" style={{ marginTop: 8 }}>
-        Not in the list? Post it anyway and local pros who take on odd jobs will reply.
-      </Text>
-      <Button onPress={() => router.push(requestHref({ q: query, location }))} style={{ alignSelf: "center" }}>
-        Post a job anyway
-      </Button>
+      <Card tone="sand" style={{ gap: 12, marginTop: 8 }}>
+        <Text>Not in the list? Ask for help anyway, and local businesses who take on odd jobs will reply.</Text>
+        <Button size="lg" fullWidth onPress={() => router.push(requestHref({ q: query, location }))} testID="find-ask-anyway">
+          Ask for help
+        </Button>
+      </Card>
     </View>
   );
 }
