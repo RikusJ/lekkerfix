@@ -5,7 +5,7 @@ import { Pressable, Switch, TextInput, View, type ScrollView, type StyleProp, ty
 import { useNavigation } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { site } from "@shared/config";
-import { Button, Chips, Field, FocusRing, Heading, Notice, Text, confirm, focusOutline, inputBox, useFocusRing } from "@/components/ui";
+import { Button, Chips, Field, FocusRing, Heading, Notice, Text, confirm, focusOutline, inputBox, scrollToView, useFocusRing } from "@/components/ui";
 import { colors, radii, touchTarget, type as typeScale } from "@/lib/theme";
 
 // A whole-Rand amount with the currency in front (the website's MoneyInput).
@@ -276,20 +276,10 @@ export function useFormFocus(scrollRef?: RefObject<ScrollView | null>) {
 
   const show = useCallback(
     (key: string) => {
-      const view = views.current.get(key);
-      // getInnerViewRef is on every ScrollView (native and web) but missing
-      // from React Native's older typings.
-      const content = (scroll.current as unknown as { getInnerViewRef?: () => View | null } | null)?.getInnerViewRef?.();
       // After the error messages have rendered, so the place is right.
       setTimeout(() => {
         inputs.current.get(key)?.focus();
-        if (view && content) {
-          view.measureLayout(
-            content,
-            (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - 24), animated: true }),
-            () => {},
-          );
-        }
+        scrollToView(scroll.current, views.current.get(key) ?? null);
       }, 50);
     },
     [scroll],

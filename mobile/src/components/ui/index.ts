@@ -12,7 +12,7 @@ export { Chip, Chips, Choice, type ChipOption } from "./chips";
 export { ChoiceRow } from "./choice-row";
 export { confirm, showMessage } from "./confirm";
 export { Field, FieldError, FocusRing, inputBox } from "./field";
-export { focusOutline, useFocusRing, useLargeText } from "./focus";
+export { focusOutline, scrollToView, useFocusRing, useLargeText } from "./focus";
 export { HeaderBack } from "./header-back";
 export { LocationField } from "./location-field";
 export { Logo } from "./logo";

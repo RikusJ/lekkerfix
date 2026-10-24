@@ -91,7 +91,8 @@ export function ServiceTiles({
                 {s.name}
                 {on ? null : (
                   <Text weight="bold" color="brand700">
-                    {" ›"}
+                    {/* A no-break space keeps the "›" with the last word. */}
+                    {"\u00a0›"}
                   </Text>
                 )}
               </Text>

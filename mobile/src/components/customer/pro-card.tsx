@@ -11,8 +11,9 @@ import { proHref } from "@/lib/routes";
 import { colors } from "@/lib/theme";
 import { IconLine } from "./parts";
 
+// Mid-sentence: "Rondebosch, under 1 km away".
 export function formatKm(km: number) {
-  if (km < 1) return "Under 1 km";
+  if (km < 1) return "under 1 km";
   return `${km < 10 ? km.toFixed(1).replace(/\.0$/, "") : Math.round(km)} km`;
 }
 
