@@ -146,9 +146,9 @@ export function homeFor(account: Pick<Account, "role" | "kind">) {
 }
 
 // Only same-site paths, so a crafted link can't send someone elsewhere
-// after they sign in.
+// after they sign in. Browsers drop tabs and newlines from URLs, so
+// "/\t/evil.example" would become "//evil.example": refuse control
+// characters and backslashes anywhere, not just at the start.
 export function safeNext(next: unknown, fallback: string) {
-  return typeof next === "string" && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")
-    ? next
-    : fallback;
+  return typeof next === "string" && /^\/(?![/\\])[^\x00-\x1f\x7f\\]*$/.test(next) ? next : fallback;
 }
