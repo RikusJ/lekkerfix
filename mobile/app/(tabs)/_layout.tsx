@@ -108,7 +108,10 @@ export default function TabsLayout() {
       }),
     [sizeKey],
   );
-  const seen = measured.key === sizeKey ? Object.values(measured.lines) : [];
+  // Only the labels showing now: the 4th tab's old label ("Account" before
+  // logging in) no longer counts.
+  const titles = ["Home", "Find a pro", "My requests", fourth.title];
+  const seen = measured.key === sizeKey ? titles.flatMap((t) => measured.lines[t] ?? []) : [];
   const labelLines = seen.length ? Math.max(...seen) : guess;
   const barHeight = Math.max(76, Math.ceil(20 + PILL.height + 4 + labelLines * LABEL_LINE_HEIGHT * labelScale));
   return (
