@@ -3,18 +3,33 @@
 // and changing it, as on the website. It checks for news while it's on
 // screen: every 20 seconds at first, then every minute, without the photos
 // (they never change), to go easy on mobile data.
+//
+// The page leads with how the request stands, then what was asked for,
+// then how to keep it: a signed-in customer's request is saved to their
+// account (keeping it on this phone saves it there too); a guest keeps it
+// on this phone or by its link, and is offered a free account.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, View } from "react-native";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SearchX } from "lucide-react-native";
 import { getService } from "@shared/data";
 import { quotePrice } from "@shared/prices";
 import type { CustomerJob } from "@shared/types";
-import { Booked, Cancelled, Offers, SaveLink, Summary, type JobQuote } from "@/components/customer/job-view";
+import { Booked, Cancelled, JobHeader, KeepRequest, Offers, Summary, type JobQuote, type KeepState } from "@/components/customer/job-view";
+import { firstName } from "@/components/customer/parts";
 import { Button, EmptyState, ErrorView, LoadingView, Notice, Screen, confirm } from "@/components/ui";
 import { ApiError, api, errorMessage } from "@/lib/api";
+import { isCustomer, useAuth } from "@/lib/auth";
 import { useCatalog } from "@/lib/catalog";
-import { addMyRequest, rememberJob, removeMyRequest, updateMyRequest, useMyRequests } from "@/lib/my-requests";
+import {
+  addMyRequest,
+  rememberJob,
+  removeMyRequest,
+  syncAccountRequests,
+  updateMyRequest,
+  useAccountRequests,
+  useMyRequests,
+} from "@/lib/my-requests";
 import { param, requestHref } from "@/lib/routes";
 
 // How often a request on screen checks for new quotes: every 20 seconds,
@@ -31,17 +46,16 @@ function signature(job: CustomerJob) {
   return JSON.stringify({ ...job, photos: job.photos.length });
 }
 
-function firstName(name: string) {
-  return name.trim().split(/\s+/)[0] ?? name;
-}
-
 export default function JobScreen() {
   const params = useLocalSearchParams();
   const id = param(params.id);
   const fresh = param(params.new) === "1";
   const catalog = useCatalog();
   const { requests } = useMyRequests();
-  const saved = requests.some((r) => r.id === id);
+  const onPhone = requests.some((r) => r.id === id);
+  const { session, account } = useAuth();
+  const customer = isCustomer(account);
+  const accountRequests = useAccountRequests();
 
   const [job, setJob] = useState<CustomerJob | null>(null);
   // Why the first load failed.
@@ -52,6 +66,8 @@ export default function JobScreen() {
   const [pending, setPending] = useState(false);
   const [accepting, setAccepting] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const shown = useRef<CustomerJob | null>(null);
   // Every load and change is numbered, so an answer to an older one (a
   // check still on its way when "Yes, book" was answered) can't undo a
@@ -61,6 +77,12 @@ export default function JobScreen() {
   // When the request last changed (or the screen opened) and was last checked.
   const changedAt = useRef(Date.now());
   const checkedAt = useRef(0);
+
+  // A signed-in customer's account list says whether this request is in
+  // it; loading it also saves this phone's requests to the account.
+  useEffect(() => {
+    if (customer && accountRequests === null) syncAccountRequests().catch(() => {});
+  }, [customer, accountRequests]);
 
   const show = useCallback((next: CustomerJob, seq: number) => {
     if (seq < applied.current) return;
@@ -169,7 +191,7 @@ export default function JobScreen() {
   async function cancel() {
     const ok = await confirm({
       title: "Cancel this request?",
-      message: "Pros can no longer see it or send quotes.",
+      message: "Businesses can no longer see it or send quotes. This can't be undone.",
       confirmText: "Yes, cancel it",
       cancelText: "Keep it",
       destructive: true,
@@ -177,10 +199,42 @@ export default function JobScreen() {
     if (ok) await act(() => api.cancelRequest(id));
   }
 
+  async function removeFromPhone() {
+    const ok = await confirm({
+      title: "Remove from My requests on this phone?",
+      message: "The request isn't cancelled. You can add it back with its link.",
+      confirmText: "Remove",
+      destructive: true,
+    });
+    if (!ok) return;
+    await removeMyRequest(id);
+    if (router.canGoBack()) router.back();
+  }
+
+  function keep(saved: CustomerJob) {
+    return addMyRequest({ id: saved.id, title: saved.title, service: saved.service, createdAt: saved.createdAt });
+  }
+
+  // Keeps it on this phone and saves it to the signed-in customer's account
+  // (the phone's requests are saved to the account when it syncs).
+  async function saveToAccount(saved: CustomerJob) {
+    setSaveError(null);
+    setSaving(true);
+    try {
+      await keep(saved);
+      const { requests } = await syncAccountRequests();
+      if (!requests.some((r) => r.id === saved.id)) setSaveError("This request is saved to another account.");
+    } catch (e) {
+      setSaveError(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (!job) {
     const missing = loadError instanceof ApiError && loadError.status === 404;
     return (
-      <Screen scroll={!loadError || missing} background="canvas">
+      <Screen scroll={!loadError || missing}>
         <Stack.Screen options={{ title: "Your request" }} />
         {!loadError ? (
           <LoadingView />
@@ -190,14 +244,16 @@ export default function JobScreen() {
             title="We can't find that request"
             message="Check that the link is complete. It's the one shown when you sent your request."
             action={
-              <>
-                <Button onPress={() => router.replace(requestHref())}>Start a new request</Button>
-                {saved ? (
-                  <Button variant="ghost" onPress={() => void removeMyRequest(id).then(() => router.back())} style={{ marginTop: 8, alignSelf: "center" }}>
+              <View style={{ gap: 8, alignItems: "center" }}>
+                <Button size="lg" onPress={() => router.replace(requestHref())} testID="job-missing-ask">
+                  Ask for help
+                </Button>
+                {onPhone ? (
+                  <Button variant="ghost" onPress={() => void removeMyRequest(id).then(() => router.back())} testID="job-missing-remove">
                     Remove it from My requests
                   </Button>
                 ) : null}
-              </>
+              </View>
             }
           />
         ) : (
@@ -209,18 +265,14 @@ export default function JobScreen() {
 
   const service = getService(catalog, job.service);
   const acceptedQuote = job.quotes.find((q) => q.status === "accepted");
+  const inAccount = accountRequests?.some((r) => r.id === job.id) ?? false;
+  const keepState: KeepState = !session ? "guest" : customer && accountRequests ? (inAccount ? "yours" : "can-save") : null;
 
   return (
-    <Screen background="canvas" refreshing={refreshing} onRefresh={pull} testID="job">
+    <Screen refreshing={refreshing} onRefresh={pull} gap={28} testID="job">
       <Stack.Screen options={{ title: `Request #${job.number}` }} />
       {stale ? <Notice tone="warning">{stale}</Notice> : null}
-      <SaveLink
-        job={job}
-        fresh={fresh}
-        saved={saved}
-        onSave={() => void addMyRequest({ id: job.id, title: job.title, service: job.service, createdAt: job.createdAt })}
-      />
-      <Summary job={job} service={service} />
+      <JobHeader job={job} service={service} fresh={fresh} />
       {job.status === "open" ? (
         <Offers
           job={job}
@@ -230,12 +282,36 @@ export default function JobScreen() {
           error={actionError}
           onAccept={(q) => void accept(q)}
           onAskEveryone={() => void act(() => api.askEveryone(id))}
-          onCancel={() => void cancel()}
         />
       ) : null}
       {job.status !== "open" && actionError ? <Notice tone="error">{actionError}</Notice> : null}
       {(job.status === "booked" || job.status === "done") && acceptedQuote ? <Booked job={job} service={service} quote={acceptedQuote} /> : null}
       {job.status === "cancelled" ? <Cancelled /> : null}
+      <Summary job={job} service={service} />
+      <KeepRequest
+        job={job}
+        fresh={fresh}
+        onPhone={onPhone}
+        state={keepState}
+        saving={saving}
+        saveError={saveError}
+        onKeep={() => void (customer ? saveToAccount(job) : keep(job))}
+        onSaveToAccount={() => void saveToAccount(job)}
+      />
+      {job.status === "open" || (onPhone && !inAccount) ? (
+        <View style={{ gap: 4, alignItems: "center" }}>
+          {job.status === "open" ? (
+            <Button variant="ghost" onPress={() => void cancel()} disabled={pending} testID="job-cancel">
+              Cancel request
+            </Button>
+          ) : null}
+          {onPhone && !inAccount ? (
+            <Button variant="ghost" onPress={() => void removeFromPhone()} testID="job-remove">
+              Remove from My requests on this phone
+            </Button>
+          ) : null}
+        </View>
+      ) : null}
     </Screen>
   );
 }
