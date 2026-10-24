@@ -77,7 +77,8 @@ export default function CustomerSignupScreen() {
         password: values.password,
       });
       if (!result.signedIn) {
-        setDone({ kind: "confirm", email: result.email });
+        // logIn: the account was made, but logging in straight away didn't work.
+        setDone(result.logIn ? { kind: "log-in" } : { kind: "confirm", email: result.email });
         setBusy(false);
         return;
       }
@@ -85,11 +86,6 @@ export default function CustomerSignupScreen() {
       router.dismissTo("/requests?welcome=1");
     } catch (e) {
       setBusy(false);
-      // The account was made, but logging in straight away didn't work.
-      if (e instanceof ApiError && e.status === 401) {
-        setDone({ kind: "log-in" });
-        return;
-      }
       const fields = fieldErrors(e) as Errors;
       setErrors(fields);
       setError({ message: errorMessage(e), taken: e instanceof ApiError && e.status === 409 });

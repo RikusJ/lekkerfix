@@ -30,9 +30,12 @@ export function isCustomer(account: Pick<Account, "role" | "kind"> | null | unde
 }
 
 // What useAuth().signUpCustomer() resolves to. signedIn is false when the
-// email must be confirmed first (show "Check your email"). Signed in, the
-// account is null only when it couldn't be loaded yet (see accountError).
-export type CustomerSignUpResult = { email: string; signedIn: boolean; account: Account | null };
+// email must be confirmed first (show "Check your email"), or, with logIn
+// true, when the account was made but logging in straight away failed
+// (offline, or the session was refused): show "Your account is ready. Log
+// in to continue." instead. Signed in, the account is null only when it
+// couldn't be loaded yet (see accountError).
+export type CustomerSignUpResult = { email: string; signedIn: boolean; account: Account | null; logIn?: boolean };
 
 type AuthValue = {
   session: Session | null;
@@ -192,7 +195,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (input: Omit<CustomerSignupInput, "claim">): Promise<CustomerSignUpResult> => {
       const result = await api.signUpCustomer({ ...input, claim: await phoneRequestIds() });
       if (!result.session) return { email: result.email, signedIn: false, account: null };
-      const signedIn = await setSessionFromTokens(result.session);
+      // The account exists from here on, so a failure to log in is not a
+      // failed sign-up: trying again would only answer 409.
+      let signedIn: Account | null;
+      try {
+        signedIn = await setSessionFromTokens(result.session);
+      } catch {
+        return { email: result.email, signedIn: false, account: null, logIn: true };
+      }
       return { email: result.email, signedIn: true, account: await claimPhoneRequests(signedIn) };
     },
     [setSessionFromTokens, claimPhoneRequests],

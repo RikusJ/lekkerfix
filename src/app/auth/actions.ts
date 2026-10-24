@@ -4,10 +4,11 @@ import { refresh, updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { site } from "@/lib/config";
-import { ADMIN_NOT_DELETABLE, deleteOwnAccount, getAccount, homeFor, requireCustomer, safeNext } from "@/lib/server/auth";
+import { ADMIN_NOT_DELETABLE, deleteOwnAccount, getAccount, homeFor, isCustomer, requireCustomer, safeNext } from "@/lib/server/auth";
 import { CATALOG_TAG } from "@/lib/server/catalog";
 import { readCustomerDetails, saveCustomerDetails } from "@/lib/server/customers";
 import { EMAIL, text, typedValues, type FormState } from "@/lib/server/form";
+import { claimPendingRequests, rememberPendingClaim } from "@/lib/server/pending-claim";
 import { MIN_PASSWORD, signUpCustomer as createCustomerAccount, signUpWithBusiness } from "@/lib/server/signup";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createUserClient } from "@/lib/supabase/server";
@@ -45,10 +46,13 @@ export async function logIn(_: FormState, form: FormData): Promise<FormState> {
   // One log in for everyone: admins land on /admin, customers on their
   // requests and businesses on their dashboard, unless a page sent them here.
   const { data: profile } = await supabase.from("profiles").select("role, account_type").eq("id", data.user.id).maybeSingle();
-  const home = homeFor({
+  const signedIn = {
     role: profile?.role === "admin" ? "admin" : "user",
     kind: profile?.account_type === "customer" ? "customer" : "business",
-  });
+  } as const;
+  // A request they asked to save when they signed up in this browser.
+  await claimPendingRequests(data.user.id, () => isCustomer(signedIn));
+  const home = homeFor(signedIn);
   redirect(safeNext(form.get("next"), home));
 }
 
@@ -69,7 +73,9 @@ export async function signUpBusiness(_: FormState, form: FormData): Promise<Form
 
 // A customer account, from /signup/customer. The same sign-up runs for the
 // app's API, in src/lib/server/signup.ts. A hidden "claim" field (from
-// /signup/customer?job=<id>) saves that request to the new account.
+// /signup/customer?job=<id>) saves that request to the new account: straight
+// away when signing up signs them in, otherwise once the email is confirmed
+// or they log in, in this browser (src/lib/server/pending-claim.ts).
 export async function signUpCustomer(_: FormState, form: FormData): Promise<FormState> {
   if (!isSupabaseConfigured()) return { error: NOT_SET_UP };
   const email = text(form, "email", 200).toLowerCase();
@@ -77,13 +83,11 @@ export async function signUpCustomer(_: FormState, form: FormData): Promise<Form
   const values = typedValues(form);
 
   const supabase = await createUserClient();
-  const result = await createCustomerAccount(
-    supabase,
-    form,
-    `${await origin()}/auth/callback?next=/my-requests`,
-    form.getAll("claim"),
-  );
+  const site = await origin();
+  const claim = form.getAll("claim");
+  const result = await createCustomerAccount(supabase, form, `${site}/auth/callback?next=/my-requests`, claim);
   if ("error" in result) return { error: result.error, fields: result.fields, values };
+  if (!result.session) await rememberPendingClaim(result.userId, claim, site.startsWith("https://"));
 
   if (result.session) redirect("/my-requests?welcome=1");
   redirect(`/signup/check-email?email=${encodeURIComponent(email)}&kind=customer`);

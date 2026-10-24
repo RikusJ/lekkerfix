@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { connection } from "next/server";
 import { ArrowRight, Inbox, PartyPopper } from "lucide-react";
 import { CustomerShell } from "@/components/customer-shell";
 import { DashboardHeading, DashboardLoading } from "@/components/dashboard-shell";
@@ -39,9 +38,6 @@ export default function MyRequestsPage(props: PageProps<"/my-requests">) {
 }
 
 async function Requests({ searchParams }: Pick<PageProps<"/my-requests">, "searchParams">) {
-  // The session read checks the token's expiry against the clock, so this
-  // part waits for the request instead of being prerendered.
-  await connection();
   const account = await requireCustomer("/my-requests");
   const [{ welcome }, catalog] = await Promise.all([searchParams, getCatalog()]);
   let requests: RequestListItem[] | null = null;

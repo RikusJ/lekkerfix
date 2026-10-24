@@ -33,7 +33,12 @@ let snapshot: Snapshot = { requests: [], loading: true };
 const listeners = new Set<() => void>();
 let loaded: Promise<void> | null = null;
 
+// Counts changes to the phone's list, so a sync that read an older list
+// isn't taken as up to date (see syncAccountRequests).
+let phoneChanges = 0;
+
 function emit(requests: MyRequest[]) {
+  phoneChanges++;
   snapshot = { requests, loading: false };
   for (const listener of listeners) listener();
 }
@@ -118,7 +123,17 @@ let accountRequests: RequestListItem[] | null = null;
 const accountListeners = new Set<() => void>();
 // Bumped on sign-out, so an answer for the previous account is dropped.
 let generation = 0;
-let syncing: { generation: number; promise: Promise<{ requests: RequestListItem[]; added: number }> } | null = null;
+type Synced = { requests: RequestListItem[]; added: number };
+let syncing: { generation: number; phoneChanges: number; promise: Promise<Synced> } | null = null;
+// Account syncs and saves run one after another, so an older answer never
+// replaces a newer list.
+let queue: Promise<unknown> = Promise.resolve();
+
+function inTurn<T>(task: () => Promise<T>) {
+  const run = queue.then(task);
+  queue = run.catch(() => {});
+  return run;
+}
 
 function emitAccount(requests: RequestListItem[] | null) {
   accountRequests = requests;
@@ -133,11 +148,14 @@ export async function phoneRequestIds() {
 // For a signed-in customer only: saves this phone's requests that aren't in
 // the account yet to it, then keeps the account's list (newest first) for
 // useAccountRequests(). `added` says how many were saved just now. Requests
-// in someone else's account are skipped. Throws an ApiError.
+// in someone else's account are skipped. Throws an ApiError. Calls made
+// while a sync runs share it, unless the phone's list changed since it
+// started (addMyRequest): then a new sync runs after it.
 export function syncAccountRequests() {
-  if (syncing?.generation === generation) return syncing.promise;
+  if (syncing && syncing.generation === generation && syncing.phoneChanges === phoneChanges) return syncing.promise;
   const mine = generation;
-  const promise = (async () => {
+  const promise = inTurn(async (): Promise<Synced> => {
+    if (mine !== generation) return { requests: [], added: 0 };
     const known = new Set((accountRequests ?? []).map((r) => r.id));
     const local = (await getMyRequests())
       .map((r) => r.id)
@@ -146,11 +164,24 @@ export function syncAccountRequests() {
     const answer = local.length ? await api.claimRequests(local) : { ...(await api.getAccountRequests()), added: 0 };
     if (mine === generation) emitAccount(answer.requests);
     return { requests: answer.requests, added: answer.added };
-  })().finally(() => {
+  }).finally(() => {
     if (syncing?.promise === promise) syncing = null;
   });
-  syncing = { generation: mine, promise };
+  syncing = { generation: mine, phoneChanges, promise };
   return promise;
+}
+
+// For a signed-in customer only: saves these requests (at most MAX_CLAIM)
+// to the account, like api.claimRequests, and keeps the account's updated
+// list for useAccountRequests(). Use it for the request screen's save and
+// "add from a link". Throws an ApiError.
+export function claimToAccount(ids: string[]) {
+  const mine = generation;
+  return inTurn(async () => {
+    const answer = await api.claimRequests(ids.slice(0, MAX_CLAIM));
+    if (mine === generation) emitAccount(answer.requests);
+    return answer;
+  });
 }
 
 // Forgets the account's list, when the phone signs out. The phone's own

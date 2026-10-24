@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSecretClient, createTokenClient, createUserClient } from "@/lib/supabase/server";
@@ -53,8 +54,11 @@ async function readAccount(supabase: SupabaseClient, id: string, claimedEmail: u
 
 // The signed-in person, their role, kind of account and business (or saved
 // details, for a customer), read once per request. Reads the session cookie,
-// so call it inside <Suspense>.
+// so call it inside <Suspense>. The session read checks the token's expiry
+// against the clock, so it waits for the request (connection()) instead of
+// being prerendered; pages calling it need no connection() of their own.
 export const getAccount = cache(async (): Promise<Account | null> => {
+  await connection();
   if (!isSupabaseConfigured()) return null;
   const supabase = await createUserClient();
   const { data } = await supabase.auth.getClaims();

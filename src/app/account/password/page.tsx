@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { connection } from "next/server";
 import { AuthShell, FormSkeleton } from "@/components/auth-shell";
 import { requireAccount } from "@/lib/server/auth";
 import { PasswordForm } from "./password-form";
@@ -31,9 +30,6 @@ export default function NewPasswordPage() {
 }
 
 async function SignedIn() {
-  // The session read checks the token's expiry against the clock, so this
-  // part waits for the request instead of being prerendered.
-  await connection();
   const account = await requireAccount("/account/password");
   return <PasswordForm email={account.email} />;
 }
