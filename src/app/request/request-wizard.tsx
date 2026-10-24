@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Camera, Check, Info, MapPin, Siren, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, ChevronRight, CircleAlert, Info, MapPin, Send, Siren, X } from "lucide-react";
 import type { RequestInput } from "@/lib/api/contract";
 import {
   businessOf,
@@ -37,14 +37,18 @@ import { getPlace, locationFromText, placeAt, resolvePlace } from "@/lib/places"
 import { listingPrice } from "@/lib/prices";
 import { matchServices } from "@/lib/search";
 import { readLocation } from "@/lib/urls";
-import type { LocationValue, Urgency, VisitFrequency } from "@/lib/types";
+import type { CustomerPrefill, LocationValue, Urgency, VisitFrequency } from "@/lib/types";
 import { useCatalog } from "@/components/catalog-provider";
-import { ServiceIcon } from "@/components/service-icon";
+import { Field, FormMessage } from "@/components/form";
+import { ServiceIcon, ServiceIconDisc } from "@/components/service-icon";
 import { ServiceSearch, type ServiceSearchValue } from "@/components/service-search";
 import { LocationInput } from "@/components/location-input";
+import { Button, Chip, Notice, TrustLine } from "@/components/ui";
 import { submitRequest } from "./actions";
 
+// One question per step. Each step's Continue button names the next one.
 const steps = ["Service", "Details", "When", "Where", "Check"] as const;
+const CHECK = steps.length - 1;
 
 type Draft = {
   service: string;
@@ -64,6 +68,19 @@ type Draft = {
   phone: string;
   preferredPro?: string; // business slug
 };
+
+// What a step can be missing, and the id of the box to fix it in. The
+// order is the order on screen, so focus goes to the first problem.
+const fieldIds = {
+  service: "request-what",
+  details: "request-details",
+  date: "request-date",
+  where: "request-where",
+  address: "request-address",
+  name: "request-name",
+  phone: "request-phone",
+} as const;
+type Problems = Partial<Record<keyof typeof fieldIds, string>>;
 
 // What the "Tell the pro more" box asks for, per service where it helps.
 const detailHints: Record<string, string> = {
@@ -90,9 +107,17 @@ const bookingHints = {
   quote: "Rough sizes, what you have in mind, and anything that makes access tricky.",
 };
 
+const detailExamples = {
+  callout: "For example: water drips from under the kitchen sink",
+  visit: "For example: 2 bedrooms, 1 bathroom and a friendly dog",
+  quote: "For example: paint two bedrooms, about 4 by 4 metres each",
+};
+
+const MAX_PHOTOS = 6;
+
 const photoHints = {
   callout: "Photos help pros quote accurately and bring the right parts.",
-  visit: "Optional. Photos of the space help them plan the time.",
+  visit: "Photos of the space help them plan the time.",
   quote: "Photos help pros give a closer estimate, sometimes without a site visit.",
 };
 
@@ -130,7 +155,21 @@ function listingsFor(catalog: Catalog, service: Service, business?: Business) {
   return business ? list : list.slice(0, 8);
 }
 
-function initialState(params: URLSearchParams, catalog: Catalog) {
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+// "2026-10-23" -> "Friday 23 October", so the date reads the same whatever
+// order the browser's date box uses.
+function dayInWords(isoDate: string) {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  if (!y || !m || !d) return "";
+  const date = new Date(y, m - 1, d);
+  return `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
+}
+
+// A signed-in customer's saved details fill in the form, but never over
+// what the link asked for. They stay editable (a request for a parent, say).
+function initialState(params: URLSearchParams, catalog: Catalog, customer: CustomerPrefill | null) {
   const q = params.get("q")?.trim() ?? "";
   const listed = getListing(catalog, params.get("listing"));
   const pro = (listed && businessOf(catalog, listed)) ?? getBusiness(catalog, params.get("pro"));
@@ -159,11 +198,11 @@ function initialState(params: URLSearchParams, catalog: Catalog) {
     frequency: "once",
     date: "",
     hours: (fixed && hoursFromDuration(fixed.duration)) || hourOptions[0],
-    location: readLocation(params) ?? { label: "" },
-    address: "",
+    location: readLocation(params) ?? (customer?.location.label ? customer.location : { label: "" }),
+    address: customer?.address ?? "",
     accessNotes: "",
-    name: "",
-    phone: "",
+    name: customer?.name ?? "",
+    phone: customer?.phone ?? "",
     preferredPro: pro && service && offers(pro, service.slug) ? pro.slug : undefined,
   };
   const search: ServiceSearchValue = service && q ? { q, service: service.slug } : { q };
@@ -172,24 +211,45 @@ function initialState(params: URLSearchParams, catalog: Catalog) {
 
 const noSubscribe = () => () => {};
 
-export function RequestWizard() {
+// The request form. `customer` is a signed-in customer's saved details
+// (null for everyone else, who sends the request as a guest).
+export function RequestWizard({ customer = null }: { customer?: CustomerPrefill | null }) {
   const params = useSearchParams();
   const catalog = useCatalog();
   const cardRef = useRef<HTMLDivElement>(null);
-  const [init] = useState(() => initialState(params, catalog));
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const submitErrorRef = useRef<HTMLDivElement>(null);
+  const stepChanged = useRef(false);
+  const [init] = useState(() => initialState(params, catalog, customer));
   const [step, setStep] = useState(init.step);
   const [draft, setDraft] = useState(init.draft);
   const [search, setSearch] = useState(init.search);
   const [searchNote, setSearchNote] = useState(init.note);
+  const [problems, setProblems] = useState<Problems>({});
+  // Changing one answer from the Check step comes straight back to it.
+  const [editing, setEditing] = useState(false);
   const [submitting, startSubmit] = useTransition();
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [photoError, setPhotoError] = useState<string | null>(null);
   // Today's date for the date picker, read in the browser only, and the
   // last day a visit can be booked for (a year ahead).
   const today = useSyncExternalStore(noSubscribe, () => isoDay(new Date()), () => "");
   const lastDay = useSyncExternalStore(noSubscribe, () => isoDay(new Date(Date.now() + 365 * 86_400_000)), () => "");
 
-  const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  // A new step says so: its heading takes focus and the form scrolls back
+  // to its top. Not on the first render.
+  useEffect(() => {
+    if (!stepChanged.current) return;
+    stepChanged.current = false;
+    headingRef.current?.focus({ preventScroll: true });
+    const top = cardRef.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) cardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [step]);
+
+  // Editing an answer clears what was said about it.
+  const update = (patch: Partial<Draft>, fixes?: keyof Problems) => {
+    setDraft((d) => ({ ...d, ...patch }));
+    if (fixes && problems[fixes]) setProblems((p) => ({ ...p, [fixes]: undefined }));
+  };
   const service = getService(catalog, draft.service);
   const booking = service?.booking ?? "callout";
   // The listing being booked, if any. "fixed" when it has a set price.
@@ -218,15 +278,52 @@ export function RequestWizard() {
         ).filter((r) => r.covers).length
       : 0;
 
-  const canContinue = [
-    Boolean(service || search.q.trim()),
-    Boolean(listing || draft.problem || draft.description.trim().length >= 3),
-    booking === "visit" ? Boolean(draft.date && draft.date >= today && draft.date <= lastDay && draft.hours) : Boolean(draft.urgency),
-    Boolean(label && draft.address.trim() && draft.name.trim() && draft.phone.trim()),
-    true,
-  ][step];
+  // What stops a step from going on, in words to show under the field.
+  function check(at: number): Problems {
+    const found: Problems = {};
+    if (at === 0 && !service && !search.q.trim()) {
+      found.service = "Type what you need, or choose a service from the list below.";
+    }
+    if (at === 1 && !listing && !draft.problem && draft.description.trim().length < 3) {
+      found.details = draft.description.trim()
+        ? "Tell us a little more, in a few words."
+        : booking === "callout"
+          ? "Pick the closest problem above, or tell us in a few words what's wrong."
+          : "Pick one of the options above, or tell us in a few words what you need.";
+    }
+    if (at === 2 && booking === "visit") {
+      if (!draft.date) found.date = "Choose the day you'd like them to come.";
+      else if (today && draft.date < today) found.date = "Pick a date from today onwards.";
+      else if (lastDay && draft.date > lastDay) found.date = "Pick a date within the next year.";
+    }
+    if (at === 3) {
+      if (!label) found.where = "Add your suburb, for example Rondebosch.";
+      if (!draft.address.trim()) found.address = "Add your street address. Only the business you book sees it.";
+      if (!draft.name.trim()) found.name = "Add your name.";
+      const digits = draft.phone.replace(/\D/g, "").length;
+      if (!digits) found.phone = "Add your mobile number, like 082 123 4567, so the business can call you.";
+      else if (digits < 9) found.phone = "Add the whole number, like 082 123 4567.";
+    }
+    return found;
+  }
+
+  // Shows what's missing and moves to the first box that needs it. False
+  // when there's nothing to fix.
+  function report(found: Problems) {
+    setProblems(found);
+    const first = (Object.keys(fieldIds) as (keyof Problems)[]).find((k) => found[k]);
+    if (!first) return false;
+    const box = document.getElementById(fieldIds[first]);
+    box?.scrollIntoView({ block: "center" });
+    box?.focus({ preventScroll: true });
+    // The suburb and search boxes open their suggestions on focus, which
+    // would cover the message under them.
+    if (box?.getAttribute("role") === "combobox") box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    return true;
+  }
 
   function chooseService(s: Service, pick: { listingId?: string; problem?: string; preferredPro?: string } = {}) {
+    setProblems({});
     setDraft((d) => {
       const same = d.service === s.slug;
       const keepListing = pick.problem === undefined && same ? d.listingId : undefined;
@@ -258,6 +355,7 @@ export function RequestWizard() {
   function changeSearch(value: ServiceSearchValue) {
     setSearch(value);
     setSearchNote(null);
+    if (problems.service) setProblems({});
     const s = getService(catalog, value.service);
     if (!s) return;
     const problem = s.problems.includes(value.q) ? value.q : undefined;
@@ -291,39 +389,63 @@ export function RequestWizard() {
   }
 
   function goTo(next: number) {
+    stepChanged.current = true;
+    setProblems({});
+    setSubmitError(null);
+    if (next === CHECK) setEditing(false);
     setStep(next);
-    const top = cardRef.current?.getBoundingClientRect().top ?? 0;
-    if (top < 0) cardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // From the Check step: change one answer, then come straight back. A new
+  // service changes the questions after it, so that one goes step by step.
+  function edit(at: number) {
+    setEditing(at > 0);
+    goTo(at);
   }
 
   function next() {
     // Text typed but not picked from the list (even after picking a service
     // earlier) decides the service.
-    if (step === 0 && search.q.trim() && !search.service && !matchTyped(search)) return;
+    if (step === 0 && search.q.trim() && !search.service) {
+      if (matchTyped(search)) goTo(1);
+      return;
+    }
+    if (report(check(step))) return;
     if (step === 1 && booking === "visit" && (!draft.date || draft.date < isoDay(new Date()))) {
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
       update({ date: isoDay(tomorrow) });
     }
     if (step === 3 && !hasCoords && typedPlace) update({ location: locationFromText(label) ?? draft.location });
-    goTo(step + 1);
+    if (editing) {
+      const stuck = [1, 2, 3].find((s) => s !== step && Object.keys(check(s)).length);
+      goTo(stuck ?? CHECK);
+    } else {
+      goTo(step + 1);
+    }
   }
+
+  async function addPhotos(files: File[]) {
+    const room = MAX_PHOTOS - draft.photos.length;
+    const results = await Promise.allSettled(files.slice(0, room).map(toPhoto));
+    const thumbs = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    setPhotoError(
+      thumbs.length < results.length
+        ? "We couldn't read that photo. Try a JPG or PNG."
+        : files.length > room
+          ? `You can add up to ${MAX_PHOTOS} photos, so we added the first ${room}.`
+          : null,
+    );
+    setDraft((d) => ({ ...d, photos: [...d.photos, ...thumbs].slice(0, MAX_PHOTOS) }));
+  }
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   // A street address picked from the suggestions fills in the street too.
   function changeLocation(location: LocationValue) {
     const picked = location.lat !== undefined && location.label.includes(",") && !getPlace(location.label);
     const street = location.label.split(",")[0].trim();
-    update(picked && !draft.address.trim() ? { location, address: street } : { location });
-  }
-
-  async function addPhotos(files: FileList | null) {
-    if (!files) return;
-    setPhotoError(null);
-    const room = 6 - draft.photos.length;
-    const results = await Promise.allSettled([...files].slice(0, room).map(toPhoto));
-    const thumbs = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-    if (thumbs.length < results.length) setPhotoError("We couldn't read that photo. Try a JPG or PNG.");
-    setDraft((d) => ({ ...d, photos: [...d.photos, ...thumbs].slice(0, 6) }));
+    update(picked && !draft.address.trim() ? { location, address: street } : { location }, "where");
+    if (picked && problems.address) setProblems((p) => ({ ...p, address: undefined }));
   }
 
   function buildRequest(): RequestInput {
@@ -361,105 +483,133 @@ export function RequestWizard() {
   }
 
   function submit() {
-    if (!service) return;
+    if (!service) return goTo(0);
+    // Answers can go stale (a date that is now in the past), so check them
+    // all once more before sending.
+    const stuck = [1, 2, 3].find((s) => Object.keys(check(s)).length);
+    if (stuck !== undefined) {
+      setEditing(true);
+      goTo(stuck);
+      return;
+    }
     setSubmitError(null);
     startSubmit(async () => {
       // On success this navigates to the new request's page.
       const result = await submitRequest(buildRequest());
-      if (result?.error) setSubmitError(result.error);
+      if (result?.error) {
+        setSubmitError(result.error);
+        requestAnimationFrame(() => submitErrorRef.current?.focus());
+      }
     });
   }
 
   const serviceTag = service && (
-    <div className="flex items-center gap-2 text-sm">
-      <span className="grid size-7 place-items-center rounded-lg bg-brand-50 text-brand-600">
-        <ServiceIcon icon={service.icon} className="size-4" />
-      </span>
-      <span className="font-medium">{service.name}</span>
-      <button type="button" onClick={() => goTo(0)} className="font-medium text-brand-700 hover:underline">
-        Change
-      </button>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <ServiceIconDisc icon={service.icon} className="size-10 rounded-xl" />
+      <span className="font-bold">{service.name}</span>
+      <Button variant="tertiary" onClick={() => edit(0)} className="-ml-1">
+        Change <span className="sr-only">service</span>
+      </Button>
     </div>
   );
 
+  const listingChoices = service && !listing && (
+    <ListingChoices
+      catalog={catalog}
+      list={listingsFor(catalog, service, preferredPro)}
+      showBusiness={!preferredPro}
+      title={booking === "visit" ? "Book a listed service" : "Or book at a set price"}
+      onPick={(l) => chooseService(service, { listingId: l.id })}
+    />
+  );
+
   return (
-    <div ref={cardRef} className="scroll-mt-20 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-line sm:p-8">
+    <div
+      ref={cardRef}
+      className="scroll-mt-24 sm:rounded-panel sm:border sm:border-line sm:bg-white sm:p-8 sm:shadow-panel"
+    >
       {emergency && (
-        <div className="-mx-5 -mt-5 mb-6 flex items-center gap-2 rounded-t-3xl bg-red-600 px-5 py-3 text-sm font-medium text-white sm:-mx-8 sm:-mt-8 sm:px-8">
-          <Siren className="size-4 shrink-0" /> Emergency request: pros nearby see it marked as urgent.
-        </div>
+        <Notice tone="alarm" icon={<Siren />} title="Emergency request" className="mb-6">
+          Businesses nearby see it marked as urgent. Emergency rates apply.
+        </Notice>
       )}
 
       <Progress step={step} />
 
       {step === 0 && (
-        <Step title={emergency ? "What's the emergency?" : "What do you need?"}>
+        <Step headingRef={headingRef} title={emergency ? "What's the emergency?" : "What do you need help with?"}>
+          {!customer && <TrustLine />}
           <div>
             <ServiceSearch
-              id="request-what"
-              label="Search for a service"
+              id={fieldIds.service}
+              label="Type what you need"
+              showLabel
               value={search}
               onChange={changeSearch}
               onSubmit={submitSearch}
               submitOnPick
+              invalid={Boolean(problems.service)}
+              describedBy={problems.service ? `${fieldIds.service}-error` : undefined}
             />
-            {searchNote && <p className="mt-2 text-sm text-ink-soft [overflow-wrap:anywhere]">{searchNote}</p>}
+            <FieldError id={`${fieldIds.service}-error`} message={problems.service} />
+            {searchNote && <p className="mt-2 text-body-sm text-ink-soft [overflow-wrap:anywhere]">{searchNote}</p>}
           </div>
 
           {service && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-brand-50 px-4 py-3 text-sm">
-              <Check className="size-4 shrink-0 text-brand-600" />
-              <span className="min-w-0 flex-1">
-                Selected: <span className="font-semibold">{service.name}</span>
-                {preferredPro && (
-                  <span className="text-ink-soft">
-                    {" "}
-                    with {preferredPro.name} ·{" "}
-                    <button type="button" onClick={askEveryone} className="font-medium text-brand-700 hover:underline">
-                      Ask all pros instead
-                    </button>
-                  </span>
-                )}
-              </span>
+            <div className="flex flex-col gap-3 rounded-input bg-brand-100 p-4 sm:flex-row sm:items-center">
+              <p className="flex min-w-0 flex-1 items-start gap-2.5">
+                <Check className="mt-1 size-5 shrink-0 text-brand-700" strokeWidth={2.75} aria-hidden />
+                <span className="min-w-0">
+                  Selected: <span className="font-bold">{service.name}</span>
+                  {preferredPro && <span className="text-ink-soft"> with {preferredPro.name}</span>}
+                </span>
+              </p>
               {/* The main Continue is below the list of services, out of
-                  sight on a laptop screen. */}
-              <button
-                type="button"
-                onClick={next}
-                className="inline-flex items-center gap-1 rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-ink/85"
-              >
-                Continue <ArrowRight className="size-4" />
-              </button>
+                  sight on most screens. */}
+              <Button onClick={next} icon={<ArrowRight />} className="w-full sm:w-auto">
+                Continue to {steps[1]}
+              </Button>
+              {preferredPro && (
+                <Button variant="tertiary" onClick={askEveryone} className="-ml-3 self-start sm:order-first sm:hidden">
+                  Ask all pros instead
+                </Button>
+              )}
             </div>
           )}
+          {service && preferredPro && (
+            <Button variant="tertiary" onClick={askEveryone} className="-mt-3 hidden self-start sm:inline-flex">
+              Ask all pros instead
+            </Button>
+          )}
 
-          <div>
-            <p className="label">Or choose a service</p>
-            <div className="-mx-1 max-h-[26rem] space-y-5 overflow-y-auto overscroll-contain px-1 pb-1 sm:max-h-none sm:overflow-visible">
-              {emergency && (
-                <ServiceGroupTiles
-                  title="Emergency call-outs"
-                  list={catalog.services.filter((s) => s.emergency)}
-                  selected={draft.service}
-                  onPick={pickTile}
-                />
-              )}
-              {groups.map((g) => (
-                <ServiceGroupTiles
-                  key={g.slug}
-                  title={g.name}
-                  list={servicesInGroup(catalog, g.slug)}
-                  selected={draft.service}
-                  onPick={pickTile}
-                />
-              ))}
-            </div>
-          </div>
+          <section aria-labelledby="request-services" className="space-y-6">
+            <h2 id="request-services" className="heading-3">
+              Or choose a service
+            </h2>
+            {emergency && (
+              <ServiceGroupTiles
+                title="Emergency call-outs"
+                list={catalog.services.filter((s) => s.emergency)}
+                selected={draft.service}
+                onPick={pickTile}
+              />
+            )}
+            {groups.map((g) => (
+              <ServiceGroupTiles
+                key={g.slug}
+                title={g.name}
+                list={servicesInGroup(catalog, g.slug)}
+                selected={draft.service}
+                onPick={pickTile}
+              />
+            ))}
+          </section>
         </Step>
       )}
 
       {step === 1 && service && (
         <Step
+          headingRef={headingRef}
           eyebrow={serviceTag}
           title={
             listing
@@ -472,333 +622,374 @@ export function RequestWizard() {
           }
         >
           {listing ? (
-            <div className="rounded-2xl border border-brand-200 bg-brand-50 p-4">
-              <div className="flex items-start justify-between gap-4">
+            <div className="rounded-card bg-brand-100 p-5">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
                 <div className="min-w-0">
-                  <p className="font-semibold">{listing.name}</p>
-                  {preferredPro && <p className="mt-1 text-sm">{preferredPro.name}</p>}
-                  {listing.description && <p className="mt-1 text-sm text-ink-soft">{listing.description}</p>}
-                  {listing.duration && <p className="mt-1 text-sm text-ink-soft">{listing.duration}</p>}
+                  <p className="heading-3">{listing.name}</p>
+                  {preferredPro && <p className="mt-1 font-semibold">{preferredPro.name}</p>}
+                  {listing.description && <p className="mt-1 text-body-sm text-ink-soft">{listing.description}</p>}
+                  {listing.duration && <p className="mt-1 text-body-sm text-ink-soft">{listing.duration}</p>}
                 </div>
-                <p className="shrink-0 text-xl font-semibold">{listingPrice(listing)}</p>
+                <p className="price shrink-0 text-2xl font-extrabold">{listingPrice(listing)}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => chooseService(service, { problem: "" })}
-                className="mt-3 text-sm font-medium text-brand-700 hover:underline"
-              >
+              <Button variant="tertiary" onClick={() => chooseService(service, { problem: "" })} className="-ml-3 mt-2">
                 Not quite right? Describe what you need instead
-              </button>
+              </Button>
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap gap-2">
-                {service.problems.map((p) => (
-                  <Chip key={p} selected={draft.problem === p} onClick={() => update({ problem: draft.problem === p ? "" : p })}>
-                    {p}
-                  </Chip>
-                ))}
+              <div role="group" aria-labelledby="request-problems">
+                <p id="request-problems" className="label">
+                  {booking === "callout" ? "Common problems" : "Common jobs"}
+                </p>
+                <p className="hint">Pick the closest, or describe it below.</p>
+                <div className="flex flex-wrap gap-2">
+                  {service.problems.map((p) => (
+                    <Chip
+                      key={p}
+                      selected={draft.problem === p}
+                      onClick={() => update({ problem: draft.problem === p ? "" : p }, "details")}
+                    >
+                      {p}
+                    </Chip>
+                  ))}
+                </div>
               </div>
-              <ListingChoices
-                catalog={catalog}
-                list={listingsFor(catalog, service, preferredPro)}
-                showBusiness={!preferredPro}
-                open={booking === "visit"}
-                onPick={(l) => chooseService(service, { listingId: l.id })}
-              />
+              {booking === "visit" && listingChoices}
             </>
           )}
 
-          <Field label={`Tell the ${proNoun(service)} more`} hint={detailHints[service.slug] ?? bookingHints[booking]}>
+          <Field
+            label={`Tell the ${proNoun(service)} more`}
+            hint={detailHints[service.slug] ?? bookingHints[booking]}
+            optional={Boolean(listing || draft.problem)}
+            error={problems.details}
+          >
             <textarea
+              id={fieldIds.details}
               rows={4}
               value={draft.description}
-              onChange={(e) => update({ description: e.target.value })}
-              placeholder="In your own words"
+              onChange={(e) => update({ description: e.target.value }, "details")}
+              placeholder={detailExamples[booking]}
               className="input"
             />
           </Field>
 
-          <div>
-            <p className="label">Photos</p>
-            <p className="mb-2 text-sm text-ink-soft">{photoHints[booking]}</p>
-            {photoError && (
-              <p className="mb-2 text-sm text-red-600" role="alert">
-                {photoError}
-              </p>
-            )}
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-              {draft.photos.map((src, i) => (
-                <div key={i} className="relative aspect-square overflow-hidden rounded-xl bg-canvas">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={src} alt={`Photo ${i + 1}`} className="size-full object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => update({ photos: draft.photos.filter((_, j) => j !== i) })}
-                    className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-ink/70 text-white"
-                    aria-label="Remove photo"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </div>
-              ))}
-              {draft.photos.length < 6 && (
-                <label className="grid aspect-square cursor-pointer place-items-center rounded-xl border-2 border-dashed border-line text-ink-soft hover:border-brand-500 hover:text-brand-600">
-                  <span className="flex flex-col items-center gap-1 text-xs font-medium">
-                    <Camera className="size-5" /> Add
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    className="sr-only"
-                    onChange={(e) => addPhotos(e.target.files)}
-                  />
-                </label>
-              )}
-            </div>
-          </div>
+          <Photos
+            photos={draft.photos}
+            hint={photoHints[booking]}
+            error={photoError}
+            onAdd={addPhotos}
+            onRemove={(i) => {
+              setPhotoError(null);
+              update({ photos: draft.photos.filter((_, j) => j !== i) });
+            }}
+          />
+
+          {booking !== "visit" && listingChoices}
         </Step>
       )}
 
       {step === 2 && service && booking === "callout" && (
-        <Step eyebrow={serviceTag} title="How soon do you need someone?">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {urgencyChoices(service).map((u) => (
-              <Choice key={u.value} selected={draft.urgency === u.value} onClick={() => update({ urgency: u.value })}>
-                <span className={`block font-semibold ${u.value === "emergency" ? "text-red-600" : ""}`}>{u.label}</span>
-                <span className="block text-sm text-ink-soft">{u.detail}</span>
-              </Choice>
-            ))}
-          </div>
+        <Step headingRef={headingRef} eyebrow={serviceTag} title="How soon do you need someone?">
+          <ChoiceCards
+            name="urgency"
+            label="How soon"
+            options={urgencyChoices(service)}
+            value={draft.urgency}
+            onChange={(urgency) => update({ urgency })}
+          />
           {!emergency && (
-            <Group label="Preferred time">
-              <TimeWindows value={draft.timeWindow} onChange={(timeWindow) => update({ timeWindow })} />
-            </Group>
+            <TimeWindows label="Preferred time" value={draft.timeWindow} onChange={(timeWindow) => update({ timeWindow })} />
           )}
         </Step>
       )}
 
       {step === 2 && service && booking === "visit" && (
-        <Step eyebrow={serviceTag} title="When should they come?">
-          <Group label="How often?">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {frequencyOptions.map((f) => (
-                <Choice key={f.value} selected={draft.frequency === f.value} onClick={() => update({ frequency: f.value })}>
-                  <span className="block text-sm font-semibold">{f.label}</span>
-                </Choice>
-              ))}
-            </div>
-          </Group>
-          <div className="grid gap-6 sm:grid-cols-2">
-            <Field label={draft.frequency === "once" ? "Date" : "First visit"}>
-              <input
-                type="date"
-                min={today || undefined}
-                max={lastDay || undefined}
-                value={draft.date}
-                onChange={(e) => update({ date: e.target.value })}
-                className="input"
-              />
-            </Field>
-            {listing?.duration ? (
-              <Group label="How long?">
-                <p className="py-3 text-sm text-ink-soft">{listing.duration}, as listed.</p>
-              </Group>
-            ) : (
-              <Group label="How long?">
-                <div className="flex flex-wrap gap-2">
-                  {visitHourOptions(service).map((h) => (
-                    <Chip key={h} selected={draft.hours === h} onClick={() => update({ hours: h })}>
-                      {hoursText(h)}
-                    </Chip>
-                  ))}
-                </div>
-              </Group>
-            )}
-          </div>
-          {draft.date && today && draft.date < today && (
-            <p className="text-sm text-red-600">Pick a date from today onwards.</p>
+        <Step headingRef={headingRef} eyebrow={serviceTag} title="When should they come?">
+          <ChoiceCards
+            name="frequency"
+            label="How often?"
+            showLabel
+            columns="grid-cols-2 sm:grid-cols-4"
+            options={frequencyOptions.map((f) => ({ value: f.value, label: f.label }))}
+            value={draft.frequency}
+            onChange={(frequency) => update({ frequency })}
+          />
+          <Field
+            label={draft.frequency === "once" ? "Date" : "First visit"}
+            hint="Pick a day from today onwards."
+            error={problems.date}
+          >
+            <input
+              id={fieldIds.date}
+              type="date"
+              min={today || undefined}
+              max={lastDay || undefined}
+              value={draft.date}
+              onChange={(e) => update({ date: e.target.value }, "date")}
+              className="input sm:max-w-xs"
+            />
+          </Field>
+          {draft.date && !problems.date && dayInWords(draft.date) && (
+            <p className="-mt-3 flex items-center gap-2 text-body-sm font-semibold text-ink-soft">
+              <Check className="size-5 shrink-0 text-leaf" strokeWidth={2.75} aria-hidden />
+              That&apos;s {dayInWords(draft.date)}.
+            </p>
           )}
-          {draft.date && lastDay && draft.date > lastDay && (
-            <p className="text-sm text-red-600">Pick a date within the next year.</p>
+          {listing?.duration ? (
+            <div>
+              <p className="label">How long?</p>
+              <p className="text-ink-soft">{listing.duration}, as listed.</p>
+            </div>
+          ) : (
+            <div role="radiogroup" aria-labelledby="request-hours">
+              <p id="request-hours" className="label">
+                How long?
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {visitHourOptions(service).map((h) => (
+                  <Chip key={h} role="radio" selected={draft.hours === h} onClick={() => update({ hours: h })}>
+                    {hoursText(h)}
+                  </Chip>
+                ))}
+              </div>
+            </div>
           )}
           <VisitPriceHint service={service} hours={draft.hours} frequency={draft.frequency} listing={listing} />
         </Step>
       )}
 
       {step === 2 && service && booking === "quote" && (
-        <Step eyebrow={serviceTag} title="When do you want it done?">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {timeframeOptions.map((u) => (
-              <Choice key={u.value} selected={draft.urgency === u.value} onClick={() => update({ urgency: u.value })}>
-                <span className="block font-semibold">{u.label}</span>
-                <span className="block text-sm text-ink-soft">{u.detail}</span>
-              </Choice>
-            ))}
-          </div>
-          <Group label={fixed ? "Best time to start" : "Best time for a site visit"}>
-            <TimeWindows value={draft.timeWindow} onChange={(timeWindow) => update({ timeWindow })} />
-          </Group>
-          <p className="flex gap-3 rounded-2xl bg-canvas p-4 text-sm text-ink-soft">
-            <Info className="mt-0.5 size-4 shrink-0 text-brand-600" />
+        <Step headingRef={headingRef} eyebrow={serviceTag} title="When do you want it done?">
+          <ChoiceCards
+            name="timeframe"
+            label="When"
+            options={timeframeOptions}
+            value={draft.urgency}
+            onChange={(urgency) => update({ urgency })}
+          />
+          <TimeWindows
+            label={fixed ? "Best time to start" : "Best time for a site visit"}
+            value={draft.timeWindow}
+            onChange={(timeWindow) => update({ timeWindow })}
+          />
+          <Notice tone="sand">
             {fixed
               ? `This has a listed price, so no site visit should be needed. ${preferredPro?.name ?? `Your ${proNoun(service)}`} confirms the start time.`
               : `A ${proNoun(service)} may need to visit to measure up before giving a final price. You agree a time once you pick a quote.`}
-          </p>
+          </Notice>
         </Step>
       )}
 
       {step === 3 && (
-        <Step eyebrow={serviceTag} title={booking === "visit" ? "Where do they need to come?" : "Where should the pro come?"}>
+        <Step headingRef={headingRef} eyebrow={serviceTag} title={booking === "visit" ? "Where do they need to come?" : "Where should the pro come?"}>
+          {customer && (
+            <Notice tone="peach" data-testid="request-prefilled">
+              Filled in from your account. Change anything for this request.
+            </Notice>
+          )}
           <div>
-            <p className="label">Suburb or area</p>
-            <LocationInput id="request-where" label="Suburb or area" value={draft.location} onChange={changeLocation} />
+            <LocationInput
+              id={fieldIds.where}
+              label="Your suburb"
+              showLabel
+              hint={`We use it to find ${plural} near you.`}
+              value={draft.location}
+              onChange={changeLocation}
+              invalid={Boolean(problems.where)}
+              describedBy={problems.where ? `${fieldIds.where}-error` : undefined}
+            />
+            <FieldError id={`${fieldIds.where}-error`} message={problems.where} />
             {label && !placeName ? (
-              <p className="mt-1.5 text-sm text-amber-700 [overflow-wrap:anywhere]">
-                We can&apos;t place “{label}” on the map yet. Add your suburb so we can find {plural} near you, or carry
-                on and we&apos;ll ask {plural} across {site.city}.
+              <p className="mt-2 flex items-start gap-2 text-body-sm text-ink-soft [overflow-wrap:anywhere]">
+                <Info className="mt-0.5 size-5 shrink-0" aria-hidden />
+                <span>
+                  We can&apos;t place “{label}” on the map yet. Add your suburb so we can find {plural} near you, or carry
+                  on and we&apos;ll ask {plural} across {site.city}.
+                </span>
               </p>
             ) : placeName ? (
-              <p className="mt-1.5 flex items-start gap-1 text-sm text-ink-soft">
-                <MapPin className="mt-0.5 size-3.5 shrink-0" /> We&apos;ll look for {plural} near {placeName}.
+              <p className="mt-2 flex items-start gap-2 text-body-sm text-ink-soft">
+                <MapPin className="mt-0.5 size-5 shrink-0" aria-hidden /> We&apos;ll look for {plural} near {placeName}.
               </p>
             ) : null}
           </div>
-          <Field label="Street address" hint="Only shared with the pro whose quote you accept.">
+          <Field label="Street address" hint="Only shared with the business you book." error={problems.address}>
             <input
+              id={fieldIds.address}
               value={draft.address}
-              onChange={(e) => update({ address: e.target.value })}
-              placeholder="12 Main Road"
+              onChange={(e) => update({ address: e.target.value }, "address")}
+              placeholder="For example: 12 Main Road"
               className="input"
               autoComplete="street-address"
             />
           </Field>
-          <Field label="Access notes" hint="Gate code, parking, pets, which unit.">
+          <Field label="Access notes" hint="Gate code, parking, pets or which unit." optional>
             <input
               value={draft.accessNotes}
               onChange={(e) => update({ accessNotes: e.target.value })}
-              placeholder="Ring the intercom at gate 2. Friendly dog."
+              placeholder="For example: ring at gate 2"
               className="input"
             />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Your name">
-              <input value={draft.name} onChange={(e) => update({ name: e.target.value })} className="input" autoComplete="name" />
-            </Field>
-            <Field label="Mobile number" hint="Shared with the pro you book, so they can call you.">
-              <input
-                value={draft.phone}
-                onChange={(e) => update({ phone: e.target.value })}
-                type="tel"
-                className="input"
-                autoComplete="tel"
-                placeholder="082 123 4567"
-              />
-            </Field>
-          </div>
+
+          <h2 className="heading-3 pt-2">How they reach you</h2>
+          <Field label="Your name" error={problems.name}>
+            <input
+              id={fieldIds.name}
+              value={draft.name}
+              onChange={(e) => update({ name: e.target.value }, "name")}
+              className="input"
+              autoComplete="name"
+            />
+          </Field>
+          <Field label="Mobile number" hint="Only the business you book gets it, so they can call you." error={problems.phone}>
+            <input
+              id={fieldIds.phone}
+              value={draft.phone}
+              onChange={(e) => update({ phone: e.target.value }, "phone")}
+              type="tel"
+              inputMode="tel"
+              className="input"
+              autoComplete="tel"
+              placeholder="For example: 082 123 4567"
+            />
+          </Field>
         </Step>
       )}
 
-      {step === 4 && service && (
-        <Step eyebrow={serviceTag} title="Check your request">
-          <dl className="divide-y divide-line rounded-2xl border border-line">
-            <Row label="Service">{service.name}</Row>
-            <Row label={booking === "callout" ? "Problem" : booking === "quote" ? "Job" : "What"}>
-              {listing ? `${listing.name} (${listingPrice(listing)})` : draft.problem || "Described below"}
+      {step === CHECK && service && (
+        <Step headingRef={headingRef} eyebrow={serviceTag} title="Check your request">
+          <dl className="divide-y divide-line rounded-card border border-line bg-white">
+            <Row label="Service" onChange={() => edit(0)}>
+              {service.name}
             </Row>
-            {draft.description.trim() && <Row label="Details">{draft.description.trim()}</Row>}
-            <Row label="Photos">{draft.photos.length ? `${draft.photos.length} added` : "None"}</Row>
-            <Row label="When">{whenPreview()}</Row>
-            <Row label="Where">
+            <Row label={booking === "callout" ? "Problem" : booking === "quote" ? "Job" : "What"} onChange={() => edit(1)}>
+              {listing ? (
+                <>
+                  {listing.name} (<span className="price">{listingPrice(listing)}</span>)
+                </>
+              ) : (
+                draft.problem || "Described below"
+              )}
+            </Row>
+            {draft.description.trim() && (
+              <Row label="Details" onChange={() => edit(1)}>
+                <span className="whitespace-pre-line">{draft.description.trim()}</span>
+              </Row>
+            )}
+            <Row label="Photos" onChange={() => edit(1)}>
+              {draft.photos.length ? `${draft.photos.length} added` : "None"}
+            </Row>
+            <Row label="When" onChange={() => edit(2)}>
+              {whenPreview()}
+            </Row>
+            <Row label="Where" onChange={() => edit(3)}>
               {draft.address}, {buildRequest().location.label}
             </Row>
-            {draft.accessNotes.trim() && <Row label="Access">{draft.accessNotes.trim()}</Row>}
-            <Row label="Contact">
-              {draft.name}, {draft.phone}
+            {draft.accessNotes.trim() && (
+              <Row label="Access" onChange={() => edit(3)}>
+                {draft.accessNotes.trim()}
+              </Row>
+            )}
+            <Row label="Contact" onChange={() => edit(3)}>
+              {draft.name}, <span className="whitespace-nowrap">{draft.phone}</span>
             </Row>
             {preferredPro && (
-              <Row label="Sent to">
+              <Row
+                label="Sent to"
+                action={
+                  !listing && (
+                    <Button variant="tertiary" onClick={askEveryone}>
+                      Ask all pros instead
+                    </Button>
+                  )
+                }
+              >
                 {preferredPro.name}
-                {!listing && (
-                  <button type="button" onClick={askEveryone} className="ml-2 font-medium text-brand-700 hover:underline">
-                    Ask all pros instead
-                  </button>
-                )}
               </Row>
             )}
           </dl>
-          <p className="text-sm text-ink-soft">
-            {preferredPro
-              ? `Only ${preferredPro.name} sees this. They confirm the price and time, and nothing is booked until you accept. You can ask other pros too at any time.`
-              : reach === 0
-                ? `No ${plural} cover your area yet. We'll keep your request open and new ${plural} who join will see it.`
-                : booking === "visit"
-                  ? `${reach} ${reach === 1 ? proNoun(service) : plural} near you will see this and reply with their price. Nothing is booked until you accept one.`
-                  : booking === "quote"
-                    ? `${reach} local ${reach === 1 ? proNoun(service) : plural} will see this and can send estimates. The final price is confirmed before any work starts.`
-                    : `${reach} local ${reach === 1 ? proNoun(service) : plural} will see this and can send quotes. Nothing is booked until you accept one.`}
-          </p>
-          <p className="text-sm text-ink-soft">You pay the pro directly once the work is done.</p>
-          <p className="text-xs text-ink-soft">
-            Only the pro you book gets your name, number and address. See our{" "}
-            <Link href="/privacy" target="_blank" className="font-medium text-brand-700 hover:underline">
+          <div className="space-y-2 text-ink-soft">
+            <p>
+              {preferredPro
+                ? `Only ${preferredPro.name} sees this. They confirm the price and time, and nothing is booked until you accept. You can ask other pros too at any time.`
+                : reach === 0
+                  ? `No ${plural} cover your area yet. We'll keep your request open and new ${plural} who join will see it.`
+                  : booking === "visit"
+                    ? `${reach} ${reach === 1 ? proNoun(service) : plural} near you will see this and reply with their price. Nothing is booked until you accept one.`
+                    : booking === "quote"
+                      ? `${reach} local ${reach === 1 ? proNoun(service) : plural} will see this and can send estimates. The final price is confirmed before any work starts.`
+                      : `${reach} local ${reach === 1 ? proNoun(service) : plural} will see this and can send quotes. Nothing is booked until you accept one.`}
+            </p>
+            <p>You pay the pro directly once the work is done.</p>
+          </div>
+          {customer && (
+            <Notice tone="leaf" data-testid="request-saved-note">
+              This request will be saved under My requests.
+            </Notice>
+          )}
+          <p className="text-body-sm text-ink-soft">
+            Only the business you book gets your name, number and address. See our{" "}
+            <Link href="/privacy" target="_blank" className="link">
               privacy policy
             </Link>
             .
           </p>
           {submitError && (
-            <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
-              {submitError}
-            </p>
+            <div ref={submitErrorRef} tabIndex={-1} className="outline-none">
+              <FormMessage error={submitError} />
+            </div>
           )}
         </Step>
       )}
 
-      <div className="mt-8 flex items-center justify-between gap-4">
-        {step > 0 ? (
-          <button
-            type="button"
-            onClick={() => goTo(step - 1)}
-            className="inline-flex items-center gap-1 rounded-full px-4 py-2.5 text-sm font-medium text-ink-soft hover:text-ink"
-          >
-            <ArrowLeft className="size-4" /> Back
-          </button>
+      <div className="mt-8 flex flex-col gap-3 border-t border-line pt-6 sm:flex-row-reverse sm:items-center sm:justify-between">
+        {step < CHECK ? (
+          <Button size="lg" onClick={next} icon={<ArrowRight />} className="w-full sm:w-auto" data-testid="request-continue">
+            Continue to {editing ? steps[CHECK] : steps[step + 1]}
+          </Button>
         ) : (
-          <span />
-        )}
-        {step < steps.length - 1 ? (
-          <button
-            type="button"
-            disabled={!canContinue}
-            onClick={next}
-            className="inline-flex items-center gap-1 rounded-full bg-ink px-6 py-3 font-semibold text-white hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-30"
-          >
-            Continue <ArrowRight className="size-4" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={submitting}
+          <Button
+            size="lg"
+            variant={emergency ? "danger" : "primary"}
+            iconStart={emergency ? <Siren /> : undefined}
+            icon={emergency ? undefined : <Send />}
+            loading={submitting}
+            loadingText="Sending your request..."
             onClick={submit}
-            className={`inline-flex items-center gap-2 rounded-full px-6 py-3 font-semibold text-white disabled:opacity-50 ${
-              emergency ? "bg-red-600 hover:bg-red-700" : "bg-brand-500 hover:bg-brand-600"
-            }`}
+            className="w-full sm:w-auto"
+            data-testid="request-submit"
           >
-            <Check className="size-4" />
-            {submitting
-              ? "Sending..."
-              : preferredPro
-                ? `Send to ${preferredPro.contactName.split(" ")[0]}`
-                : emergency
-                ? "Get help now"
-                : booking === "visit"
-                  ? "See who's available"
-                  : "Get quotes"}
-          </button>
+            Send my request
+          </Button>
+        )}
+        {step > 0 && (
+          <Button
+            variant="secondary"
+            onClick={() => goTo(step - 1)}
+            iconStart={<ArrowLeft />}
+            className="w-full sm:w-auto"
+            data-testid="request-back"
+          >
+            Back
+          </Button>
         )}
       </div>
     </div>
+  );
+}
+
+// An error under a box that isn't wrapped in <Field> (the search and
+// location boxes lay out their own label).
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="field-error" role="alert">
+      <CircleAlert className="mt-px size-[1.375rem] shrink-0" aria-hidden />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{message}</span>
+    </p>
   );
 }
 
@@ -815,11 +1006,9 @@ function ServiceGroupTiles({
 }) {
   if (!list.length) return null;
   return (
-    <section>
-      <h2 className="sticky top-0 z-10 bg-white py-1.5 text-xs font-semibold uppercase tracking-wide text-ink-soft sm:static">
-        {title}
-      </h2>
-      <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <div>
+      <h3 className="mb-2.5 text-lg font-bold">{title}</h3>
+      <div className="grid grid-cols-1 gap-2 min-[30rem]:grid-cols-2">
         {list.map((s) => {
           const on = s.slug === selected;
           return (
@@ -828,23 +1017,22 @@ function ServiceGroupTiles({
               type="button"
               onClick={() => onPick(s)}
               aria-pressed={on}
-              className={`flex min-w-0 items-center gap-2.5 rounded-xl p-2.5 text-left text-sm font-medium leading-tight transition ${
-                on ? "bg-brand-50 ring-2 ring-brand-500" : "ring-1 ring-line hover:ring-ink/30"
+              className={`flex min-h-14 min-w-0 items-center gap-3 rounded-input border-2 px-3 py-2 text-left text-[1.0625rem] font-semibold leading-snug transition ${
+                on ? "border-brand-600 bg-brand-100" : "border-control bg-white hover:border-ink hover:bg-brand-50"
               }`}
             >
               <span
-                className={`grid size-8 shrink-0 place-items-center rounded-lg ${
-                  on ? "bg-white text-brand-600" : "bg-canvas text-ink-soft"
-                }`}
+                className={`grid size-10 shrink-0 place-items-center rounded-xl ${on ? "bg-white text-brand-700" : "bg-brand-50 text-brand-600"}`}
+                aria-hidden
               >
-                <ServiceIcon icon={s.icon} className="size-4" />
+                {on ? <Check className="size-5" strokeWidth={2.75} /> : <ServiceIcon icon={s.icon} className="size-5" />}
               </span>
-              <span className="min-w-0">{s.name}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{s.name}</span>
             </button>
           );
         })}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -853,20 +1041,23 @@ function ListingChoices({
   catalog,
   list,
   showBusiness,
-  open,
+  title,
   onPick,
 }: {
   catalog: Catalog;
   list: Listing[];
   showBusiness: boolean;
-  open: boolean;
+  title: string;
   onPick: (listing: Listing) => void;
 }) {
   if (!list.length) return null;
   return (
-    <details className="text-sm" open={open}>
-      <summary className="cursor-pointer font-medium text-brand-700">Or book a listed service</summary>
-      <div className="mt-3 grid gap-2">
+    <section aria-labelledby="request-listings">
+      <h2 id="request-listings" className="label">
+        {title}
+      </h2>
+      <p className="hint">Businesses&apos; own services, with their price.</p>
+      <div className="grid grid-cols-1 gap-2">
         {list.map((l) => {
           const details = [showBusiness ? businessOf(catalog, l)?.name : undefined, l.duration].filter(Boolean);
           return (
@@ -874,18 +1065,112 @@ function ListingChoices({
               key={l.id}
               type="button"
               onClick={() => onPick(l)}
-              className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-left hover:border-ink/30"
+              className="flex min-h-14 items-center gap-3 rounded-input border-2 border-control bg-white px-4 py-3 text-left transition hover:border-ink hover:bg-brand-50"
             >
-              <span className="min-w-0">
-                <span className="block font-medium">{l.name}</span>
-                {details.length > 0 && <span className="block truncate text-xs text-ink-soft">{details.join(" · ")}</span>}
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold leading-snug">{l.name}</span>
+                {details.length > 0 && (
+                  <span className="block text-body-sm text-ink-soft">
+                    {details.map((d, i) => (
+                      <span key={i}>
+                        <span className="whitespace-nowrap">
+                          {d}
+                          {i < details.length - 1 && " ·"}
+                        </span>{" "}
+                      </span>
+                    ))}
+                  </span>
+                )}
               </span>
-              <span className="shrink-0 font-semibold">{listingPrice(l)}</span>
+              <span className="price shrink-0 font-bold">{listingPrice(l)}</span>
+              <ChevronRight className="size-5 shrink-0" strokeWidth={2.5} aria-hidden />
             </button>
           );
         })}
       </div>
-    </details>
+    </section>
+  );
+}
+
+// Photos to send with the request: a labelled button opens the picker, and
+// each photo shows with its own Remove button.
+function Photos({
+  photos,
+  hint,
+  error,
+  onAdd,
+  onRemove,
+}: {
+  photos: string[];
+  hint: string;
+  error: string | null;
+  onAdd: (files: File[]) => void;
+  onRemove: (index: number) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const full = photos.length >= MAX_PHOTOS;
+  return (
+    <div role="group" aria-labelledby="request-photos" aria-describedby="request-photos-hint">
+      <p id="request-photos" className="label">
+        Photos <span className="font-medium text-ink-soft">(optional)</span>
+      </p>
+      <p id="request-photos-hint" className="hint">
+        {hint} Up to {MAX_PHOTOS}.
+      </p>
+      {photos.length > 0 && (
+        <ul className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {photos.map((src, i) => (
+            <li key={i} className="min-w-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt={`Photo ${i + 1}`} className="aspect-[4/3] w-full rounded-input border border-line object-cover" />
+              <Button
+                variant="secondary"
+                iconStart={<X />}
+                onClick={() => {
+                  onRemove(i);
+                  addRef.current?.focus();
+                }}
+                aria-label={`Remove photo ${i + 1}`}
+                className="mt-2 w-full"
+              >
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {full ? (
+        <p className="text-body-sm text-ink-soft">That&apos;s the most you can add.</p>
+      ) : (
+        <Button ref={addRef} variant="secondary" iconStart={<Camera />} onClick={() => inputRef.current?.click()} data-testid="request-add-photos">
+          {photos.length ? "Add more photos" : "Add photos"}
+        </Button>
+      )}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        tabIndex={-1}
+        aria-hidden
+        className="sr-only"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (files.length) onAdd(files);
+        }}
+      />
+      <p className="sr-only" aria-live="polite">
+        {photos.length ? `${photos.length} of ${MAX_PHOTOS} photos added.` : ""}
+      </p>
+      {error && (
+        <p className="field-error" role="alert">
+          <CircleAlert className="mt-px size-[1.375rem] shrink-0" aria-hidden />
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -916,104 +1201,154 @@ function VisitPriceHint({
     if (perMonth > 0) text += ` That's roughly ${formatMoney(Math.round((perVisit * perMonth) / 10) * 10)} a month.`;
   }
   return (
-    <p className="flex gap-3 rounded-2xl bg-canvas p-4 text-sm text-ink-soft">
-      <Info className="mt-0.5 size-4 shrink-0 text-brand-600" />
-      <span>{text} You pay your pro directly after each visit.</span>
-    </p>
+    <Notice tone="sand">
+      <span className="[font-variant-numeric:tabular-nums]">{text}</span> You pay your pro directly after each visit.
+    </Notice>
   );
 }
 
-function TimeWindows({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+// Big one-of-several cards (how soon, how often), as real radio buttons so
+// the arrow keys move between them. Selected: the kit's orange edge, peach
+// fill and a check mark.
+function ChoiceCards<T extends string>({
+  name,
+  label,
+  showLabel = false,
+  options,
+  value,
+  onChange,
+  columns = "sm:grid-cols-2",
+}: {
+  name: string;
+  label: string;
+  showLabel?: boolean;
+  options: { value: T; label: string; detail?: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  columns?: string;
+}) {
   return (
-    <div className="flex flex-wrap gap-2">
-      {timeWindows.map((w) => (
-        <Chip key={w} selected={value === w} onClick={() => onChange(w)}>
-          {w}
-        </Chip>
-      ))}
+    <fieldset>
+      <legend className={showLabel ? "label" : "sr-only"}>{label}</legend>
+      <div className={`grid gap-3 ${columns}`}>
+        {options.map((o) => {
+          const on = o.value === value;
+          const alarm = o.value === "emergency";
+          return (
+            <label
+              key={o.value}
+              className={`relative flex min-h-14 cursor-pointer items-start gap-3 rounded-card border-2 p-4 transition has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-3 has-[:focus-visible]:outline-ink ${
+                on ? "border-brand-600 bg-brand-100" : "border-control bg-white hover:border-ink hover:bg-brand-50"
+              }`}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={o.value}
+                checked={on}
+                onChange={() => onChange(o.value)}
+                className="sr-only"
+              />
+              <span className="min-w-0 flex-1">
+                <span className={`flex items-center gap-2 font-bold ${alarm ? "text-alarm" : ""}`}>
+                  {alarm && <Siren className="size-5 shrink-0" aria-hidden />}
+                  {o.label}
+                </span>
+                {o.detail && <span className="mt-0.5 block text-body-sm text-ink-soft">{o.detail}</span>}
+              </span>
+              {on && <Check className="mt-0.5 size-6 shrink-0 text-brand-700" strokeWidth={2.75} aria-hidden />}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+function TimeWindows({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <div role="radiogroup" aria-labelledby="request-time">
+      <p id="request-time" className="label">
+        {label}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {timeWindows.map((w) => (
+          <Chip key={w} role="radio" selected={value === w} onClick={() => onChange(w)}>
+            {w}
+          </Chip>
+        ))}
+      </div>
     </div>
   );
 }
 
+// "Step 2 of 5: Details" in words on every screen size, with a bar under it.
 function Progress({ step }: { step: number }) {
   return (
-    <ol className="mb-8 flex gap-2" aria-label="Progress">
-      {steps.map((s, i) => (
-        <li key={s} className="flex-1">
-          <span className={`block h-1.5 rounded-full ${i <= step ? "bg-brand-500" : "bg-line"}`} />
-          <span className={`mt-2 hidden text-xs sm:block ${i === step ? "font-semibold text-ink" : "text-ink-soft"}`}>{s}</span>
-        </li>
-      ))}
-    </ol>
+    <div className="mb-6">
+      <p id="request-progress" className="text-body-sm font-bold text-ink-soft" data-testid="request-progress">
+        Step {step + 1} of {steps.length}: <span className="text-ink">{steps[step]}</span>
+      </p>
+      <div className="mt-2.5 grid grid-cols-5 gap-1.5" aria-hidden>
+        {steps.map((s, i) => (
+          <span key={s} className={`h-2 rounded-full ${i <= step ? "bg-brand-600" : "bg-line"}`} />
+        ))}
+      </div>
+    </div>
   );
 }
 
-function Step({ title, eyebrow, children }: { title: string; eyebrow?: React.ReactNode; children: React.ReactNode }) {
+function Step({
+  title,
+  eyebrow,
+  headingRef,
+  children,
+}: {
+  title: string;
+  eyebrow?: ReactNode;
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  children: ReactNode;
+}) {
   return (
-    <section className="space-y-6">
+    <section className="flex flex-col gap-6">
       <div className="space-y-2">
         {eyebrow}
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 ref={headingRef} tabIndex={-1} aria-describedby="request-progress" className="heading-panel outline-none">
+          {title}
+        </h1>
       </div>
       {children}
     </section>
   );
 }
 
-function Choice({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
+// One line of the summary, with a Change button that goes back to the step
+// that asked it.
+function Row({
+  label,
+  onChange,
+  action,
+  children,
+}: {
+  label: string;
+  onChange?: () => void;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={selected}
-      className={`rounded-2xl p-4 text-left ring-1 transition ${
-        selected ? "bg-brand-50 ring-2 ring-brand-500" : "ring-line hover:ring-ink/30"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Chip({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={selected}
-      className={`rounded-full px-4 py-2 text-sm font-medium ring-1 transition ${
-        selected ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:ring-ink/30"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <span className="label">{label}</span>
-      {hint && <span className="mb-2 block text-sm text-ink-soft">{hint}</span>}
-      {children}
-    </label>
-  );
-}
-
-function Group({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <p className="label">{label}</p>
-      {children}
-    </div>
-  );
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[6rem_1fr] gap-4 px-4 py-3 text-sm sm:grid-cols-[7rem_1fr]">
-      <dt className="text-ink-soft">{label}</dt>
-      <dd className="min-w-0 break-words font-medium">{children}</dd>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-3 sm:px-5">
+      <dt className="text-body-sm text-ink-soft">{label}</dt>
+      <dd className="col-start-1 min-w-0 break-words font-semibold">{children}</dd>
+      {(onChange || action) && (
+        <dd className="col-start-2 row-span-2 row-start-1 -mr-2 self-center">
+          {action ??
+            (onChange && (
+              <Button variant="tertiary" onClick={onChange}>
+                Change <span className="sr-only">{label.toLowerCase()}</span>
+              </Button>
+            ))}
+        </dd>
+      )}
     </div>
   );
 }
