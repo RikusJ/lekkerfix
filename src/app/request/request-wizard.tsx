@@ -316,6 +316,9 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     const box = document.getElementById(fieldIds[first]);
     box?.scrollIntoView({ block: "center" });
     box?.focus({ preventScroll: true });
+    // The suburb and search boxes open their suggestions on focus, which
+    // would cover the message under them.
+    if (box?.getAttribute("role") === "combobox") box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     return true;
   }
 
@@ -826,7 +829,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
             <input
               value={draft.accessNotes}
               onChange={(e) => update({ accessNotes: e.target.value })}
-              placeholder="For example: ring the intercom at gate 2"
+              placeholder="For example: ring at gate 2"
               className="input"
             />
           </Field>
@@ -891,7 +894,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
               </Row>
             )}
             <Row label="Contact" onChange={() => edit(3)}>
-              {draft.name}, {draft.phone}
+              {draft.name}, <span className="whitespace-nowrap">{draft.phone}</span>
             </Row>
             {preferredPro && (
               <Row
@@ -1054,7 +1057,7 @@ function ListingChoices({
         {title}
       </h2>
       <p className="hint">Businesses&apos; own services, with their price.</p>
-      <div className="grid gap-2">
+      <div className="grid grid-cols-1 gap-2">
         {list.map((l) => {
           const details = [showBusiness ? businessOf(catalog, l)?.name : undefined, l.duration].filter(Boolean);
           return (
@@ -1066,7 +1069,18 @@ function ListingChoices({
             >
               <span className="min-w-0 flex-1">
                 <span className="block font-bold leading-snug">{l.name}</span>
-                {details.length > 0 && <span className="block text-body-sm text-ink-soft">{details.join(" · ")}</span>}
+                {details.length > 0 && (
+                  <span className="block text-body-sm text-ink-soft">
+                    {details.map((d, i) => (
+                      <span key={i}>
+                        <span className="whitespace-nowrap">
+                          {d}
+                          {i < details.length - 1 && " ·"}
+                        </span>{" "}
+                      </span>
+                    ))}
+                  </span>
+                )}
               </span>
               <span className="price shrink-0 font-bold">{listingPrice(l)}</span>
               <ChevronRight className="size-5 shrink-0" strokeWidth={2.5} aria-hidden />

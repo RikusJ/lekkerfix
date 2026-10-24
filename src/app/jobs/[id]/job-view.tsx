@@ -132,7 +132,7 @@ function Tracker({ job, quotes }: { job: CustomerJob; quotes: number }) {
               />
             )}
             <span
-              className={`relative grid size-8 place-items-center rounded-full text-badge font-bold ${
+              className={`relative z-[1] grid size-8 place-items-center rounded-full text-badge font-bold ${
                 done
                   ? "bg-leaf text-white"
                   : next
@@ -218,7 +218,7 @@ function SaveLink({ jobId, number, fresh, saved }: { jobId: string; number: numb
     body = (
       <>
         <p className="flex items-start gap-2.5 font-semibold">
-          <CircleCheck className="mt-0.5 size-6 shrink-0 text-leaf" aria-hidden />
+          {!fresh && <CircleCheck className="mt-0.5 size-6 shrink-0 text-leaf" aria-hidden />}
           <span>
             Saved in your account. Find it any time under{" "}
             <Link href="/my-requests" className="link">
@@ -517,9 +517,14 @@ function Booked({ job, service, quote }: { job: CustomerJob; service?: Service; 
           {done ? `${business.name} marked this job as done` : `You're booked with ${business.name}`}
         </h2>
         <p className="mt-2">
-          {done
-            ? `Something not right? Call ${first} on the number below.`
-            : `${first} has your number and address, and will call you on ${job.phone} to confirm the time.`}
+          {done ? (
+            `Something not right? Call ${first} on the number below.`
+          ) : (
+            <>
+              {first} has your number and address, and will call you on{" "}
+              <span className="whitespace-nowrap">{job.phone}</span> to confirm the time.
+            </>
+          )}
         </p>
       </div>
 
