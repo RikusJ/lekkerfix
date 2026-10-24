@@ -1,14 +1,17 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
 import { Field, FormMessage, SubmitButton } from "@/components/form";
 import { LocationField } from "@/components/location-field";
 import { ServiceSelect } from "@/components/service-select";
 import { radiusOptions } from "@/lib/data";
 import type { Service } from "@/lib/types";
 import { setUpBusiness, updateProfile } from "./actions";
+import { CheckRow, useFocusFirstError } from "./ui";
 
-// Every detail of a business: used to set one up and to edit it later.
+// Every detail of a business: used to set one up and to edit it later. The
+// server checks it when the button is pressed (noValidate), and the first
+// field to fix gets the cursor.
 export function BusinessForm({
   mode,
   services,
@@ -19,6 +22,7 @@ export function BusinessForm({
   initial: Record<string, string>;
 }) {
   const [state, action] = useActionState(mode === "setup" ? setUpBusiness : updateProfile, {});
+  const form = useFocusFirstError(state);
   const errors = state.fields ?? {};
   // React clears a form after its action, so refill it with what was sent.
   const values = state.values ?? initial;
@@ -26,14 +30,12 @@ export function BusinessForm({
   const radii = radiusOptions.includes(radius) ? radiusOptions : [...radiusOptions, radius].sort((a, b) => a - b);
 
   return (
-    <form action={action} className="space-y-8">
-      <fieldset className="grid gap-5 sm:grid-cols-2">
-        <legend className="mb-4 text-lg font-semibold">Your business</legend>
+    <form ref={form} action={action} noValidate className="max-w-2xl space-y-10">
+      <Section title="Your business">
         <Field label="Business name" hint="Or your own name if you work for yourself." error={errors.name}>
           <input
             name="name"
             required
-            minLength={2}
             maxLength={80}
             autoComplete="organization"
             defaultValue={values.name}
@@ -44,52 +46,44 @@ export function BusinessForm({
           <input
             name="contactName"
             required
-            minLength={2}
             maxLength={80}
             autoComplete="name"
             defaultValue={values.contactName}
             className="input"
           />
         </Field>
-        <Field
-          label="Main service"
-          hint="You can offer more services under Services."
-          className="sm:col-span-2"
-          error={errors.service}
-        >
+        <Field label="Main service" hint="You can add more services later, under Services." error={errors.service}>
           <ServiceSelect name="service" services={services} defaultValue={values.service} required />
         </Field>
         <Field
           label="About your business"
+          optional
           hint="A few lines for customers: what you do best, how long you've done it and what they can expect."
-          className="sm:col-span-2"
           error={errors.bio}
         >
           <textarea name="bio" rows={5} maxLength={2000} defaultValue={values.bio} className="input" />
         </Field>
-      </fieldset>
+      </Section>
 
-      <fieldset className="grid gap-5 sm:grid-cols-2">
-        <legend className="mb-4 text-lg font-semibold">Where you work</legend>
-        <div className="sm:col-span-2">
-          <LocationField
-            name="base"
-            label="Where do you work from?"
-            placeholder="Your suburb or street address"
-            defaultValue={
-              values.baseLabel
-                ? {
-                    label: values.baseLabel,
-                    lat: values.baseLat ? Number(values.baseLat) : undefined,
-                    lng: values.baseLng ? Number(values.baseLng) : undefined,
-                  }
-                : undefined
-            }
-            error={errors.baseLabel}
-          />
-        </div>
+      <Section title="Where you work">
+        <LocationField
+          name="base"
+          label="Where do you work from?"
+          hint="Your suburb. We send you requests from customers near here."
+          placeholder="For example: Rondebosch"
+          defaultValue={
+            values.baseLabel
+              ? {
+                  label: values.baseLabel,
+                  lat: values.baseLat ? Number(values.baseLat) : undefined,
+                  lng: values.baseLng ? Number(values.baseLng) : undefined,
+                }
+              : undefined
+          }
+          error={errors.baseLabel}
+        />
         <Field label="How far will you travel?" hint="You get requests inside this distance." error={errors.radiusKm}>
-          <select name="radiusKm" defaultValue={String(radius)} className="input">
+          <select name="radiusKm" defaultValue={String(radius)} className="input sm:max-w-xs">
             {radii.map((km) => (
               <option key={km} value={km}>
                 Up to {km} km
@@ -97,22 +91,15 @@ export function BusinessForm({
             ))}
           </select>
         </Field>
-        <label className="flex items-start gap-3 self-end rounded-2xl bg-canvas p-4">
-          <input
-            type="checkbox"
-            name="emergency"
-            defaultChecked={values.emergency === "on"}
-            className="mt-1 size-4 shrink-0 accent-brand-500"
-          />
-          <span className="min-w-0">
-            <span className="block font-semibold">I take emergency call-outs</span>
-            <span className="block text-sm text-ink-soft">For urgent jobs like a burst pipe or no power.</span>
-          </span>
-        </label>
-      </fieldset>
+        <CheckRow
+          name="emergency"
+          label="I take emergency jobs"
+          hint="Urgent jobs at short notice, like a burst pipe or no power."
+          defaultChecked={values.emergency === "on"}
+        />
+      </Section>
 
-      <fieldset className="grid gap-5 sm:grid-cols-2">
-        <legend className="mb-4 text-lg font-semibold">How we reach you</legend>
+      <Section title="How customers reach you">
         <Field label="Mobile number" hint="Only shown to customers who book you." error={errors.phone}>
           <input
             name="phone"
@@ -120,11 +107,13 @@ export function BusinessForm({
             required
             maxLength={30}
             autoComplete="tel"
+            inputMode="tel"
+            placeholder="For example: 082 123 4567"
             defaultValue={values.phone}
-            className="input"
+            className="input sm:max-w-sm"
           />
         </Field>
-        <Field label="Email for customers" hint="Optional. Only shown to customers who book you." error={errors.email}>
+        <Field label="Email for customers" optional hint="Only shown to customers who book you." error={errors.email}>
           <input
             name="email"
             type="email"
@@ -134,14 +123,13 @@ export function BusinessForm({
             className="input"
           />
         </Field>
-      </fieldset>
+      </Section>
 
-      <fieldset className="grid gap-5 sm:grid-cols-2">
-        <legend className="mb-1 text-lg font-semibold">Experience and checks</legend>
-        <p className="text-sm text-ink-soft sm:col-span-2">
-          Customers trust businesses that tell them more. We confirm licences and insurance before showing a badge.
-        </p>
-        <Field label="Years of experience" error={errors.yearsExperience}>
+      <Section
+        title="Experience and checks"
+        intro="Customers trust businesses that tell them more. We check licences and insurance before we show a badge for them."
+      >
+        <Field label="Years of experience" optional error={errors.yearsExperience}>
           <input
             name="yearsExperience"
             type="number"
@@ -149,19 +137,19 @@ export function BusinessForm({
             max={80}
             inputMode="numeric"
             defaultValue={values.yearsExperience}
-            className="input"
+            className="input tabular-nums sm:max-w-[10rem]"
           />
         </Field>
-        <Field label="Languages you speak" hint="Separate them with commas." error={errors.languages}>
+        <Field label="Languages you speak" optional hint="Separate them with commas." error={errors.languages}>
           <input
             name="languages"
             maxLength={500}
-            placeholder="English, Afrikaans, isiXhosa"
+            placeholder="For example: English, Afrikaans, isiXhosa"
             defaultValue={values.languages}
             className="input"
           />
         </Field>
-        <Field label="Licence or registration" hint="If your trade has one." error={errors.licence}>
+        <Field label="Licence or registration" optional hint="If your trade has one." error={errors.licence}>
           <input
             name="licence"
             maxLength={120}
@@ -170,7 +158,7 @@ export function BusinessForm({
             className="input"
           />
         </Field>
-        <Field label="Insurance" hint="If you have it." error={errors.insuredFor}>
+        <Field label="Insurance" optional hint="If you have it." error={errors.insuredFor}>
           <input
             name="insuredFor"
             maxLength={120}
@@ -179,14 +167,24 @@ export function BusinessForm({
             className="input"
           />
         </Field>
-      </fieldset>
+      </Section>
 
-      <div className="space-y-3">
+      <div className="space-y-4">
         <FormMessage error={state.error} ok={state.ok} />
-        <SubmitButton tone="brand" className="w-full sm:w-auto" pendingText="Saving…">
+        <SubmitButton className="w-full sm:w-auto" pendingText="Saving…">
           {mode === "setup" ? "Create my business" : "Save changes"}
         </SubmitButton>
       </div>
     </form>
+  );
+}
+
+function Section({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
+  return (
+    <fieldset className="space-y-6">
+      <legend className="heading-3">{title}</legend>
+      {intro && <p className="-mt-2 text-ink-soft">{intro}</p>}
+      {children}
+    </fieldset>
   );
 }

@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
-import { CircleAlert, RotateCw } from "lucide-react";
+import { RotateCw } from "lucide-react";
+import { DashboardHeading } from "@/components/dashboard-shell";
+import { Button, ButtonLink, Notice } from "@/components/ui";
+import { site } from "@/lib/config";
 
 export default function BusinessError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
@@ -9,19 +12,23 @@ export default function BusinessError({ error, retry }: { error: Error & { diges
   }, [error]);
 
   return (
-    <section className="rounded-3xl bg-white p-6 ring-1 ring-line sm:p-8" role="alert">
-      <CircleAlert className="size-8 text-red-600" />
-      <h1 className="mt-3 text-xl font-semibold">Something went wrong</h1>
-      <p className="mt-1 text-ink-soft">
-        We couldn&apos;t finish that. Check your connection and try again. If it keeps happening, let us know.
-      </p>
-      <button
-        type="button"
-        onClick={() => retry()}
-        className="mt-5 inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 font-semibold text-white hover:bg-ink/85"
-      >
-        <RotateCw className="size-4" /> Try again
-      </button>
-    </section>
+    <>
+      <DashboardHeading title="Something went wrong" />
+      <Notice tone="alarm" role="alert" title="We couldn't finish that">
+        Check your internet connection and try again. If it keeps happening, email us at{" "}
+        <a href={`mailto:${site.supportEmail}`} className="underline underline-offset-4">
+          {site.supportEmail}
+        </a>
+        .
+      </Notice>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Button onClick={() => retry()} icon={<RotateCw aria-hidden />}>
+          Try again
+        </Button>
+        <ButtonLink href="/business" variant="secondary">
+          Go to your overview
+        </ButtonLink>
+      </div>
+    </>
   );
 }

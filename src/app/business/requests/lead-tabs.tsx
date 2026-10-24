@@ -2,13 +2,17 @@
 
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-export type LeadTab = { id: string; label: string; count: number; content: ReactNode };
+// intro: one line under the tabs on what the list is and what to do with it.
+export type LeadTab = { id: string; label: string; count: number; intro?: string; content: ReactNode };
 
 // Tabs over lists the server already rendered, so switching is instant. The
-// chosen tab goes in the address (?tab=quoted) so a reload keeps it.
+// chosen tab goes in the address (?tab=quoted) so a reload keeps it. Each tab
+// shows its count above its name, four across even on a small phone; the
+// chosen one has the kit's selected look plus a thick bar along its foot.
 export function LeadTabs({ tabs, initial }: { tabs: LeadTab[]; initial: string }) {
   const [active, setActive] = useState(tabs.some((t) => t.id === initial) ? initial : tabs[0].id);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const current = tabs.find((t) => t.id === active) ?? tabs[0];
 
   function choose(index: number, focus = false) {
     const tab = tabs[index];
@@ -39,40 +43,37 @@ export function LeadTabs({ tabs, initial }: { tabs: LeadTab[]; initial: string }
 
   return (
     <div>
-      <div className="-mx-4 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
-        <div role="tablist" aria-label="Requests" className="flex w-max gap-1 rounded-full bg-white p-1 ring-1 ring-line">
-          {tabs.map((tab, i) => {
-            const selected = tab.id === active;
-            return (
-              <button
-                key={tab.id}
-                ref={(el) => {
-                  buttons.current[i] = el;
-                }}
-                type="button"
-                role="tab"
-                id={`tab-${tab.id}`}
-                aria-selected={selected}
-                aria-controls={`panel-${tab.id}`}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => choose(i)}
-                onKeyDown={(e) => onKeyDown(e, i)}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
-                  selected ? "bg-ink text-white" : "text-ink-soft hover:text-ink"
-                }`}
-              >
+      <div role="tablist" aria-label="Requests" className="grid max-w-2xl grid-cols-4 gap-2">
+        {tabs.map((tab, i) => {
+          const selected = tab.id === active;
+          return (
+            <button
+              key={tab.id}
+              ref={(el) => {
+                buttons.current[i] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`tab-${tab.id}`}
+              data-testid={`tab-${tab.id}`}
+              aria-selected={selected}
+              aria-controls={`panel-${tab.id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => choose(i)}
+              onKeyDown={(e) => onKeyDown(e, i)}
+              className={`flex min-h-16 min-w-0 cursor-pointer flex-col items-center justify-center rounded-input px-1 py-2 text-center text-ink transition ${
+                selected
+                  ? "border-2 border-brand-600 bg-brand-100 shadow-[inset_0_-5px_0_var(--color-brand-600)]"
+                  : "border-[1.5px] border-control bg-white hover:border-ink hover:bg-brand-50"
+              }`}
+            >
+              <span className="price text-2xl font-extrabold leading-7">{tab.count}</span>
+              <span className={`text-[1.0625rem] leading-6 ${selected ? "font-extrabold" : "font-semibold"}`}>
                 {tab.label}
-                <span
-                  className={`min-w-5 rounded-full px-1.5 text-center text-xs ${
-                    selected ? "bg-white/20 text-white" : "bg-canvas text-ink-soft"
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+              </span>
+            </button>
+          );
+        })}
       </div>
       {tabs.map((tab) => (
         <div
@@ -81,8 +82,9 @@ export function LeadTabs({ tabs, initial }: { tabs: LeadTab[]; initial: string }
           id={`panel-${tab.id}`}
           aria-labelledby={`tab-${tab.id}`}
           hidden={tab.id !== active}
-          className="mt-4"
+          className="mt-6"
         >
+          {tab === current && tab.count > 0 && tab.intro && <p className="mb-4 text-ink-soft">{tab.intro}</p>}
           {tab.content}
         </div>
       ))}
