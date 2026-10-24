@@ -2,23 +2,25 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Store, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Panel } from "@/components/dashboard-shell";
+import { ButtonLink, Notice } from "@/components/ui";
 import { formatDate } from "@/lib/jobs";
 import { listingPrice, quotePrice } from "@/lib/prices";
 import { getAllServices, getBusinessDetail } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
 import type { BusinessStatus } from "@/lib/types";
 import { deleteBusiness, setListingActive } from "../../actions";
-import { ActionForm, ChecksForm, ConfirmForm, NoteForm, SlugForm, SmallButton, StatusForm } from "../../forms";
+import { ActionForm, ChecksForm, ConfirmForm, FormButton, NoteForm, SlugForm, StatusForm } from "../../forms";
 import { ServiceName } from "../../rows";
 import {
   ActiveBadge,
   BackLink,
   BusinessStatusBadge,
   Detail,
-  Empty,
+  linkClass,
+  Missing,
   PanelTitle,
   QuoteStatusBadge,
 } from "../../ui";
@@ -42,41 +44,42 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
 
   return (
     <>
-      <BackLink href="/admin/businesses">All businesses</BackLink>
+      <BackLink href="/admin/businesses">Back to all businesses</BackLink>
 
       <header className="mb-6 flex items-start gap-4">
         <Avatar name={b.name} color={b.color} size="size-14 text-lg" />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="min-w-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">{b.name}</h1>
+          <h1 className="text-[1.75rem] leading-tight font-extrabold [overflow-wrap:anywhere] sm:text-[2rem]">{b.name}</h1>
+          <div className="mt-2">
             <BusinessStatusBadge status={b.status} />
           </div>
-          <p className="mt-1 text-ink-soft">
-            {main?.pro ?? b.service} · {b.contactName} · Joined {formatDate(b.createdAt)}
-            {b.approvedAt && ` · Approved ${formatDate(b.approvedAt)}`}
+          <p className="mt-2 text-ink-soft">
+            {main?.pro ?? b.service} · {b.contactName} · Joined <span className="price">{formatDate(b.createdAt)}</span>
+            {b.approvedAt && (
+              <>
+                {" "}
+                · Approved <span className="price">{formatDate(b.approvedAt)}</span>
+              </>
+            )}
           </p>
           {b.status === "approved" && (
-            <Link
+            <ButtonLink
               href={`/pros/${b.slug}`}
               target="_blank"
-              className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline"
+              variant="tertiary"
+              icon={<ExternalLink aria-hidden />}
+              className="mt-1 -ml-3"
             >
-              See their public page <ExternalLink className="size-4" />
-            </Link>
+              See their public page
+            </ButtonLink>
           )}
         </div>
       </header>
 
-      <Panel className="mb-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold">Status</h2>
-            <p className="text-sm text-ink-soft">{statusText[b.status]}</p>
-          </div>
-          <div className="sm:max-w-sm">
-            <StatusForm id={b.id} status={b.status} />
-          </div>
-        </div>
+      <Panel className={`mb-6 ${b.status === "pending" ? "border-2 border-brand-600" : ""}`}>
+        <PanelTitle>Status</PanelTitle>
+        <p className="mb-4 text-ink-soft">{statusText[b.status]}</p>
+        <StatusForm id={b.id} name={b.name} status={b.status} />
       </Panel>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
@@ -87,7 +90,7 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
               <Detail label="Contact person">{b.contactName}</Detail>
               <Detail label="Phone">
                 {b.phone ? (
-                  <a href={`tel:${b.phone.replace(/\s+/g, "")}`} className="text-brand-700 hover:underline">
+                  <a href={`tel:${b.phone.replace(/\s+/g, "")}`} className={linkClass}>
                     {b.phone}
                   </a>
                 ) : (
@@ -96,7 +99,7 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
               </Detail>
               <Detail label="Business email">
                 {b.email ? (
-                  <a href={`mailto:${b.email}`} className="text-brand-700 hover:underline">
+                  <a href={`mailto:${b.email}`} className={linkClass}>
                     {b.email}
                   </a>
                 ) : (
@@ -105,10 +108,7 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
               </Detail>
               <Detail label="Logs in with">
                 {owner ? (
-                  <Link
-                    href={`/admin/accounts?q=${encodeURIComponent(owner.email)}`}
-                    className="text-brand-700 hover:underline"
-                  >
+                  <Link href={`/admin/accounts?q=${encodeURIComponent(owner.email)}`} className={linkClass}>
                     {owner.email}
                   </Link>
                 ) : (
@@ -117,12 +117,14 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
               </Detail>
               <Detail label="Main service">
                 <ServiceName services={bySlug} slug={b.service} />
-                {main && !main.active && <span className="text-sm text-ink-soft"> (hidden service)</span>}
+                {main && !main.active && <span className="text-ink-soft"> (hidden service)</span>}
               </Detail>
               <Detail label="Works from">
                 {b.base || <Missing />}
                 {b.base && (b.lat === null || b.lng === null) && (
-                  <span className="block text-sm text-amber-700">Not on the map, so nearby requests can&apos;t be matched.</span>
+                  <Notice tone="alarm" className="mt-2">
+                    Not on the map, so nearby requests can&apos;t be matched.
+                  </Notice>
                 )}
               </Detail>
               <Detail label="Travels">Up to {b.radiusKm} km</Detail>
@@ -147,14 +149,14 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
                   const service = bySlug.get(l.service);
                   return (
                     <li key={l.id} className="py-4 first:pt-0 last:pb-0">
-                      <div className="flex items-start justify-between gap-3">
-                        <p className="min-w-0 font-semibold [overflow-wrap:anywhere]">{l.name}</p>
+                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                        <p className="min-w-0 font-bold [overflow-wrap:anywhere]">{l.name}</p>
                         <ActiveBadge active={l.active} />
                       </div>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-ink-soft">
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 text-ink-soft">
                         <ServiceName services={bySlug} slug={l.service} />
                         <span aria-hidden>·</span>
-                        <span className="font-medium text-ink">{listingPrice(l)}</span>
+                        <span className="price font-bold text-ink">{listingPrice(l)}</span>
                         {l.duration && (
                           <>
                             <span aria-hidden>·</span>
@@ -162,52 +164,49 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
                           </>
                         )}
                       </p>
-                      {l.description && (
-                        <p className="mt-1 text-sm text-ink-soft [overflow-wrap:anywhere]">{l.description}</p>
-                      )}
+                      {l.description && <p className="mt-1 text-ink-soft [overflow-wrap:anywhere]">{l.description}</p>}
                       {service && !service.active && (
-                        <p className="mt-1 text-sm text-amber-700">Its service is hidden, so this doesn&apos;t show either.</p>
+                        <Notice className="mt-2">Its service is hidden, so this doesn&apos;t show either.</Notice>
                       )}
                       <ActionForm action={setListingActive} className="mt-3">
                         <input type="hidden" name="id" value={l.id} />
                         <input type="hidden" name="active" value={l.active ? "0" : "1"} />
-                        <SmallButton tone="plain">{l.active ? "Hide from the site" : "Show on the site"}</SmallButton>
+                        <FormButton pendingText="Saving…">{l.active ? "Hide from the site" : "Show on the site"}</FormButton>
                       </ActionForm>
                     </li>
                   );
                 })}
               </ul>
             ) : (
-              <Empty>No services listed yet.</Empty>
+              <p className="flex items-center gap-2 text-ink-soft">
+                <Store className="size-5 shrink-0" aria-hidden /> No services listed yet.
+              </p>
             )}
           </Panel>
 
           <Panel>
             <PanelTitle>Activity</PanelTitle>
-            <ul className="grid grid-cols-3 gap-3">
+            <ul className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-3">
               <Count label="Quotes sent" value={counts.quotes} />
               <Count label="Jobs booked" value={counts.booked} />
               <Count label="Asked for directly" value={counts.direct} />
             </ul>
             {quotes.length > 0 && (
               <>
-                <h3 className="mt-6 text-sm font-semibold">Latest quotes</h3>
+                <h3 className="mt-6 font-bold">Latest quotes</h3>
                 <ul className="mt-2 divide-y divide-line">
                   {quotes.map((q) => (
-                    <li key={q.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3">
+                    <li key={q.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 py-3">
                       <div className="min-w-0 flex-1">
                         {q.job ? (
-                          <Link
-                            href={`/admin/requests/${q.job.id}`}
-                            className="font-medium [overflow-wrap:anywhere] hover:underline"
-                          >
-                            <span className="text-ink-soft">#{q.job.number}</span> {q.job.title}
+                          <Link href={`/admin/requests/${q.job.id}`} className={linkClass}>
+                            #{q.job.number} {q.job.title}
                           </Link>
                         ) : (
                           <span className="text-ink-soft">Request removed</span>
                         )}
-                        <p className="text-sm text-ink-soft">
-                          {quotePrice(q)} · {formatDate(q.createdAt)}
+                        <p className="text-ink-soft">
+                          <span className="price">{quotePrice(q)}</span> · <span className="price">{formatDate(q.createdAt)}</span>
                         </p>
                       </div>
                       <QuoteStatusBadge status={q.status} />
@@ -232,23 +231,22 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
           </Panel>
           <Panel>
             <PanelTitle>Delete business</PanelTitle>
-            <p className="mb-4 text-sm text-ink-soft">
+            <p className="mb-4 text-ink-soft">
               Removes the business with its services and quotes. Suspending is usually enough.
             </p>
             <ConfirmForm
               action={deleteBusiness}
               fields={{ id: b.id }}
               label="Delete business"
+              icon={<Trash2 aria-hidden />}
+              title={`Delete ${b.name} for good?`}
               confirmLabel="Yes, delete it"
               pendingText="Deleting…"
               warning={
-                <>
-                  <p className="font-semibold">Delete {b.name} for good?</p>
-                  <p className="mt-1">
-                    Its services and quotes go too. Requests it was booked for stay, without the quote. The owner&apos;s
-                    account stays; delete it under Accounts to remove that as well.
-                  </p>
-                </>
+                <p>
+                  Its services and quotes go too. Requests it was booked for stay, without the quote. The owner&apos;s
+                  account stays; delete it under Accounts to remove that as well. This can&apos;t be undone.
+                </p>
               }
             />
           </Panel>
@@ -258,15 +256,11 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
   );
 }
 
-function Missing() {
-  return <span className="text-ink-soft">Not given</span>;
-}
-
 function Count({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <li className="rounded-2xl bg-canvas p-3 sm:p-4">
-      <span className="block text-2xl font-semibold tracking-tight">{value}</span>
-      <span className="mt-1 block text-xs text-ink-soft sm:text-sm">{label}</span>
+    <li className="rounded-input bg-sand p-3 sm:p-4">
+      <span className="block text-[1.75rem] leading-tight font-extrabold">{value}</span>
+      <span className="mt-1 block text-ink-soft">{label}</span>
     </li>
   );
 }
