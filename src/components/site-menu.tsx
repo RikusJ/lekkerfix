@@ -67,7 +67,9 @@ const isDesktop = () => window.matchMedia(DESKTOP).matches;
 // The phone header's "Menu" button and the sheet it opens under the header:
 // big rows, then the two ways to sign up and Log in (or My account and Log
 // out). Escape or "Close" shuts it and puts focus back on the button; the
-// page behind can't be reached while it is open.
+// page behind can't be reached while it is open. Its contents are only
+// rendered while it is open, so its links and buttons (Log out) aren't in
+// the page the rest of the time.
 export function SiteMenu() {
   return (
     <Suspense fallback={<MenuButton open={false} controls="" onClick={() => {}} />}>
@@ -156,44 +158,46 @@ function PhoneMenu() {
         hidden={!shown}
         className="absolute inset-x-0 top-full h-[calc(100dvh-100%)] overflow-y-auto overscroll-contain border-t border-line bg-canvas lg:hidden"
       >
-        <nav aria-label="Menu" className="mx-auto max-w-xl px-4 pb-12 pt-4 sm:px-6">
-          <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-white shadow-card">
-            {menuNav.map((link) => (
-              <li key={link.href}>
-                <Link
-                  href={link.href}
-                  onClick={() => setOpen(false)}
-                  className="flex min-h-15 items-center justify-between gap-3 px-4 py-3 text-lg font-semibold text-ink hover:bg-brand-50 focus-visible:-outline-offset-3"
-                >
-                  {link.label}
-                  <ChevronRight className="size-6 shrink-0 text-ink-soft" strokeWidth={2.25} aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {signedIn ? (
-            <div className="mt-6 grid gap-3">
-              <ButtonLink href="/dashboard" size="lg" block onClick={() => setOpen(false)}>
-                My account
-              </ButtonLink>
-              <form action={logOut}>
-                <Button type="submit" variant="secondary" size="lg" block iconStart={<LogOut aria-hidden />}>
-                  Log out
-                </Button>
-              </form>
-            </div>
-          ) : (
-            <div className="mt-6">
-              <p className="mb-3 text-lg font-bold">New here? Sign up free</p>
-              <SignupChoice variant="menu" />
-              <p className="mb-3 mt-6 text-lg font-bold">Already have an account?</p>
-              <ButtonLink href="/login" variant="secondary" size="lg" block onClick={() => setOpen(false)}>
-                Log in
-              </ButtonLink>
-            </div>
-          )}
-          <p className="mt-6 text-body-sm text-ink-soft">You don&apos;t need an account to ask for help.</p>
-        </nav>
+        {shown && (
+          <nav aria-label="Menu" className="mx-auto max-w-xl px-4 pb-12 pt-4 sm:px-6">
+            <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-white shadow-card">
+              {menuNav.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    onClick={() => setOpen(false)}
+                    className="flex min-h-15 items-center justify-between gap-3 px-4 py-3 text-lg font-semibold text-ink hover:bg-brand-50 focus-visible:-outline-offset-3"
+                  >
+                    {link.label}
+                    <ChevronRight className="size-6 shrink-0 text-ink-soft" strokeWidth={2.25} aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {signedIn ? (
+              <div className="mt-6 grid gap-3">
+                <ButtonLink href="/dashboard" size="lg" block onClick={() => setOpen(false)}>
+                  My account
+                </ButtonLink>
+                <form action={logOut}>
+                  <Button type="submit" variant="secondary" size="lg" block iconStart={<LogOut aria-hidden />}>
+                    Log out
+                  </Button>
+                </form>
+              </div>
+            ) : (
+              <div className="mt-6">
+                <p className="mb-3 text-lg font-bold">New here? Sign up free</p>
+                <SignupChoice variant="menu" />
+                <p className="mb-3 mt-6 text-lg font-bold">Already have an account?</p>
+                <ButtonLink href="/login" variant="secondary" size="lg" block onClick={() => setOpen(false)}>
+                  Log in
+                </ButtonLink>
+              </div>
+            )}
+            <p className="mt-6 text-body-sm text-ink-soft">You don&apos;t need an account to ask for help.</p>
+          </nav>
+        )}
       </div>
     </>
   );

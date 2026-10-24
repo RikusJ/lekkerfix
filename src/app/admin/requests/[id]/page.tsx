@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { connection } from "next/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ExternalLink, FileText, LockKeyhole, XCircle } from "lucide-react";
@@ -27,8 +26,6 @@ export const metadata: Metadata = { title: "Request · Admin" };
 
 export default async function AdminRequestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  // The session read uses the clock, so render at request time first.
-  await connection();
   await requireAdmin(`/admin/requests/${id}`);
   const [job, services] = await Promise.all([getRequestDetail(id), getAllServices()]);
   if (!job) notFound();

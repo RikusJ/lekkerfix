@@ -11,9 +11,6 @@ import { requestHref } from "@/lib/urls";
 import type { LocationValue } from "@/lib/types";
 
 const WHERE_ID = "hero-where";
-// The box keeps room on the right for its clear button, which only shows
-// once something is typed: until then the placeholder may use that room.
-const field = "placeholder-shown:pr-4!";
 
 // The home page's main action: what you need and where, both free text with
 // suggestions as you type. "Ask for help" opens the request form with both
@@ -64,7 +61,7 @@ export function HeroSearch({ className = "" }: { className?: string }) {
       {/* Side by side where both fields have room: a tablet, where the hero is
           one column, and a wide desktop. */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-        <ServiceSearch id="hero-what" value={what} onChange={changeWhat} onSubmit={go} showLabel className="min-w-0" inputClassName={field} />
+        <ServiceSearch id="hero-what" value={what} onChange={changeWhat} onSubmit={go} showLabel className="min-w-0" />
         <LocationInput
           id={WHERE_ID}
           label="Your suburb"
@@ -73,7 +70,6 @@ export function HeroSearch({ className = "" }: { className?: string }) {
           onSubmit={() => go()}
           showLabel
           className="min-w-0"
-          inputClassName={field}
         />
       </div>
       <Button size="lg" block icon={<ArrowRight aria-hidden />} onClick={() => go()} className="mt-5" data-testid="hero-ask">

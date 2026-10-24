@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { connection } from "next/server";
 import type { Metadata } from "next";
 import {
   Ban,
@@ -30,8 +29,6 @@ import { RequestList, ServiceName } from "./rows";
 export const metadata: Metadata = { title: "Admin overview" };
 
 export default async function AdminOverviewPage() {
-  // The session read uses the clock, so render at request time first.
-  await connection();
   const me = await requireAdmin("/admin");
   const [{ counts, waiting, latest }, services] = await Promise.all([getOverview(), getAllServices()]);
   const bySlug = new Map(services.map((s) => [s.slug, s]));

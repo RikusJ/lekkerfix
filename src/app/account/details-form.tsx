@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { saveMyDetails } from "@/app/auth/actions";
+import { focusQuietly } from "@/components/combobox";
 import { Field, FormMessage, SubmitButton } from "@/components/form";
 import { LocationField } from "@/components/location-field";
 import type { CustomerPrefill, LocationValue } from "@/lib/types";
@@ -16,7 +17,7 @@ export function DetailsForm({ details }: { details: CustomerPrefill }) {
 
   // After a press that found problems, start at the first one.
   useEffect(() => {
-    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    focusQuietly(form.current?.querySelector<HTMLElement>('[aria-invalid="true"]'));
   }, [state]);
 
   const location: LocationValue =

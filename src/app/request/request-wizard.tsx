@@ -39,6 +39,7 @@ import { matchServices } from "@/lib/search";
 import { readLocation } from "@/lib/urls";
 import type { CustomerPrefill, LocationValue, Urgency, VisitFrequency } from "@/lib/types";
 import { useCatalog } from "@/components/catalog-provider";
+import { focusQuietly } from "@/components/combobox";
 import { Field, FormMessage } from "@/components/form";
 import { ServiceIcon, ServiceIconDisc } from "@/components/service-icon";
 import { ServiceSearch, type ServiceSearchValue } from "@/components/service-search";
@@ -315,10 +316,9 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     if (!first) return false;
     const box = document.getElementById(fieldIds[first]);
     box?.scrollIntoView({ block: "center" });
-    box?.focus({ preventScroll: true });
-    // The suburb and search boxes open their suggestions on focus, which
-    // would cover the message under them.
-    if (box?.getAttribute("role") === "combobox") box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    // Quietly: the suburb and search boxes' suggestions would cover the
+    // message under them.
+    focusQuietly(box, { preventScroll: true });
     return true;
   }
 

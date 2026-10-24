@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { CircleAlert, CircleCheck, Info } from "lucide-react";
 
 // A short note in a tinted box, always with an icon:
@@ -6,6 +6,7 @@ import { CircleAlert, CircleCheck, Info } from "lucide-react";
 //   peach "Requests you made on this phone will be saved to your account."
 //   sand  "Requests you send are saved on this phone." (plain information)
 //   alarm problems; pass role="alert" when it appears after an action.
+// Other props (id, data-testid, aria-*) go on the box.
 
 export type NoticeTone = "leaf" | "peach" | "sand" | "alarm";
 
@@ -23,7 +24,8 @@ export function Notice({
   role,
   className = "",
   children,
-}: {
+  ...rest
+}: Omit<ComponentPropsWithoutRef<"div">, "title" | "role"> & {
   tone?: NoticeTone;
   icon?: ReactNode | false; // false for none
   title?: ReactNode;
@@ -33,7 +35,7 @@ export function Notice({
 }) {
   const { box, icon: iconColor, Icon } = tones[tone];
   return (
-    <div role={role} className={`flex items-start gap-3 rounded-input px-4 py-3.5 text-body-sm font-medium ${box} ${className}`}>
+    <div {...rest} role={role} className={`flex items-start gap-3 rounded-input px-4 py-3.5 text-body-sm font-medium ${box} ${className}`}>
       {icon !== false && (
         <span className={`mt-px shrink-0 [&_svg]:size-[1.375rem] ${iconColor}`} aria-hidden>
           {icon ?? <Icon />}

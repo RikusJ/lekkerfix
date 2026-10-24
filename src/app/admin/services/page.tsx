@@ -1,4 +1,3 @@
-import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Plus, Shapes, Siren } from "lucide-react";
 import { DashboardHeading } from "@/components/dashboard-shell";
@@ -15,8 +14,6 @@ export const metadata: Metadata = { title: "Services · Admin" };
 const serviceCols = "xl:grid-cols-[minmax(0,1fr)_8rem_minmax(0,11rem)_9.5rem]";
 
 export default async function AdminServicesPage({ searchParams }: { searchParams: SearchParams }) {
-  // The session read uses the clock, so render at request time first.
-  await connection();
   await requireAdmin("/admin/services");
   const [services, params] = await Promise.all([getServiceList(), searchParams]);
   const active = services.filter((s) => s.active).length;

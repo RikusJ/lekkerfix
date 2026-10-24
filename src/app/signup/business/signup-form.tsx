@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { BadgeCheck } from "lucide-react";
 import { signUpBusiness } from "@/app/auth/actions";
+import { focusQuietly } from "@/components/combobox";
 import { Field, FormMessage, SubmitButton } from "@/components/form";
 import { LocationField } from "@/components/location-field";
 import { ServiceSelect } from "@/components/service-select";
@@ -21,7 +22,7 @@ export function SignupForm({ services }: { services: Service[] }) {
 
   // After a press that found problems, start at the first one.
   useEffect(() => {
-    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    focusQuietly(form.current?.querySelector<HTMLElement>('[aria-invalid="true"]'));
   }, [state]);
 
   return (

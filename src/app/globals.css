@@ -83,6 +83,9 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    /* Room for the sticky header when focus or an #anchor scrolls a field
+       or heading into view, so it never ends up under the header. */
+    scroll-padding-top: 6rem;
   }
 
   body {

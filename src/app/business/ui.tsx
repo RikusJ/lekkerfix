@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type AriaAttributes, type ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
+import { focusQuietly } from "@/components/combobox";
 import { SubmitButton } from "@/components/form";
 import { Button, type ButtonVariant } from "@/components/ui";
 import type { FormState } from "@/lib/server/form";
@@ -19,7 +20,8 @@ export function useFocusFirstError(state: FormState) {
     const first = form.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]');
     if (!first) return;
     first.scrollIntoView({ block: "center" });
-    first.focus({ preventScroll: true });
+    // Quietly: a suburb box's suggestions would cover its message.
+    focusQuietly(first, { preventScroll: true });
   }, [state]);
   return form;
 }

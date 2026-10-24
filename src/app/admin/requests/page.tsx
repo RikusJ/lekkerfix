@@ -1,4 +1,3 @@
-import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Inbox, SearchX } from "lucide-react";
 import { DashboardHeading } from "@/components/dashboard-shell";
@@ -29,8 +28,6 @@ function href(status: JobFilter, q: string) {
 }
 
 export default async function AdminRequestsPage({ searchParams }: { searchParams: SearchParams }) {
-  // The session read uses the clock, so render at request time first.
-  await connection();
   await requireAdmin("/admin/requests");
   const params = await searchParams;
   const filter = filters.find((f) => f.value === one(params.status)) ?? filters[0];

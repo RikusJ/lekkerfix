@@ -21,6 +21,21 @@ export type ComboboxSection = {
   options: ComboboxOption[];
 };
 
+// Moves focus to a box without opening its suggestions when it is a
+// combobox, such as when a form takes someone to its first problem (the
+// list would cover the message under the box). Any other element is just
+// focused.
+const quiet = new WeakSet<HTMLElement>();
+export function focusQuietly(el: HTMLElement | null | undefined, options?: FocusOptions) {
+  if (!el) return;
+  quiet.add(el);
+  try {
+    el.focus(options);
+  } finally {
+    quiet.delete(el);
+  }
+}
+
 type Props = {
   label: string;
   value: string;
@@ -271,16 +286,21 @@ export function Combobox({
           onChange={(e) => change(e.target.value)}
           onKeyDown={onKeyDown}
           onClick={() => setOpen(true)}
-          onFocus={() => {
-            // Not for autoFocus on page load: only open when the person acts.
-            if (mounted.current) setOpen(true);
+          onFocus={(e) => {
+            // Not for autoFocus on page load, or focusQuietly: only open
+            // when the person acts.
+            if (mounted.current && !quiet.has(e.currentTarget)) setOpen(true);
             onFocus?.();
           }}
           onBlur={() => {
             close();
             onBlur?.(pickBlur.current);
           }}
-          className={["input truncate pr-13!", icon && "pl-[3.125rem]!", inputClassName].filter(Boolean).join(" ")}
+          // Room on the right for the clear button or the spinner, only when
+          // one shows, so a placeholder isn't cut short.
+          className={["input truncate", (value || busy) && "pr-13!", icon && "pl-[3.125rem]!", inputClassName]
+            .filter(Boolean)
+            .join(" ")}
         />
         <span className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center">
           {busy ? (

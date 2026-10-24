@@ -1,4 +1,3 @@
-import { connection } from "next/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Trash2 } from "lucide-react";
@@ -22,8 +21,6 @@ export default async function AdminServicePage({
   searchParams: SearchParams;
 }) {
   const { slug } = await params;
-  // The session read uses the clock, so render at request time first.
-  await connection();
   await requireAdmin(`/admin/services/${slug}`);
   const [detail, query] = await Promise.all([getServiceDetail(slug), searchParams]);
   if (!detail) notFound();

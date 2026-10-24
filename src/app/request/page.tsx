@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { connection } from "next/server";
 import { getAccount } from "@/lib/server/auth";
 import { customerPrefill } from "@/lib/server/customers";
 import { PageContainer } from "@/components/ui";
@@ -26,7 +25,6 @@ export default function RequestPage() {
 // A signed-in customer's saved details fill in the form; everyone else
 // starts with it empty and sends the request as a guest.
 async function Wizard() {
-  await connection();
   const customer = customerPrefill(await getAccount());
   return <RequestWizard customer={customer} />;
 }

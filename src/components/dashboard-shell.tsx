@@ -40,7 +40,9 @@ export function DashboardShell({
           <div className="mx-auto flex min-h-16 w-full max-w-[1200px] items-center gap-3 px-4 sm:px-6 lg:px-10">
             <Logo compact />
             <span className="h-7 w-px shrink-0 bg-line" aria-hidden />
-            <p className="min-w-0 truncate text-lg font-bold">{title}</p>
+            {/* Wraps rather than being cut short beside the Account button on
+                a narrow phone. */}
+            <p className="min-w-0 text-lg leading-snug font-bold">{title}</p>
             <AccountMenu />
           </div>
         </header>

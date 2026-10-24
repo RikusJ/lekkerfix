@@ -1,4 +1,3 @@
-import { connection } from "next/server";
 import type { Metadata } from "next";
 import { DashboardHeading, Panel } from "@/components/dashboard-shell";
 import { getAllServices } from "@/lib/server/admin";
@@ -9,8 +8,6 @@ import { ServiceForm } from "../service-form";
 export const metadata: Metadata = { title: "Add a service · Admin" };
 
 export default async function NewServicePage() {
-  // The session read uses the clock, so render at request time first.
-  await connection();
   await requireAdmin("/admin/services/new");
   const services = await getAllServices();
   // New services go to the end of their group unless given a position.

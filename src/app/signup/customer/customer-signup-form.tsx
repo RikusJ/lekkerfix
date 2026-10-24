@@ -46,9 +46,9 @@ export function CustomerSignupForm({ job }: { job?: string }) {
   return (
     <form ref={form} action={action} onSubmit={onSubmit} noValidate className="grid gap-5">
       {job && (
-        <div data-testid="signup-claim-note">
-          <Notice tone="peach">The request you just sent will be saved to your account.</Notice>
-        </div>
+        <Notice tone="peach" data-testid="signup-claim-note">
+          The request you just sent will be saved to your account.
+        </Notice>
       )}
       {!problems && <FormMessage error={state.error} />}
       {job && <input type="hidden" name="claim" value={job} />}

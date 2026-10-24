@@ -320,10 +320,6 @@ function Filters({
   );
 }
 
-// The box keeps room on the right for its clear button, which only shows
-// once something is typed: until then the placeholder may use that room.
-const field = "placeholder-shown:pr-4!";
-
 function initialWhat(q: string, service?: Service): ServiceSearchValue {
   if (!service) return { q };
   return { q: q || service.name, service: service.slug };
@@ -401,7 +397,6 @@ function SearchBar({
           submitOnPick
           showLabel
           className="min-w-0"
-          inputClassName={field}
         />
         <LocationInput
           id="pros-where"
@@ -411,7 +406,6 @@ function SearchBar({
           onSubmit={() => go()}
           showLabel
           className="min-w-0"
-          inputClassName={field}
         />
         <Button size="lg" icon={<Search aria-hidden />} onClick={() => go()} className="sm:col-span-2 lg:col-span-1" data-testid="pros-search">
           Search
