@@ -1,15 +1,16 @@
-// The business tab when no one is logged in: a short version of the
-// website's /for-pros page, with Log in and List your business.
-import { Pressable, View } from "react-native";
+// How LekkerFix works for businesses: a short version of the website's
+// /for-pros page, with "Sign up as a Contractor or Business" and Log in.
+// Opened from the signed-out Account tab (app/business/how-it-works.tsx).
+import type { ReactNode } from "react";
+import { View } from "react-native";
 import { router } from "expo-router";
 import { ArrowRight, BadgeCheck, FileText, Inbox, Link2, Phone, Tags, type LucideIcon } from "lucide-react-native";
 import { site } from "@shared/config";
-import { PrivacyLink } from "@/components/privacy-link";
-import { Button, Card, Screen, Text } from "@/components/ui";
+import { openPrivacyPolicy } from "@/components/privacy-link";
+import { Button, Card, Heading, Notice, Screen, Text } from "@/components/ui";
 import { businessHref } from "@/lib/routes";
 import { colors, radii } from "@/lib/theme";
 import type { Flash } from "./flash";
-import { CanvasNotice } from "./form-bits";
 
 const features: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: Inbox, title: "Requests near you", text: "See requests with photos and details from customers inside the distance you travel, for the services you offer." },
@@ -26,101 +27,113 @@ const steps = [
   "Start receiving requests and sending quotes",
 ];
 
-export function Pitch({ flash }: { flash: Flash | null }) {
+const signUp = () => router.push(businessHref.signup);
+const logIn = () => router.push(businessHref.login);
+
+function Disc({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
   return (
-    <Screen background="canvas" gap={24} testID="pitch">
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        width: 44,
+        height: 44,
+        borderRadius: dark ? radii.full : radii.input,
+        backgroundColor: dark ? colors.cocoa : colors.brand100,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+export function Pitch({ flash = null }: { flash?: Flash | null }) {
+  return (
+    <Screen gap={32} testID="pitch">
       {flash ? (
-        <CanvasNotice tone={flash.tone} title={flash.title}>
+        <Notice tone={flash.tone} title={flash.title}>
           {flash.text}
-        </CanvasNotice>
+        </Notice>
       ) : null}
 
-      <View style={{ backgroundColor: colors.ink, borderRadius: radii["3xl"], padding: 24, gap: 16 }}>
-        <Text size="sm" weight="semibold" style={{ color: colors.brand500, letterSpacing: 1, textTransform: "uppercase" }}>
-          {site.name} for pros
+      <View style={{ backgroundColor: colors.brand700, borderRadius: radii.panel, padding: 20, gap: 14 }}>
+        <Text weight="bold" style={{ color: colors.onDark }}>
+          {site.name} for businesses
         </Text>
-        <Text size="3xl" weight="semibold" tracking="tight" accessibilityRole="header" style={{ color: colors.white }}>
+        <Text size="3xl" weight="bold" tracking="tight" accessibilityRole="header" style={{ color: colors.white }}>
           Spend your day on the work, not on admin.
         </Text>
-        <Text style={{ color: "rgba(255, 255, 255, 0.7)" }}>
-          List your services and prices, get requests from {site.city} homeowners near you, and send quotes from your phone.
-          Free to join.
+        <Text style={{ color: colors.onDark }}>
+          List your services and prices, get requests from {site.city} homeowners near you, and send quotes from your phone. Free to
+          join.
         </Text>
-        <View style={{ gap: 12, marginTop: 8 }}>
-          <Button variant="brand" icon={ArrowRight} onPress={() => router.push(businessHref.signup)} fullWidth testID="pitch-signup">
-            List your business
+        <View style={{ gap: 12, marginTop: 6 }}>
+          <Button variant="light" size="lg" icon={ArrowRight} iconPosition="end" onPress={signUp} fullWidth testID="pitch-signup">
+            Sign up as a Contractor or Business
           </Button>
-          <Pressable
-            onPress={() => router.push(businessHref.login)}
-            accessibilityRole="button"
-            testID="pitch-login"
-            style={({ pressed }) => ({
-              minHeight: 48,
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: radii.full,
-              borderWidth: 1,
-              borderColor: "rgba(255, 255, 255, 0.25)",
-              backgroundColor: pressed ? "rgba(255, 255, 255, 0.08)" : colors.transparent,
-            })}
-          >
-            <Text weight="semibold" style={{ color: colors.white }}>
-              Log in
-            </Text>
-          </Pressable>
+          <Button variant="outlineLight" onPress={logIn} fullWidth testID="pitch-login">
+            Log in
+          </Button>
         </View>
       </View>
 
       <View style={{ gap: 12 }}>
-        <Text size="xl" weight="semibold" tracking="tight" accessibilityRole="header">
-          Built for small businesses
-        </Text>
+        <Heading>Built for small businesses</Heading>
         {features.map(({ icon: Icon, title, text }) => (
-          <Card key={title} style={{ flexDirection: "row", gap: 14 }}>
-            <View style={{ width: 44, height: 44, borderRadius: radii.xl, backgroundColor: colors.brand50, alignItems: "center", justifyContent: "center" }}>
-              <Icon size={20} color={colors.brand600} />
-            </View>
+          <Card key={title} style={{ flexDirection: "row", alignItems: "flex-start", gap: 14 }}>
+            <Disc>
+              <Icon size={22} color={colors.brand600} />
+            </Disc>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Text weight="semibold">{title}</Text>
-              <Text size="sm" color="inkSoft">
-                {text}
+              <Text size="lg" weight="bold">
+                {title}
               </Text>
+              <Text color="inkSoft">{text}</Text>
             </View>
           </Card>
         ))}
       </View>
 
       <View style={{ gap: 12 }}>
-        <BadgeCheck size={32} color={colors.emerald600} />
-        <Text size="xl" weight="semibold" tracking="tight" accessibilityRole="header">
-          Checks customers can see
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <BadgeCheck size={30} color={colors.success} />
+          </View>
+          <Heading style={{ flex: 1 }}>Checks customers can see</Heading>
+        </View>
         <Text color="inkSoft">
-          Our team looks at every business before it goes live, and confirms your ID, plus your trade registration and
-          insurance where your work needs them.
+          Our team looks at every business before it goes live, and confirms your ID, plus your trade registration and insurance where
+          your work needs them.
         </Text>
-        {steps.map((step, i) => (
-          <Card key={step} style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-            <View style={{ width: 32, height: 32, borderRadius: radii.full, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" }}>
-              <Text size="sm" weight="semibold" style={{ color: colors.white }}>
-                {i + 1}
-              </Text>
+        <Card style={{ gap: 14 }}>
+          <Text size="lg" weight="bold" accessibilityRole="header">
+            How joining works
+          </Text>
+          {steps.map((step, i) => (
+            <View key={step} style={{ flexDirection: "row", alignItems: "center", gap: 14 }} accessible accessibilityLabel={`Step ${i + 1}: ${step}`}>
+              <Disc dark>
+                <Text weight="bold" tabular style={{ color: colors.onDark }}>
+                  {i + 1}
+                </Text>
+              </Disc>
+              <Text style={{ flex: 1 }}>{step}</Text>
             </View>
-            <Text style={{ flex: 1 }}>{step}</Text>
-          </Card>
-        ))}
+          ))}
+        </Card>
       </View>
 
       <View style={{ gap: 12 }}>
-        <Button variant="brand" onPress={() => router.push(businessHref.signup)} fullWidth>
-          Create your business account
+        <Button size="lg" onPress={signUp} fullWidth testID="pitch-signup-bottom">
+          Sign up as a Contractor or Business
         </Button>
-        <Button variant="secondary" onPress={() => router.push(businessHref.login)} fullWidth>
+        <Button variant="secondary" onPress={logIn} fullWidth testID="pitch-login-bottom">
           Log in
         </Button>
-        <Text size="xs" color="inkSoft" align="center">
-          How we handle your details: <PrivacyLink size="xs" />.
-        </Text>
+        <Button variant="ghost" onPress={() => void openPrivacyPolicy()} testID="pitch-privacy">
+          How we handle your details: Privacy policy
+        </Button>
       </View>
     </Screen>
   );
