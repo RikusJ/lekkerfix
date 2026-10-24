@@ -57,7 +57,7 @@ import { PrivacyButton } from "@/components/privacy-link";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { isCustomer, useAuth } from "@/lib/auth";
 import { useCatalog } from "@/lib/catalog";
-import { addMyRequest } from "@/lib/my-requests";
+import { addMyRequest, syncAccountRequests } from "@/lib/my-requests";
 import { jobHref, readLocation } from "@/lib/routes";
 import { colors, radii } from "@/lib/theme";
 import { DayPicker } from "./day-picker";
@@ -631,6 +631,8 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
         addMyRequest({ id, title: requestTitle(request, listing), service: service.slug, createdAt: new Date().toISOString() }),
         saveContact({ name: request.name, phone: request.phone }),
       ]);
+      // Refresh the account's list, so the request page shows it's saved there.
+      if (customer) await syncAccountRequests().catch(() => {});
       leaving.current = true;
       router.replace(`${jobHref(id)}?new=1`);
     } catch (e) {

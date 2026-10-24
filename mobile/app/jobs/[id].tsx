@@ -80,9 +80,16 @@ export default function JobScreen() {
 
   // A signed-in customer's account list says whether this request is in
   // it; loading it also saves this phone's requests to the account.
+  // A request on this phone that the list doesn't have yet (made after it
+  // was loaded) is saved to the account once too.
+  const syncedFor = useRef<string | null>(null);
+  const missing = customer && accountRequests !== null && onPhone && !accountRequests.some((r) => r.id === id);
   useEffect(() => {
-    if (customer && accountRequests === null) syncAccountRequests().catch(() => {});
-  }, [customer, accountRequests]);
+    if (!customer) return;
+    if (accountRequests !== null && !(missing && syncedFor.current !== id)) return;
+    if (accountRequests !== null) syncedFor.current = id;
+    syncAccountRequests().catch(() => {});
+  }, [customer, accountRequests, missing, id]);
 
   const show = useCallback((next: CustomerJob, seq: number) => {
     if (seq < applied.current) return;
