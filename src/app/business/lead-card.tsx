@@ -1,24 +1,25 @@
-import Link from "next/link";
-import { CalendarClock, ChevronRight, Clock, MapPin, Siren, UserRound } from "lucide-react";
+import type { ReactNode } from "react";
+import { CalendarCheck, CalendarClock, CircleCheck, CircleX, Clock, MapPin, Send, Siren, Undo2, UserRound, UserX } from "lucide-react";
 import { ServiceIcon } from "@/components/service-icon";
+import { Badge, CardLink, type BadgeTone } from "@/components/ui";
 import { formatDateTime, whenText } from "@/lib/jobs";
 import { listingPrice, quotePrice, quoteTypeLabels } from "@/lib/prices";
 import type { Lead, Quote, Service } from "@/lib/types";
 
-// How a request stands for this business, as a short badge.
-export function leadState(lead: Lead): { label: string; tone: string } | null {
+// How a request stands for this business, as a badge with an icon and words.
+export function leadState(lead: Lead): { label: string; tone: BadgeTone; icon: ReactNode } | null {
   const quote = lead.myQuote;
   if (lead.contact) {
     return lead.status === "done"
-      ? { label: "Done", tone: "bg-canvas text-ink-soft" }
-      : { label: "Booked with you", tone: "bg-emerald-50 text-emerald-800" };
+      ? { label: "Done", tone: "outline", icon: <CircleCheck aria-hidden /> }
+      : { label: "Booked with you", tone: "leaf", icon: <CalendarCheck aria-hidden /> };
   }
-  if (lead.status === "cancelled") return { label: "Customer cancelled", tone: "bg-canvas text-ink-soft" };
+  if (lead.status === "cancelled") return { label: "Customer cancelled", tone: "oat", icon: <CircleX aria-hidden /> };
   if (quote?.status === "declined" || lead.status !== "open") {
-    return { label: "Customer chose someone else", tone: "bg-canvas text-ink-soft" };
+    return { label: "Customer chose someone else", tone: "oat", icon: <UserX aria-hidden /> };
   }
-  if (quote?.status === "withdrawn") return { label: "You withdrew your quote", tone: "bg-canvas text-ink-soft" };
-  if (quote?.status === "sent") return { label: "Quote sent", tone: "bg-sky-50 text-sky-800" };
+  if (quote?.status === "withdrawn") return { label: "You withdrew your quote", tone: "oat", icon: <Undo2 aria-hidden /> };
+  if (quote?.status === "sent") return { label: "Quote sent", tone: "peach", icon: <Send aria-hidden /> };
   return null;
 }
 
@@ -38,83 +39,89 @@ export function quotesSoFar(count: number) {
   return `${count} ${count === 1 ? "quote" : "quotes"} so far`;
 }
 
+// Emergency, asked directly and where the request stands. Nothing when none
+// applies.
 export function LeadBadges({ lead }: { lead: Lead }) {
   const state = leadState(lead);
+  if (lead.urgency !== "emergency" && !lead.direct && !state) return null;
   return (
-    <>
+    <div className="flex flex-wrap gap-2">
       {lead.urgency === "emergency" && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
-          <Siren className="size-3.5" /> Emergency
-        </span>
+        <Badge tone="alarm" icon={<Siren aria-hidden />}>
+          Emergency
+        </Badge>
       )}
       {lead.direct && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-brand-200">
-          <UserRound className="size-3.5" /> Asked you directly
-        </span>
+        <Badge tone="peach" icon={<UserRound aria-hidden />}>
+          Asked you directly
+        </Badge>
       )}
-      {state && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${state.tone}`}>{state.label}</span>}
-    </>
+      {state && (
+        <Badge tone={state.tone} icon={state.icon}>
+          {state.label}
+        </Badge>
+      )}
+    </div>
   );
 }
 
 // One request in a list. The whole card opens it.
 export function LeadCard({ lead, service }: { lead: Lead; service?: Service }) {
   return (
-    <Link
-      href={`/business/requests/${lead.id}`}
-      className="group block rounded-2xl bg-white p-4 ring-1 ring-line transition hover:ring-brand-500 sm:p-5"
-    >
-      <div className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
-        <span className="inline-flex min-w-0 items-center gap-1.5">
-          {service && <ServiceIcon icon={service.icon} className="size-4 shrink-0" />}
-          <span className="truncate">{service?.name ?? "Home service"}</span>
-        </span>
+    <CardLink href={`/business/requests/${lead.id}`} padding="sm">
+      <p className="flex min-w-0 items-center gap-2 font-semibold text-ink-soft">
+        {service && <ServiceIcon icon={service.icon} className="size-5 shrink-0" aria-hidden />}
+        <span className="min-w-0 [overflow-wrap:anywhere]">{service?.name ?? "Home service"}</span>
+      </p>
+      <h3 className="heading-3 mt-1 [overflow-wrap:anywhere]">{lead.title}</h3>
+      <div className="mt-2 empty:hidden">
         <LeadBadges lead={lead} />
       </div>
-      <div className="mt-2 flex items-start justify-between gap-3">
-        <h3 className="min-w-0 font-semibold [overflow-wrap:anywhere]">{lead.title}</h3>
-        <ChevronRight className="mt-0.5 size-5 shrink-0 text-ink-soft transition group-hover:translate-x-0.5" />
-      </div>
       {lead.listing && (
-        <p className="mt-1 text-sm [overflow-wrap:anywhere]">
+        <p className="mt-2 [overflow-wrap:anywhere]">
           {lead.direct ? "Booked from your services" : "First booked with another business"}:{" "}
-          <span className="font-medium">{lead.listing.name}</span>, {listingPrice(lead.listing)}
+          <span className="font-semibold">{lead.listing.name}</span>,{" "}
+          <span className="price font-semibold">{listingPrice(lead.listing)}</span>
         </p>
       )}
-      <ul className="mt-3 space-y-1 text-sm text-ink-soft">
-        <li className="flex items-start gap-1.5">
-          <MapPin className="mt-0.5 size-4 shrink-0" />
+      <ul className="mt-3 space-y-1.5 text-ink-soft">
+        <li className="flex items-start gap-2">
+          <MapPin className="mt-0.5 size-5 shrink-0" aria-hidden />
           <span className="min-w-0 [overflow-wrap:anywhere]">
+            <span className="sr-only">Where: </span>
             {lead.location.label}
             {lead.km !== undefined && `, ${kmText(lead.km)}`}
           </span>
         </li>
-        <li className="flex items-start gap-1.5">
-          <CalendarClock className="mt-0.5 size-4 shrink-0" />
-          <span className="min-w-0">{whenText(lead, service?.booking ?? "quote")}</span>
+        <li className="flex items-start gap-2">
+          <CalendarClock className="mt-0.5 size-5 shrink-0" aria-hidden />
+          <span className="min-w-0">
+            <span className="sr-only">When: </span>
+            {whenText(lead, service?.booking ?? "quote")}
+          </span>
         </li>
-        <li className="flex items-start gap-1.5">
-          <Clock className="mt-0.5 size-4 shrink-0" />
-          <span className="min-w-0">Posted {formatDateTime(lead.createdAt)}</span>
+        <li className="flex items-start gap-2">
+          <Clock className="mt-0.5 size-5 shrink-0" aria-hidden />
+          <span className="min-w-0">Sent {formatDateTime(lead.createdAt)}</span>
         </li>
       </ul>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line pt-3 text-sm">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line pt-3">
         <span className="text-ink-soft">{quotesSoFar(lead.quoteCount)}</span>
         {lead.myQuote && (
           <span>
-            Your quote: <span className="font-semibold">{quoteLine(lead.myQuote)}</span>
+            Your quote: <span className="font-bold tabular-nums">{quoteLine(lead.myQuote)}</span>
           </span>
         )}
       </div>
-    </Link>
+    </CardLink>
   );
 }
 
 export function LeadList({ leads, services }: { leads: Lead[]; services: Map<string, Service> }) {
   return (
-    <ul className="grid gap-3">
+    <ul className="grid grid-cols-1 gap-4">
       {leads.map((lead) => (
-        <li key={lead.id}>
+        <li key={lead.id} className="min-w-0">
           <LeadCard lead={lead} service={services.get(lead.service)} />
         </li>
       ))}

@@ -1,14 +1,13 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
+import { ButtonLink } from "@/components/ui";
 
+// "Back to …" above a page's title: a text button, lined up with the text
+// under it.
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link
-      href={href}
-      className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink"
-    >
-      <ArrowLeft className="size-4" /> {children}
-    </Link>
+    <ButtonLink href={href} variant="tertiary" iconStart={<ArrowLeft aria-hidden />} className="-ml-3 mb-3">
+      {children}
+    </ButtonLink>
   );
 }
