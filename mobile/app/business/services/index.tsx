@@ -209,33 +209,46 @@ function ListingRow({
         />
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-        <Button size="sm" variant="secondary" icon={Pencil} onPress={() => router.push(businessHref.service(listing.id))} accessibilityLabel={`Edit ${listing.name}`} testID={`edit-${listing.id}`}>
+        {/* Edit, then Up and Down as a pair: on a narrow phone the pair moves to its own row together. */}
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={Pencil}
+          onPress={() => router.push(businessHref.service(listing.id))}
+          accessibilityLabel={`Edit ${listing.name}`}
+          style={{ flexGrow: 1 }}
+          testID={`edit-${listing.id}`}
+        >
           Edit
         </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={ArrowUp}
-          onPress={() => actions.move(listing, "up")}
-          disabled={first || (anyBusy && busy !== `${listing.id}:up`)}
-          loading={busy === `${listing.id}:up`}
-          accessibilityLabel={`Move ${listing.name} up`}
-          testID={`up-${listing.id}`}
-        >
-          Up
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={ArrowDown}
-          onPress={() => actions.move(listing, "down")}
-          disabled={last || (anyBusy && busy !== `${listing.id}:down`)}
-          loading={busy === `${listing.id}:down`}
-          accessibilityLabel={`Move ${listing.name} down`}
-          testID={`down-${listing.id}`}
-        >
-          Down
-        </Button>
+        <View style={{ flexDirection: "row", gap: 8, flexGrow: 1 }}>
+          <Button
+            size="sm"
+            variant="secondary"
+            style={{ flexGrow: 1 }}
+            icon={ArrowUp}
+            onPress={() => actions.move(listing, "up")}
+            disabled={first || (anyBusy && busy !== `${listing.id}:up`)}
+            loading={busy === `${listing.id}:up`}
+            accessibilityLabel={`Move ${listing.name} up`}
+            testID={`up-${listing.id}`}
+          >
+            Up
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            style={{ flexGrow: 1 }}
+            icon={ArrowDown}
+            onPress={() => actions.move(listing, "down")}
+            disabled={last || (anyBusy && busy !== `${listing.id}:down`)}
+            loading={busy === `${listing.id}:down`}
+            accessibilityLabel={`Move ${listing.name} down`}
+            testID={`down-${listing.id}`}
+          >
+            Down
+          </Button>
+        </View>
       </View>
     </Card>
   );

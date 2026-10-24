@@ -8,7 +8,7 @@ import type { QuoteInput } from "@shared/api/contract";
 import { formatDateTime } from "@shared/jobs";
 import { defaultQuoteType, listingPrice, quotePrice, quoteTypeLabels, quoteTypeOptions } from "@shared/prices";
 import type { BookingType, Lead, QuoteType } from "@shared/types";
-import { Button, Card, Heading, Notice, Text, TextField, confirm, useLargeText } from "@/components/ui";
+import { Button, Card, Heading, Notice, Text, TextField, confirm } from "@/components/ui";
 import { api, errorMessage, fieldErrors } from "@/lib/api";
 import type { Errors } from "./business-fields";
 import { HintChips, MoneyField, problemsText, useFormFocus } from "./form-bits";
@@ -87,7 +87,6 @@ export function QuotePanel({
 }) {
   const quote = lead.myQuote;
   const sent = quote?.status === "sent";
-  const large = useLargeText();
   const [editing, setEditing] = useState(!sent);
   const [notice, setNotice] = useState<string | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
@@ -142,7 +141,7 @@ export function QuotePanel({
           until then.
         </Text>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        <View style={{ flexDirection: large ? "column" : "row", gap: 8 }}>
+        <View style={{ gap: 8 }}>
           <Button
             variant="secondary"
             icon={Pencil}
@@ -151,8 +150,7 @@ export function QuotePanel({
               setError(null);
               setEditing(true);
             }}
-            fullWidth={large}
-            style={large ? undefined : { flex: 1 }}
+            fullWidth
             testID="edit-quote"
           >
             Edit quote
@@ -163,8 +161,7 @@ export function QuotePanel({
             onPress={withdraw}
             loading={withdrawing}
             loadingText="Withdrawing…"
-            fullWidth={large}
-            style={large ? undefined : { flex: 1 }}
+            fullWidth
             testID="withdraw-quote"
           >
             Withdraw
@@ -319,7 +316,7 @@ function QuoteForm({
           ref={focus.input("available")}
           label="When can you come?"
           optional
-          placeholder="For example: Tomorrow 08:00 to 10:00"
+          placeholder="For example: Tomorrow morning"
           value={values.available}
           onChangeText={set("available")}
           error={errors.available}

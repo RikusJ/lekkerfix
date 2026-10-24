@@ -156,6 +156,8 @@ export function ToggleRow({
 export const switchColors = {
   trackColor: { false: colors.lineStrong, true: colors.brand600 },
   thumbColor: colors.white,
+  // react-native-web paints the "on" thumb teal unless told otherwise.
+  activeThumbColor: colors.white,
   ios_backgroundColor: colors.lineStrong,
 } as const;
 

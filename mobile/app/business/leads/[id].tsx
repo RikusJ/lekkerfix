@@ -2,8 +2,9 @@
 // /business/requests/[id]): what the customer needs, photos, the area and
 // distance (the street address only once booked), when; then the quote
 // form, the customer's details once booked, or why it's closed. Booked and
-// closed requests lead with that, so Call is at the top.
-import { useCallback, useRef, type ReactNode } from "react";
+// closed requests lead with that, so Call is at the top; so does a request
+// you've already quoted on, so your quote is the first thing you see.
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { View, type ScrollView } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { CalendarClock, Clock, MapPin, MessageSquare, UserRound, type LucideIcon } from "lucide-react-native";
@@ -50,6 +51,15 @@ function Lead({ id }: { id: string }) {
   const res = useResource(load);
   const scrollRef = useRef<ScrollView>(null);
 
+  // Once a quote is sent it moves to the top of the screen, so take the
+  // business there to see it (and the "Your quote is sent." note).
+  const hasQuote = !!res.data?.lead.myQuote;
+  const hadQuote = useRef(hasQuote);
+  useEffect(() => {
+    if (hasQuote && !hadQuote.current) scrollRef.current?.scrollTo({ y: 0, animated: true });
+    hadQuote.current = hasQuote;
+  }, [hasQuote]);
+
   if (res.loading) {
     return (
       <Screen scroll={false}>
@@ -76,7 +86,10 @@ function Lead({ id }: { id: string }) {
     !lead.contact &&
     lead.status === "open" &&
     (!lead.myQuote || lead.myQuote.status === "sent" || lead.myQuote.status === "withdrawn");
-  const details = <RequestCard lead={lead} service={service} booking={booking} customer={customer} />;
+  const details = <RequestCard key="details" lead={lead} service={service} booking={booking} customer={customer} />;
+  const quotePanel = (
+    <QuotePanel key="quote" lead={lead} booking={booking} customer={customer} onLead={setLead} scrollRef={scrollRef} />
+  );
 
   return (
     <Screen refreshing={res.refreshing} onRefresh={res.refresh} gap={24} scrollRef={scrollRef} testID="lead">
@@ -90,10 +103,12 @@ function Lead({ id }: { id: string }) {
           {details}
         </>
       ) : canQuote ? (
-        <>
-          {details}
-          <QuotePanel lead={lead} booking={booking} customer={customer} onLead={setLead} scrollRef={scrollRef} />
-        </>
+        // Keyed, so the quote panel keeps its state when it moves up.
+        lead.myQuote ? (
+          [quotePanel, details]
+        ) : (
+          [details, quotePanel]
+        )
       ) : (
         <>
           <Closed lead={lead} />
