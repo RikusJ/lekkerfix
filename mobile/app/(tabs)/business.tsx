@@ -14,7 +14,7 @@ import { takeSignOutOnPurpose, useFlash, type Flash } from "@/components/busines
 import { SetupBusiness } from "@/components/business/setup-business";
 import { Button, Card, ChoiceRow, ErrorView, LoadingView, Notice, Screen, Text, Title } from "@/components/ui";
 import { isCustomer, useAuth } from "@/lib/auth";
-import { businessHref } from "@/lib/routes";
+import { businessHref, customerHref } from "@/lib/routes";
 import { colors } from "@/lib/theme";
 
 export default function AccountTab() {
@@ -103,7 +103,7 @@ function AccountHub({ flash }: { flash: Flash | null }) {
           size="lg"
           title="Sign up as a Customer"
           detail="I need help at home"
-          onPress={() => router.push("/customer/signup")}
+          onPress={() => router.push(customerHref.signup())}
           testID="choose-customer"
         />
         <ChoiceRow
@@ -124,7 +124,7 @@ function AccountHub({ flash }: { flash: Flash | null }) {
       </View>
 
       <Card
-        onPress={() => router.push("/business/how-it-works")}
+        onPress={() => router.push(businessHref.howItWorks)}
         accessibilityLabel="Run a home service business? See how LekkerFix works for businesses"
         testID="for-businesses"
       >

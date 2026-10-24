@@ -35,6 +35,7 @@ export type SuggestSection = {
 export function SuggestInput({
   label,
   hideLabel = false,
+  optional = false,
   value,
   onChangeText,
   sections,
@@ -58,6 +59,8 @@ export function SuggestInput({
   label: string;
   // The label is still read out by screen readers.
   hideLabel?: boolean;
+  // Adds "(optional)" after the label.
+  optional?: boolean;
   value: string;
   onChangeText: (text: string) => void;
   sections: SuggestSection[];
@@ -116,7 +119,7 @@ export function SuggestInput({
   }
 
   return (
-    <Field label={hideLabel ? undefined : label} hint={hint} error={error} style={style}>
+    <Field label={hideLabel ? undefined : label} optional={optional} hint={hint} error={error} style={style}>
       <FocusRing focused={focused} error={Boolean(error)}>
         <View style={[inputBox({ focused, error: Boolean(error) }), { flexDirection: "row", alignItems: "center" }]}>
           {icon ? (

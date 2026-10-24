@@ -13,12 +13,9 @@ import type { Account } from "@shared/types";
 import { Avatar, Button, Card, ChoiceRow, Heading, Text, useLargeText } from "@/components/ui";
 import { isCustomer, useAuth } from "@/lib/auth";
 import { syncAccountRequests, useAccountRequests } from "@/lib/my-requests";
-import { businessHref } from "@/lib/routes";
+import { businessHref, customerHref } from "@/lib/routes";
 import { colors, radii } from "@/lib/theme";
 import { firstName } from "./parts";
-
-// The customer sign-up screen (app/customer/signup.tsx).
-export const customerSignupHref = "/customer/signup";
 
 // About the height of the signed-out block and of the slim bar, kept while
 // the saved session loads so the page doesn't jump (and the sign-up rows
@@ -58,7 +55,7 @@ function SignUpChoice() {
         variant="customer"
         title="Sign up as a Customer"
         detail="I need help at home"
-        onPress={() => router.push(customerSignupHref)}
+        onPress={() => router.push(customerHref.signup())}
         testID="choose-customer"
       />
       <ChoiceRow
@@ -85,7 +82,7 @@ function SignUpChoice() {
         }}
       >
         <Text color="inkSoft">Already have an account?</Text>
-        <Button variant="secondary" onPress={() => router.push(businessHref.login)} testID="choose-login">
+        <Button variant="secondary" onPress={() => router.push(customerHref.login)} testID="choose-login">
           Log in
         </Button>
       </View>

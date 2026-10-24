@@ -15,7 +15,6 @@ import { ClipboardList, ClipboardPaste, Link2, Plus } from "lucide-react-native"
 import { getService } from "@shared/data";
 import { formatDate } from "@shared/jobs";
 import type { CustomerJob, JobStatus, RequestListItem } from "@shared/types";
-import { customerSignupHref } from "@/components/customer/account-choice";
 import { firstName } from "@/components/customer/parts";
 import {
   Badge,
@@ -36,7 +35,7 @@ import { ApiError, api, errorMessage } from "@/lib/api";
 import { isCustomer, useAuth } from "@/lib/auth";
 import { useCatalog } from "@/lib/catalog";
 import { addMyRequest, jobsSeenSince, syncAccountRequests, useAccountRequests, useMyRequests, type MyRequest } from "@/lib/my-requests";
-import { businessHref, jobHref, param, requestHref } from "@/lib/routes";
+import { customerHref, jobHref, param, requestHref } from "@/lib/routes";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 // Checking again when the tab shows waits this long; pull down to check now.
@@ -252,12 +251,12 @@ export default function MyRequestsScreen() {
             See your requests on any device
           </Text>
           <Text>Requests you send are saved on this phone. With a free account they&apos;re saved to your account too.</Text>
-          <Button variant="secondary" fullWidth onPress={() => router.push(customerSignupHref)} testID="requests-signup">
+          <Button variant="secondary" fullWidth onPress={() => router.push(customerHref.signup())} testID="requests-signup">
             Sign up as a Customer
           </Button>
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: 4 }}>
             <Text color="inkSoft">Already have an account?</Text>
-            <Button variant="ghost" size="sm" onPress={() => router.push(businessHref.login)} testID="requests-login">
+            <Button variant="ghost" size="sm" onPress={() => router.push(customerHref.login)} testID="requests-login">
               Log in
             </Button>
           </View>

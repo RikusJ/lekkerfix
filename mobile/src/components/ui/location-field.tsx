@@ -173,6 +173,7 @@ export function LocationField({
   onSubmit,
   label = "Where?",
   hideLabel = false,
+  optional = false,
   placeholder = "For example: Claremont",
   hint,
   error,
@@ -188,6 +189,8 @@ export function LocationField({
   onSubmit?: () => void;
   label?: string;
   hideLabel?: boolean;
+  // Adds "(optional)" after the label.
+  optional?: boolean;
   placeholder?: string;
   hint?: ReactNode;
   error?: string | null;
@@ -311,6 +314,7 @@ export function LocationField({
     <SuggestInput
       label={label}
       hideLabel={hideLabel}
+      optional={optional}
       value={value.label}
       onChangeText={(text) => {
         setProblem(null);

@@ -5,7 +5,7 @@
 // checks every business passes and the newest businesses. Only real
 // LekkerFix data: sections with nothing in them are left out.
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { View, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { CircleCheck } from "lucide-react-native";
 import { site } from "@shared/config";
@@ -188,7 +188,11 @@ export default function HomeScreen() {
 // Emergency (the emergency form).
 function AskCard() {
   const [what, setWhat] = useState<ServiceSearchValue>({ q: "" });
+  // Side by side, "Emergency" wraps on narrow phones (360dp), so the two
+  // buttons stack there and with large text, Ask for help first.
   const large = useLargeText();
+  const { width } = useWindowDimensions();
+  const stack = large || width < 380;
 
   function ask(value: ServiceSearchValue = what) {
     if (value.listing) {
@@ -215,15 +219,15 @@ function AskCard() {
         What do you need help with?
       </Text>
       <ServiceSearchField hideLabel label="What do you need help with?" value={what} onChange={change} onSubmit={ask} testID="home-search-what" />
-      <View style={{ flexDirection: large ? "column" : "row", gap: 10 }}>
-        <Button size="lg" fullWidth style={large ? undefined : { flex: 1.25 }} onPress={() => ask()} testID="home-ask">
+      <View style={{ flexDirection: stack ? "column" : "row", gap: 10 }}>
+        <Button size="lg" fullWidth style={stack ? undefined : { flex: 1.25 }} onPress={() => ask()} testID="home-ask">
           Ask for help
         </Button>
         <Button
           size="lg"
           variant="emergency"
           fullWidth
-          style={large ? undefined : { flex: 1 }}
+          style={stack ? undefined : { flex: 1 }}
           onPress={() => router.push(requestHref({ urgency: "emergency" }))}
           accessibilityHint="Asks businesses nearby for urgent help"
           testID="emergency"

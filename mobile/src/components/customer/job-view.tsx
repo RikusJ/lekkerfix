@@ -16,9 +16,8 @@ import { listingPrice, quotePrice, quoteTypeLabels } from "@shared/prices";
 import type { CustomerJob, Service } from "@shared/types";
 import { Avatar, Badge, Button, Card, Heading, JobStatusBadge, Notice, Text, VerifiedBadges, showMessage } from "@/components/ui";
 import { siteUrl } from "@/lib/env";
-import { jobHref, proHref, requestHref } from "@/lib/routes";
+import { customerHref, jobHref, proHref, requestHref } from "@/lib/routes";
 import { colors, radii } from "@/lib/theme";
-import { customerSignupHref } from "./account-choice";
 import { formatKm, yearsText } from "./pro-card";
 import { IconLine, firstName } from "./parts";
 
@@ -517,7 +516,7 @@ export function KeepRequest({
             Want all your requests in one place?
           </Text>
           <Text>Sign up as a Customer and this request is saved to your account. You don&apos;t need an account to ask for help.</Text>
-          <Button variant={fresh ? "primary" : "secondary"} onPress={() => router.push(`${customerSignupHref}?job=${job.id}`)} testID="job-signup">
+          <Button variant={fresh ? "primary" : "secondary"} onPress={() => router.push(customerHref.signup(job.id))} testID="job-signup">
             Sign up as a Customer
           </Button>
         </Card>

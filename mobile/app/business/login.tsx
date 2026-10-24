@@ -10,7 +10,7 @@ import { leaveToBusiness, showBusinessTab } from "@/components/business/navigati
 import { Button, ChoiceRow, Heading, Notice, Screen, TextField, Title } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { isCustomer, useAuth } from "@/lib/auth";
-import { businessHref, param } from "@/lib/routes";
+import { businessHref, customerHref, param } from "@/lib/routes";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -138,7 +138,7 @@ export default function LoginScreen() {
           variant="customer"
           title="Sign up as a Customer"
           detail="I need help at home"
-          onPress={() => router.replace("/customer/signup")}
+          onPress={() => router.replace(customerHref.signup())}
           testID="login-signup-customer"
         />
         <ChoiceRow

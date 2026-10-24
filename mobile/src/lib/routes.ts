@@ -30,6 +30,14 @@ export const businessHref = {
   service: (id: string) => `/business/services/${encodeURIComponent(id)}`,
   profile: "/business/profile",
   account: "/business/account",
+  howItWorks: "/business/how-it-works", // the pitch, from the signed-out Account tab
+} as const;
+
+export const customerHref = {
+  // ?job= saves that request to the new account.
+  signup: (job?: string) => (job ? `/customer/signup?job=${encodeURIComponent(job)}` : "/customer/signup"),
+  // The one log-in screen, for every kind of account.
+  login: businessHref.login,
 } as const;
 
 type Params = Record<string, string | string[] | undefined>;
