@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import {
   Ban,
@@ -29,6 +30,8 @@ import { RequestList, ServiceName } from "./rows";
 export const metadata: Metadata = { title: "Admin overview" };
 
 export default async function AdminOverviewPage() {
+  // The session read uses the clock, so render at request time first.
+  await connection();
   const me = await requireAdmin("/admin");
   const [{ counts, waiting, latest }, services] = await Promise.all([getOverview(), getAllServices()]);
   const bySlug = new Map(services.map((s) => [s.slug, s]));
@@ -42,7 +45,7 @@ export default async function AdminOverviewPage() {
       />
 
       <h2 className="sr-only">At a glance</h2>
-      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat
           href="/admin/businesses?status=pending"
           icon={<Hourglass />}
@@ -162,16 +165,16 @@ function Stat({
           <span aria-hidden>{icon}</span>
           <span className="min-w-0 font-semibold">{label}</span>
         </span>
-        <span className="flex items-end justify-between gap-2">
-          <span className="text-[2.25rem] leading-none font-extrabold">{value}</span>
-          <ChevronRight className="size-6 shrink-0 text-ink" strokeWidth={2.5} aria-hidden />
-        </span>
         {attention && (
-          <span className="mt-1 flex items-center gap-1.5 font-bold text-brand-700">
+          <span className="flex items-center gap-1.5 font-bold text-brand-700">
             <CircleAlert className="size-5 shrink-0" aria-hidden />
             {attention}
           </span>
         )}
+        <span className="mt-auto flex items-end justify-between gap-2 pt-1">
+          <span className="text-[2.25rem] leading-none font-extrabold">{value}</span>
+          <ChevronRight className="size-6 shrink-0 text-ink" strokeWidth={2.5} aria-hidden />
+        </span>
       </Link>
     </li>
   );

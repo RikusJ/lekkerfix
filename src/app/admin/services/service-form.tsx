@@ -146,7 +146,7 @@ export function ServiceForm({ service, nextPosition = 0 }: { service?: AdminServ
           name="blurb"
           maxLength={160}
           defaultValue={v?.blurb ?? service?.blurb}
-          placeholder="For example: Leaks, blocked drains, geysers, taps and toilets"
+          placeholder="For example: Leaks, geysers and taps"
           className="input"
         />
       </Field>

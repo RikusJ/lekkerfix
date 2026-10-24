@@ -317,4 +317,4 @@ export function RowLink({ href, cols, children }: { href: string; cols: string; 
 // One row with its own buttons: a static card on a phone, a table row on a
 // laptop.
 export const rowStaticClass =
-  "min-w-0 rounded-card border border-line bg-white p-4 shadow-card sm:px-5 xl:rounded-none xl:border-0 xl:py-4 xl:shadow-none";
+  "min-w-0 rounded-card border border-line bg-white p-4 shadow-card sm:px-5 xl:rounded-none xl:border-0 xl:py-4 xl:shadow-none xl:not-first:border-t";

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { SearchX, ShieldCheck, ShieldOff, Trash2, Users } from "lucide-react";
 import { DashboardHeading } from "@/components/dashboard-shell";
@@ -39,6 +40,8 @@ function href(role: AccountFilter, q: string) {
 }
 
 export default async function AdminAccountsPage({ searchParams }: { searchParams: SearchParams }) {
+  // The session read uses the clock, so render at request time first.
+  await connection();
   const me = await requireAdmin("/admin/accounts");
   const params = await searchParams;
   const filter = filters.find((f) => f.value === one(params.role)) ?? filters[0];

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ExternalLink, Store, Trash2 } from "lucide-react";
@@ -35,6 +36,8 @@ const statusText: Record<BusinessStatus, string> = {
 
 export default async function AdminBusinessPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  // The session read uses the clock, so render at request time first.
+  await connection();
   await requireAdmin(`/admin/businesses/${id}`);
   const [detail, services] = await Promise.all([getBusinessDetail(id), getAllServices()]);
   if (!detail) notFound();
@@ -76,7 +79,7 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
         </div>
       </header>
 
-      <Panel className={`mb-6 ${b.status === "pending" ? "border-2 border-brand-600" : ""}`}>
+      <Panel className="mb-6">
         <PanelTitle>Status</PanelTitle>
         <p className="mb-4 text-ink-soft">{statusText[b.status]}</p>
         <StatusForm id={b.id} name={b.name} status={b.status} />

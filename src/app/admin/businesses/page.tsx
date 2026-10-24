@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Building2, SearchX } from "lucide-react";
 import { DashboardHeading } from "@/components/dashboard-shell";
@@ -25,6 +26,8 @@ function href(status: BusinessFilter, q: string) {
 }
 
 export default async function AdminBusinessesPage({ searchParams }: { searchParams: SearchParams }) {
+  // The session read uses the clock, so render at request time first.
+  await connection();
   await requireAdmin("/admin/businesses");
   const params = await searchParams;
   const filter = filters.find((f) => f.value === one(params.status)) ?? filters[0];
