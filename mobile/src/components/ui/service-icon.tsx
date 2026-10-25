@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import {
   AppWindow,
   Axe,
@@ -36,7 +37,7 @@ import {
   type LucideProps,
 } from "lucide-react-native";
 import type { ServiceIcon as IconKey } from "@shared/types";
-import { colors } from "@/lib/theme";
+import { colors, radii } from "@/lib/theme";
 
 // The same icons as the website (src/components/service-icon.tsx).
 const icons: Record<IconKey, LucideIcon> = {
@@ -75,7 +76,30 @@ const icons: Record<IconKey, LucideIcon> = {
   "hand-helping": HandHelping,
 };
 
-export function ServiceIcon({ icon, size = 20, color = colors.inkSoft, ...props }: { icon: IconKey } & LucideProps) {
+export function ServiceIcon({ icon, size = 22, color = colors.inkSoft, ...props }: { icon: IconKey } & LucideProps) {
   const Icon = icons[icon] ?? Hammer;
   return <Icon size={size} color={color} {...props} />;
+}
+
+// A service's icon in ember on a peach rounded square, as on the service
+// tiles and in lists of services. Decorative: the service's name is
+// always next to it.
+export function ServiceDisc({ icon, size = 44 }: { icon: IconKey; size?: number }) {
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Math.min(radii.input, size / 3),
+        backgroundColor: colors.brand100,
+        alignItems: "center",
+        justifyContent: "center",
+        flexShrink: 0,
+      }}
+    >
+      <ServiceIcon icon={icon} size={Math.round(size * 0.55)} color={colors.brand600} />
+    </View>
+  );
 }

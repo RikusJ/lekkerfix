@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Platform, type StyleProp, type ViewStyle } from "react-native";
+import { Platform, View, type StyleProp, type ViewStyle } from "react-native";
 import * as Location from "expo-location";
-import { LocateFixed, MapPin, MapPinHouse } from "lucide-react-native";
+import { CircleAlert, LocateFixed, MapPin, MapPinHouse } from "lucide-react-native";
 import { site } from "@shared/config";
 import { normalize } from "@shared/fuzzy";
 import { distanceKm, getPlace, locationFromText, nearestPlace, placeScore, suggestPlaces } from "@shared/places";
 import type { LocationValue, Place } from "@shared/types";
 import { colors } from "@/lib/theme";
+import { Button } from "./button";
 import { SuggestInput, type SuggestOption, type SuggestSection } from "./suggest-input";
 import { Text } from "./text";
 
@@ -14,7 +15,8 @@ import { Text } from "./text";
 // (src/components/location-input.tsx): suggests the closest suburbs as you
 // type (typos forgiven), street addresses from the geocoder when it is
 // reachable, and "Use my current location", which finds the phone's
-// position and names the closest suburb.
+// position and names the closest suburb. With `locateButton` that is also
+// a button under the box, so it's there before anything is typed.
 //
 //   const [where, setWhere] = useState<LocationValue>({ label: "" });
 //   <LocationField value={where} onChange={setWhere} />
@@ -27,7 +29,7 @@ type Address = { key: string; label: string; detail: string; lat: number; lng: n
 const HERE_KEY = "here";
 // Further than this from every known suburb counts as outside the service area.
 const MAX_KM_FROM_PLACE = 60;
-const ICON = 20;
+const ICON = 22;
 
 function placeValue(p: { lat: number; lng: number }, label: string): LocationValue {
   return { label, lat: p.lat, lng: p.lng };
@@ -171,10 +173,12 @@ export function LocationField({
   onSubmit,
   label = "Where?",
   hideLabel = false,
-  placeholder = "Suburb or street address",
+  optional = false,
+  placeholder = "For example: Claremont",
   hint,
   error,
   allowCurrentLocation = true,
+  locateButton = false,
   remote = true,
   testID,
   style,
@@ -185,10 +189,15 @@ export function LocationField({
   onSubmit?: () => void;
   label?: string;
   hideLabel?: boolean;
+  // Adds "(optional)" after the label.
+  optional?: boolean;
   placeholder?: string;
   hint?: ReactNode;
   error?: string | null;
   allowCurrentLocation?: boolean;
+  // "Use my current location" as a secondary button under the box too
+  // (testID `${testID}-locate`, or "use-location").
+  locateButton?: boolean;
   // Street suggestions from the geocoder.
   remote?: boolean;
   testID?: string;
@@ -215,7 +224,7 @@ export function LocationField({
   if (allowCurrentLocation) {
     sections.push({
       key: "here",
-      options: [{ key: HERE_KEY, label: "Use my current location", icon: <LocateFixed size={ICON} color={colors.brand600} /> }],
+      options: [{ key: HERE_KEY, label: "Use my current location", icon: <LocateFixed size={ICON} color={colors.brand700} /> }],
     });
   }
   const placeOptions: SuggestOption[] = local.map((p) => {
@@ -287,19 +296,25 @@ export function LocationField({
   }
 
   const status = locating ? (
-    <Text size="xs" color="inkSoft" accessibilityLiveRegion="polite">
+    <Text color="inkSoft" accessibilityLiveRegion="polite">
       Finding your location...
     </Text>
   ) : problem ? (
-    <Text size="xs" color="red600" accessibilityLiveRegion="polite">
-      {problem}
-    </Text>
+    <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+      <View style={{ paddingTop: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <CircleAlert size={20} color={colors.danger} strokeWidth={2.25} />
+      </View>
+      <Text weight="semibold" color="danger" style={{ flex: 1, lineHeight: 24 }}>
+        {problem}
+      </Text>
+    </View>
   ) : undefined;
 
-  return (
+  const field = (
     <SuggestInput
       label={label}
       hideLabel={hideLabel}
+      optional={optional}
       value={value.label}
       onChangeText={(text) => {
         setProblem(null);
@@ -322,7 +337,24 @@ export function LocationField({
       status={status}
       returnKeyType={onSubmit ? "search" : "done"}
       testID={testID}
-      style={style}
+      style={locateButton ? undefined : style}
     />
+  );
+  if (!locateButton) return field;
+  return (
+    <View style={[{ gap: 12 }, style]}>
+      {field}
+      <Button
+        variant="secondary"
+        size="sm"
+        icon={LocateFixed}
+        onPress={() => void locate()}
+        loading={locating}
+        loadingText="Finding your location..."
+        testID={testID ? `${testID}-locate` : "use-location"}
+      >
+        Use my current location
+      </Button>
+    </View>
   );
 }

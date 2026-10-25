@@ -2,7 +2,7 @@
 
 import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAccount } from "@/lib/server/auth";
+import { requireBusinessAccount } from "@/lib/server/auth";
 import { readBusinessFields } from "@/lib/server/business-form";
 import { readListingFields, readQuoteInput } from "@/lib/server/business-dashboard";
 import { insertBusiness, updateBusiness } from "@/lib/server/businesses";
@@ -21,7 +21,7 @@ const CHECK_FIELDS = "Please check the highlighted fields.";
 const NO_BUSINESS = "Set up your business first.";
 
 async function ownBusiness(next: string) {
-  const account = await requireAccount(next);
+  const account = await requireBusinessAccount(next);
   return { account, business: account.business };
 }
 

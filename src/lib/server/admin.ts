@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createUserClient } from "@/lib/supabase/server";
 import type {
+  AccountKind,
   BookedListing,
   BusinessStatus,
   JobStatus,
@@ -498,21 +499,23 @@ export type AdminAccount = {
   email: string;
   name: string;
   role: Role;
+  kind: AccountKind;
   createdAt: string;
   business: BusinessLink | null;
 };
 
-export type AccountFilter = "all" | "admin";
+export type AccountFilter = "all" | "customer" | "admin";
 
 // q is cleaned with cleanSearch, so it can't break out of the filter.
 export async function listAccounts({ role, q }: { role: AccountFilter; q: string }) {
   const db = await adminDb();
   let query = db
     .from("profiles")
-    .select("id, email, full_name, role, created_at", { count: "exact" })
+    .select("id, email, full_name, role, account_type, created_at", { count: "exact" })
     .order("created_at", { ascending: false })
     .limit(LIST_LIMIT);
   if (role === "admin") query = query.eq("role", "admin");
+  if (role === "customer") query = query.eq("account_type", "customer");
   if (q) {
     // Spaces become wildcards, so the filter needs no quoting.
     const pattern = `*${q.replace(/ /g, "*")}*`;
@@ -520,9 +523,20 @@ export async function listAccounts({ role, q }: { role: AccountFilter; q: string
   }
 
   const head = () => db.from("profiles").select("id", { count: "exact", head: true });
-  const [list, all, admins] = await Promise.all([query, head(), head().eq("role", "admin")]);
+  const [list, all, customers, admins] = await Promise.all([
+    query,
+    head(),
+    head().eq("account_type", "customer"),
+    head().eq("role", "admin"),
+  ]);
   const what = "Couldn't load accounts";
-  const profiles = rows<{ id: string; email: string; full_name: string; role: Role; created_at: string }>(list, what);
+  type ProfileRow = { id: string; email: string; full_name: string; role: Role; account_type: AccountKind; created_at: string };
+  const profiles = rows<ProfileRow>(list, what);
+  const counts: Record<AccountFilter, number> = {
+    all: total(all, what),
+    customer: total(customers, what),
+    admin: total(admins, what),
+  };
 
   const owned = await rowsIn<BusinessLink & { owner_id: string }>(
     profiles.map((p) => p.id),
@@ -538,12 +552,13 @@ export async function listAccounts({ role, q }: { role: AccountFilter; q: string
         email: p.email,
         name: p.full_name,
         role: p.role === "admin" ? "admin" : "user",
+        kind: p.account_type === "customer" ? "customer" : "business",
         createdAt: p.created_at,
         business: byOwner.get(p.id) ?? null,
       }),
     ),
     matching: total(list, what),
-    counts: { all: total(all, what), admin: total(admins, what) } satisfies Record<AccountFilter, number>,
+    counts,
   };
 }
 

@@ -1,15 +1,22 @@
-// The signed-in business account, for the business screens. Customers
-// don't have accounts. Sign-in goes straight to Supabase with the
-// publishable key; the account and its business come from GET /api/v1/me.
+// The signed-in account: a business (or admin) for the business screens, or
+// a customer, whose requests are saved to their account. Customer accounts
+// are optional: nobody needs one to ask for help. Sign-in goes straight to
+// Supabase with the publishable key; the account comes from GET /api/v1/me.
+// One log in serves both kinds: send customers to My requests and
+// everyone else to My business.
 //
 //   const { session, account, loading, signIn, signOut } = useAuth();
+//   const account = await signIn(email, password);
+//   if (isCustomer(account)) router.dismissTo("/requests");
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as WebBrowser from "expo-web-browser";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
+import type { CustomerSignupInput } from "@shared/api/contract";
 import type { Account } from "@shared/types";
 import { ApiError, OFFLINE_MESSAGE, api, errorMessage, setUnauthorizedHandler } from "./api";
 import { siteUrl } from "./env";
+import { clearAccountRequests, phoneRequestIds, syncAccountRequests } from "./my-requests";
 import { colors } from "./theme";
 import { AUTH_STORAGE_KEY, supabase } from "./supabase";
 
@@ -17,9 +24,23 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Tokens = { accessToken: string; refreshToken: string };
 
+// A customer account. Admins never count as one, whatever their kind.
+export function isCustomer(account: Pick<Account, "role" | "kind"> | null | undefined) {
+  return account?.kind === "customer" && account.role !== "admin";
+}
+
+// What useAuth().signUpCustomer() resolves to. signedIn is false when the
+// email must be confirmed first (show "Check your email"), or, with logIn
+// true, when the account was made but logging in straight away failed
+// (offline, or the session was refused): show "Your account is ready. Log
+// in to continue." instead. Signed in, the account is null only when it
+// couldn't be loaded yet (see accountError).
+export type CustomerSignUpResult = { email: string; signedIn: boolean; account: Account | null; logIn?: boolean };
+
 type AuthValue = {
   session: Session | null;
-  // The account and its business (null until loaded, or when signed out).
+  // The account with its business or a customer's saved details (null until
+  // loaded, or when signed out). account.kind tells customers apart.
   account: Account | null;
   // Restoring the saved session, or loading the account for the first time.
   loading: boolean;
@@ -27,8 +48,13 @@ type AuthValue = {
   // refreshAccount().
   accountError: string | null;
   // Throws an ApiError with the website's log-in messages. Resolves to the
-  // account, or null when it couldn't be loaded yet (see accountError).
+  // account, or null when it couldn't be loaded yet (see accountError). For
+  // a customer, the phone's requests are saved to the account first.
   signIn: (email: string, password: string) => Promise<Account | null>;
+  // POST /signup/customer with the phone's requests to save to the new
+  // account, then signs in when Supabase allows it straight away. Throws an
+  // ApiError with field messages (name, phone, email, password).
+  signUpCustomer: (input: Omit<CustomerSignupInput, "claim">) => Promise<CustomerSignUpResult>;
   signOut: () => Promise<void>;
   refreshAccount: () => Promise<Account | null>;
   // For sign-up: POST /signup returns the new session's tokens.
@@ -108,10 +134,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       inFlight.current = null;
       setAccount(null);
       setAccountError(null);
+      clearAccountRequests();
       return;
     }
     void loadAccount(userId);
   }, [userId, loadAccount]);
+
+  // Saves the phone's requests to a customer's account (they're already
+  // shown to anyone holding the phone). Never a reason to fail a log in:
+  // My requests tries again when it checks for news.
+  const claimPhoneRequests = useCallback(async (signedIn: Account | null) => {
+    if (isCustomer(signedIn)) await syncAccountRequests().catch(() => {});
+    return signedIn;
+  }, []);
 
   const refreshAccount = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
@@ -137,9 +172,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       currentUser.current = data.user.id;
       setSession(data.session);
-      return loadAccount(data.user.id);
+      return claimPhoneRequests(await loadAccount(data.user.id));
     },
-    [loadAccount],
+    [loadAccount, claimPhoneRequests],
   );
 
   const setSessionFromTokens = useCallback(
@@ -154,6 +189,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return loadAccount(data.session.user.id);
     },
     [loadAccount],
+  );
+
+  const signUpCustomer = useCallback(
+    async (input: Omit<CustomerSignupInput, "claim">): Promise<CustomerSignUpResult> => {
+      const result = await api.signUpCustomer({ ...input, claim: await phoneRequestIds() });
+      if (!result.session) return { email: result.email, signedIn: false, account: null };
+      // The account exists from here on, so a failure to log in is not a
+      // failed sign-up: trying again would only answer 409.
+      let signedIn: Account | null;
+      try {
+        signedIn = await setSessionFromTokens(result.session);
+      } catch {
+        return { email: result.email, signedIn: false, account: null, logIn: true };
+      }
+      return { email: result.email, signedIn: true, account: await claimPhoneRequests(signedIn) };
+    },
+    [setSessionFromTokens, claimPhoneRequests],
   );
 
   const openPasswordReset = useCallback(async () => {
@@ -172,6 +224,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading: restoring || (Boolean(userId) && !account && !accountError),
       accountError,
       signIn,
+      signUpCustomer,
       signOut: signOutLocally,
       refreshAccount,
       setSessionFromTokens,
@@ -185,6 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       userId,
       accountError,
       signIn,
+      signUpCustomer,
       signOutLocally,
       refreshAccount,
       setSessionFromTokens,

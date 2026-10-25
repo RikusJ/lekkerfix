@@ -1,17 +1,20 @@
 "use server";
 
-import { updateTag } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { site } from "@/lib/config";
-import { ADMIN_NOT_DELETABLE, deleteOwnAccount, getAccount, safeNext } from "@/lib/server/auth";
+import { ADMIN_NOT_DELETABLE, deleteOwnAccount, getAccount, homeFor, isCustomer, requireCustomer, safeNext } from "@/lib/server/auth";
 import { CATALOG_TAG } from "@/lib/server/catalog";
+import { readCustomerDetails, saveCustomerDetails } from "@/lib/server/customers";
 import { EMAIL, text, typedValues, type FormState } from "@/lib/server/form";
-import { MIN_PASSWORD, signUpWithBusiness } from "@/lib/server/signup";
+import { claimPendingRequests, rememberPendingClaim } from "@/lib/server/pending-claim";
+import { MIN_PASSWORD, signUpCustomer as createCustomerAccount, signUpWithBusiness } from "@/lib/server/signup";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createUserClient } from "@/lib/supabase/server";
 
 const NOT_SET_UP = "Accounts aren't switched on yet: Supabase still needs to be connected (see README.md).";
+const CHECK_FIELDS = "Please check the highlighted fields.";
 
 // Where links in sign-up and password emails come back to.
 async function origin() {
@@ -40,8 +43,17 @@ export async function logIn(_: FormState, form: FormData): Promise<FormState> {
     if (error.status === 429) return { error: "Too many tries. Wait a minute and try again.", values };
     return { error: "That email and password don't match.", values };
   }
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
-  redirect(safeNext(form.get("next"), profile?.role === "admin" ? "/admin" : "/business"));
+  // One log in for everyone: admins land on /admin, customers on their
+  // requests and businesses on their dashboard, unless a page sent them here.
+  const { data: profile } = await supabase.from("profiles").select("role, account_type").eq("id", data.user.id).maybeSingle();
+  const signedIn = {
+    role: profile?.role === "admin" ? "admin" : "user",
+    kind: profile?.account_type === "customer" ? "customer" : "business",
+  } as const;
+  // A request they asked to save when they signed up in this browser.
+  await claimPendingRequests(data.user.id, () => isCustomer(signedIn));
+  const home = homeFor(signedIn);
+  redirect(safeNext(form.get("next"), home));
 }
 
 // The same sign-up runs for the app's API, in src/lib/server/signup.ts.
@@ -57,6 +69,49 @@ export async function signUpBusiness(_: FormState, form: FormData): Promise<Form
 
   if (result.session) redirect("/business?welcome=1");
   redirect(`/signup/check-email?email=${encodeURIComponent(email)}`);
+}
+
+// A customer account, from /signup/customer. The same sign-up runs for the
+// app's API, in src/lib/server/signup.ts. A hidden "claim" field (from
+// /signup/customer?job=<id>) saves that request to the new account: straight
+// away when signing up signs them in, otherwise once the email is confirmed
+// or they log in, in this browser (src/lib/server/pending-claim.ts).
+export async function signUpCustomer(_: FormState, form: FormData): Promise<FormState> {
+  if (!isSupabaseConfigured()) return { error: NOT_SET_UP };
+  const email = text(form, "email", 200).toLowerCase();
+  form.set("email", email);
+  const values = typedValues(form);
+
+  const supabase = await createUserClient();
+  const site = await origin();
+  const claim = form.getAll("claim");
+  const result = await createCustomerAccount(supabase, form, `${site}/auth/callback?next=/my-requests`, claim);
+  if ("error" in result) return { error: result.error, fields: result.fields, values };
+  if (!result.session) await rememberPendingClaim(result.userId, claim, site.startsWith("https://"));
+
+  if (result.session) redirect("/my-requests?welcome=1");
+  redirect(`/signup/check-email?email=${encodeURIComponent(email)}&kind=customer`);
+}
+
+// A customer's details, from /account. The app's API saves them with
+// PATCH /api/v1/me.
+export async function saveMyDetails(_: FormState, form: FormData): Promise<FormState> {
+  if (!isSupabaseConfigured()) return { error: NOT_SET_UP };
+  const account = await requireCustomer("/account");
+  const { fields, errors } = readCustomerDetails(form);
+  const values = typedValues(form);
+  if (Object.keys(errors).length) return { error: CHECK_FIELDS, fields: errors, values };
+
+  try {
+    if (!(await saveCustomerDetails(await createUserClient(), account.id, fields))) {
+      return { error: "You've been logged out. Log in again to save your details.", values };
+    }
+  } catch (error) {
+    console.error(error);
+    return { error: "We couldn't save your details. Please try again.", values };
+  }
+  refresh();
+  return { ok: "Your details are saved.", values };
 }
 
 export async function sendResetLink(_: FormState, form: FormData): Promise<FormState> {
@@ -99,7 +154,8 @@ export async function logOut() {
 }
 
 // Deletes the signed-in person's own account (see /account/delete), then
-// signs them out and sends them home.
+// signs them out and sends them home. A customer's requests stay, without
+// the account; the database cancels the ones not booked yet.
 export async function deleteMyAccount(_: FormState, form: FormData): Promise<FormState> {
   if (!isSupabaseConfigured()) return { error: NOT_SET_UP };
   const account = await getAccount();

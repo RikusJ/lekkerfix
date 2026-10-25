@@ -4,6 +4,7 @@
 // (src/lib/server/business-form.ts) run first on the phone so mistakes show
 // straight away. Field names match BusinessInput, so the API's field
 // errors land on the right fields.
+import type { ReactNode } from "react";
 import { View } from "react-native";
 import type { BusinessInput } from "@shared/api/contract";
 import { radiusOptions } from "@shared/data";
@@ -11,7 +12,7 @@ import { locationFromText } from "@shared/places";
 import type { Account, LocationValue, OwnBusiness, Service } from "@shared/types";
 import { LocationField, Select, ServiceIcon, TextField, type SelectOption } from "@/components/ui";
 import { colors } from "@/lib/theme";
-import { FormSection, ToggleRow } from "./form-bits";
+import { FormSection, ToggleRow, type FormFocus } from "./form-bits";
 
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MIN_PASSWORD = 8;
@@ -114,8 +115,8 @@ export function checkBusiness(values: BusinessValues, services: Service[]): Erro
   const errors: Errors = {};
   if (input.name.length < 2) errors.name = "Add your business name.";
   if (input.contactName.length < 2) errors.contactName = "Add your name.";
-  if (input.phone.replace(/\D/g, "").length < 9) errors.phone = "Add a mobile number we can reach you on.";
-  if (input.email && !EMAIL.test(input.email ?? "")) errors.email = "That email address doesn't look right.";
+  if (input.phone.replace(/\D/g, "").length < 9) errors.phone = "Add a mobile number we can reach you on, like 082 123 4567.";
+  if (input.email && !EMAIL.test(input.email ?? "")) errors.email = "That email address doesn't look right. Check it, or leave it empty.";
   // Before the catalog has loaded, the server checks the service.
   if (!input.service || (services.length && !services.some((s) => s.slug === input.service))) {
     errors.service = "Choose the main service you offer.";
@@ -139,6 +140,17 @@ export function dropChangedErrors(errors: Errors, prev: BusinessValues, next: Bu
   return out;
 }
 
+// True when the form differs from what's saved.
+export function businessChanged(a: BusinessValues, b: BusinessValues) {
+  return (Object.keys(a) as (keyof BusinessValues)[]).some((key) =>
+    key === "base"
+      ? a.base.label.trim() !== b.base.label.trim()
+      : typeof a[key] === "string"
+        ? (a[key] as string).trim() !== (b[key] as string).trim()
+        : a[key] !== b[key],
+  );
+}
+
 // The services to pick from, with their icons.
 export function serviceOptions(services: Service[]): SelectOption[] {
   return services.map((s) => ({
@@ -160,7 +172,32 @@ export type FieldsProps = {
   onChange: (next: BusinessValues) => void;
   errors: Errors;
   services: Service[];
+  // Lets the form move to the first field with a problem (useFormFocus).
+  focus?: FormFocus;
 };
+
+// The fields in the order they appear, for moving to the first problem.
+export const businessFieldOrder = [
+  "name",
+  "contactName",
+  "service",
+  "baseLabel",
+  "baseLat",
+  "radiusKm",
+  "emergency",
+  "phone",
+  "email",
+  "bio",
+  "yearsExperience",
+  "languages",
+  "licence",
+  "insuredFor",
+];
+
+// A field the form can scroll to, by its key in the errors.
+function Spot({ focus, name, children }: { focus?: FormFocus; name: string; children: ReactNode }) {
+  return <View ref={focus?.at(name)}>{children}</View>;
+}
 
 function useSetter({ values, onChange }: Pick<FieldsProps, "values" | "onChange">) {
   return <K extends keyof BusinessValues>(key: K) =>
@@ -171,46 +208,55 @@ function useSetter({ values, onChange }: Pick<FieldsProps, "values" | "onChange"
 // "Your business": name, your name, main service and, optionally, the
 // description.
 export function AboutFields({ withBio = true, ...props }: FieldsProps & { withBio?: boolean }) {
-  const { values, errors, services } = props;
+  const { values, errors, services, focus } = props;
   const set = useSetter(props);
   return (
     <>
-      <TextField
-        label="Business name"
-        hint="Or your own name if you work for yourself."
-        value={values.name}
-        onChangeText={set("name")}
-        error={errors.name}
-        autoComplete="organization"
-        autoCapitalize="words"
-        maxLength={80}
-        testID="business-name"
-      />
-      <TextField
-        label="Your name"
-        value={values.contactName}
-        onChangeText={set("contactName")}
-        error={errors.contactName}
-        autoComplete="name"
-        textContentType="name"
-        autoCapitalize="words"
-        maxLength={80}
-        testID="contact-name"
-      />
-      <Select
-        label="Main service"
-        hint="You can offer more services under My services."
-        title="Your main service"
-        value={values.service || null}
-        options={serviceOptions(services)}
-        onChange={set("service")}
-        error={errors.service}
-        placeholder={services.length ? "Choose…" : "Loading services…"}
-        disabled={!services.length}
-        searchable
-        searchPlaceholder="Search services"
-        testID="main-service"
-      />
+      <Spot focus={focus} name="name">
+        <TextField
+          ref={focus?.input("name")}
+          label="Business name"
+          hint="Or your own name if you work for yourself."
+          placeholder="For example: Mokoena Plumbing"
+          value={values.name}
+          onChangeText={set("name")}
+          error={errors.name}
+          autoComplete="organization"
+          autoCapitalize="words"
+          maxLength={80}
+          testID="business-name"
+        />
+      </Spot>
+      <Spot focus={focus} name="contactName">
+        <TextField
+          ref={focus?.input("contactName")}
+          label="Your name"
+          value={values.contactName}
+          onChangeText={set("contactName")}
+          error={errors.contactName}
+          autoComplete="name"
+          textContentType="name"
+          autoCapitalize="words"
+          maxLength={80}
+          testID="contact-name"
+        />
+      </Spot>
+      <Spot focus={focus} name="service">
+        <Select
+          label="Main service"
+          hint="You can offer more services under My services."
+          title="Your main service"
+          value={values.service || null}
+          options={serviceOptions(services)}
+          onChange={set("service")}
+          error={errors.service}
+          placeholder={services.length ? "Choose your main service" : "Loading services…"}
+          disabled={!services.length}
+          searchable
+          searchPlaceholder="Search services"
+          testID="main-service"
+        />
+      </Spot>
       {withBio ? <BioField {...props} /> : null}
     </>
   );
@@ -219,16 +265,20 @@ export function AboutFields({ withBio = true, ...props }: FieldsProps & { withBi
 export function BioField(props: FieldsProps) {
   const set = useSetter(props);
   return (
-    <TextField
-      label="About your business"
-      hint="A few lines for customers: what you do best, how long you've done it and what they can expect."
-      value={props.values.bio}
-      onChangeText={set("bio")}
-      error={props.errors.bio}
-      multiline
-      maxLength={2000}
-      testID="bio"
-    />
+    <Spot focus={props.focus} name="bio">
+      <TextField
+        ref={props.focus?.input("bio")}
+        label="About your business"
+        optional
+        hint="A few lines for customers: what you do best, how long you've done it and what they can expect."
+        value={props.values.bio}
+        onChangeText={set("bio")}
+        error={props.errors.bio}
+        multiline
+        maxLength={2000}
+        testID="bio"
+      />
+    </Spot>
   );
 }
 
@@ -249,27 +299,32 @@ export function EmergencyField({ tone, ...props }: FieldsProps & { tone?: "canva
 // "Where you work": the base, how far they travel and, optionally,
 // emergency call-outs.
 export function AreaFields({ withEmergency = true, ...props }: FieldsProps & { withEmergency?: boolean }) {
-  const { values, errors } = props;
+  const { values, errors, focus } = props;
   const set = useSetter(props);
   return (
     <>
-      <LocationField
-        label="Where do you work from?"
-        placeholder="Your suburb or street address"
-        value={values.base}
-        onChange={set("base")}
-        error={errors.baseLabel ?? errors.baseLat}
-        testID="base"
-      />
-      <Select
-        label="How far will you travel?"
-        hint="You get requests inside this distance."
-        value={String(values.radiusKm)}
-        options={radiusChoices(values.radiusKm)}
-        onChange={(v) => set("radiusKm")(Number(v))}
-        error={errors.radiusKm}
-        testID="radius"
-      />
+      <Spot focus={focus} name={errors.baseLabel ? "baseLabel" : "baseLat"}>
+        <LocationField
+          label="Where do you work from?"
+          hint="Your suburb or street. Choose it from the list."
+          placeholder="For example: Rondebosch"
+          value={values.base}
+          onChange={set("base")}
+          error={errors.baseLabel ?? errors.baseLat}
+          testID="base"
+        />
+      </Spot>
+      <Spot focus={focus} name="radiusKm">
+        <Select
+          label="How far will you travel?"
+          hint="You get requests inside this distance."
+          value={String(values.radiusKm)}
+          options={radiusChoices(values.radiusKm)}
+          onChange={(v) => set("radiusKm")(Number(v))}
+          error={errors.radiusKm}
+          testID="radius"
+        />
+      </Spot>
       {withEmergency ? <EmergencyField {...props} /> : null}
     </>
   );
@@ -278,36 +333,45 @@ export function AreaFields({ withEmergency = true, ...props }: FieldsProps & { w
 // "How we reach you": mobile number and, when it isn't the login email,
 // the email for customers.
 export function ContactFields({ withEmail = true, ...props }: FieldsProps & { withEmail?: boolean }) {
-  const { values, errors } = props;
+  const { values, errors, focus } = props;
   const set = useSetter(props);
   return (
     <>
-      <TextField
-        label="Mobile number"
-        hint="Only shown to customers who book you."
-        value={values.phone}
-        onChangeText={set("phone")}
-        error={errors.phone}
-        keyboardType="phone-pad"
-        autoComplete="tel"
-        textContentType="telephoneNumber"
-        maxLength={30}
-        testID="phone"
-      />
-      {withEmail ? (
+      <Spot focus={focus} name="phone">
         <TextField
-          label="Email for customers"
-          hint="Optional. Only shown to customers who book you."
-          value={values.email}
-          onChangeText={set("email")}
-          error={errors.email}
-          keyboardType="email-address"
-          autoComplete="email"
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={200}
-          testID="public-email"
+          ref={focus?.input("phone")}
+          label="Mobile number"
+          hint="Only shown to customers who book you."
+          placeholder="For example: 082 123 4567"
+          value={values.phone}
+          onChangeText={set("phone")}
+          error={errors.phone}
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          textContentType="telephoneNumber"
+          maxLength={30}
+          testID="phone"
         />
+      </Spot>
+      {withEmail ? (
+        <Spot focus={focus} name="email">
+          <TextField
+            ref={focus?.input("email")}
+            label="Email for customers"
+            optional
+            hint="Only shown to customers who book you."
+            placeholder="For example: hello@mybusiness.co.za"
+            value={values.email}
+            onChangeText={set("email")}
+            error={errors.email}
+            keyboardType="email-address"
+            autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={200}
+            testID="public-email"
+          />
+        </Spot>
       ) : null}
     </>
   );
@@ -315,49 +379,66 @@ export function ContactFields({ withEmail = true, ...props }: FieldsProps & { wi
 
 // "Experience and checks": all optional.
 export function ExperienceFields(props: FieldsProps) {
-  const { values, errors } = props;
+  const { values, errors, focus } = props;
   const set = useSetter(props);
   return (
     <>
-      <TextField
-        label="Years of experience"
-        value={values.yearsExperience}
-        onChangeText={(v) => set("yearsExperience")(v.replace(/[^\d]/g, ""))}
-        error={errors.yearsExperience}
-        keyboardType="number-pad"
-        maxLength={2}
-        testID="years"
-      />
-      <TextField
-        label="Languages you speak"
-        hint="Separate them with commas."
-        placeholder="English, Afrikaans, isiXhosa"
-        value={values.languages}
-        onChangeText={set("languages")}
-        error={errors.languages}
-        maxLength={500}
-        testID="languages"
-      />
-      <TextField
-        label="Licence or registration"
-        hint="If your trade has one."
-        placeholder="For example: PIRB registered plumber"
-        value={values.licence}
-        onChangeText={set("licence")}
-        error={errors.licence}
-        maxLength={120}
-        testID="licence"
-      />
-      <TextField
-        label="Insurance"
-        hint="If you have it."
-        placeholder="For example: R2 million public liability"
-        value={values.insuredFor}
-        onChangeText={set("insuredFor")}
-        error={errors.insuredFor}
-        maxLength={120}
-        testID="insurance"
-      />
+      <Spot focus={focus} name="yearsExperience">
+        <TextField
+          ref={focus?.input("yearsExperience")}
+          label="Years of experience"
+          optional
+          placeholder="For example: 12"
+          value={values.yearsExperience}
+          onChangeText={(v) => set("yearsExperience")(v.replace(/[^\d]/g, ""))}
+          error={errors.yearsExperience}
+          keyboardType="number-pad"
+          maxLength={2}
+          testID="years"
+        />
+      </Spot>
+      <Spot focus={focus} name="languages">
+        <TextField
+          ref={focus?.input("languages")}
+          label="Languages you speak"
+          optional
+          hint="Separate them with commas."
+          placeholder="For example: English, Afrikaans"
+          value={values.languages}
+          onChangeText={set("languages")}
+          error={errors.languages}
+          maxLength={500}
+          testID="languages"
+        />
+      </Spot>
+      <Spot focus={focus} name="licence">
+        <TextField
+          ref={focus?.input("licence")}
+          label="Licence or registration"
+          optional
+          hint="If your trade has one."
+          placeholder="For example: PIRB registered plumber"
+          value={values.licence}
+          onChangeText={set("licence")}
+          error={errors.licence}
+          maxLength={120}
+          testID="licence"
+        />
+      </Spot>
+      <Spot focus={focus} name="insuredFor">
+        <TextField
+          ref={focus?.input("insuredFor")}
+          label="Insurance"
+          optional
+          hint="If you have it."
+          placeholder="For example: R2 million public liability"
+          value={values.insuredFor}
+          onChangeText={set("insuredFor")}
+          error={errors.insuredFor}
+          maxLength={120}
+          testID="insurance"
+        />
+      </Spot>
     </>
   );
 }
@@ -366,11 +447,11 @@ export function ExperienceFields(props: FieldsProps) {
 // edit the profile.
 export function BusinessFields(props: FieldsProps) {
   return (
-    <View style={{ gap: 32 }}>
-      <FormSection title="Your business">
+    <View style={{ gap: 40 }}>
+      <FormSection title="Your business" intro="What customers see first on your page.">
         <AboutFields {...props} />
       </FormSection>
-      <FormSection title="Where you work">
+      <FormSection title="Where you work" intro="We send you requests from customers in this area.">
         <AreaFields {...props} />
       </FormSection>
       <FormSection title="How we reach you">
@@ -378,7 +459,7 @@ export function BusinessFields(props: FieldsProps) {
       </FormSection>
       <FormSection
         title="Experience and checks"
-        intro="Customers trust businesses that tell them more. We confirm licences and insurance before showing a badge."
+        intro="All optional. Customers trust businesses that tell them more. We confirm licences and insurance before showing a badge."
       >
         <ExperienceFields {...props} />
       </FormSection>

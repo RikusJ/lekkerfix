@@ -10,8 +10,9 @@ import {
   type ViewStyle,
 } from "react-native";
 import { X } from "lucide-react-native";
-import { colors, radii, touchTarget, type as typeScale } from "@/lib/theme";
+import { colors, radii, shadows, touchTarget, type as typeScale } from "@/lib/theme";
 import { Field, FocusRing, inputBox } from "./field";
+import { focusOutline, useFocusRing } from "./focus";
 import { Text } from "./text";
 
 export type SuggestOption = {
@@ -34,6 +35,7 @@ export type SuggestSection = {
 export function SuggestInput({
   label,
   hideLabel = false,
+  optional = false,
   value,
   onChangeText,
   sections,
@@ -57,6 +59,8 @@ export function SuggestInput({
   label: string;
   // The label is still read out by screen readers.
   hideLabel?: boolean;
+  // Adds "(optional)" after the label.
+  optional?: boolean;
   value: string;
   onChangeText: (text: string) => void;
   sections: SuggestSection[];
@@ -80,6 +84,7 @@ export function SuggestInput({
   style?: StyleProp<ViewStyle>;
 }) {
   const [focused, setFocused] = useState(false);
+  const clear = useFocusRing();
   const input = useRef<TextInput | null>(null);
   // A suggestion is being pressed or was just picked: the box losing focus
   // then mustn't close the list or count as leaving it (the web blurs
@@ -114,11 +119,11 @@ export function SuggestInput({
   }
 
   return (
-    <Field label={hideLabel ? undefined : label} hint={hint} error={error} style={style}>
+    <Field label={hideLabel ? undefined : label} optional={optional} hint={hint} error={error} style={style}>
       <FocusRing focused={focused} error={Boolean(error)}>
         <View style={[inputBox({ focused, error: Boolean(error) }), { flexDirection: "row", alignItems: "center" }]}>
           {icon ? (
-            <View style={{ paddingLeft: 14 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={{ paddingLeft: 16 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               {icon}
             </View>
           ) : null}
@@ -128,6 +133,8 @@ export function SuggestInput({
             onChangeText={onChangeText}
             placeholder={placeholder}
             placeholderTextColor={colors.placeholder}
+            cursorColor={colors.brand600}
+            selectionColor={colors.brand100}
             accessibilityLabel={label}
             accessibilityHint={open ? "Suggestions are listed below" : undefined}
             autoFocus={autoFocus}
@@ -154,40 +161,51 @@ export function SuggestInput({
             }}
             testID={testID}
             style={[
-              typeScale.base,
-              { flex: 1, color: colors.ink, paddingHorizontal: icon ? 10 : 16, paddingVertical: 12, minHeight: 46, outlineStyle: "none" } as object,
+              typeScale.lg,
+              { flex: 1, minWidth: 0, color: colors.ink, paddingLeft: icon ? 12 : 16, paddingRight: value ? 4 : 16, paddingVertical: 14, minHeight: 52, outlineStyle: "none" } as object,
             ]}
           />
-          {busy ? <ActivityIndicator size="small" color={colors.inkSoft} style={{ marginRight: value ? 0 : 14 }} /> : null}
+          {busy ? <ActivityIndicator size="small" color={colors.brand600} style={{ marginRight: value ? 0 : 14 }} /> : null}
           {value ? (
             <Pressable
               onPress={() => {
                 onChangeText("");
                 input.current?.focus();
               }}
+              {...clear.focusProps}
               accessibilityRole="button"
               accessibilityLabel={`Clear ${label.toLowerCase()}`}
-              style={{ width: touchTarget, height: touchTarget, alignItems: "center", justifyContent: "center" }}
+              android_ripple={{ color: colors.pressed, borderless: true }}
+              style={({ pressed }) => [
+                {
+                  width: touchTarget,
+                  height: touchTarget,
+                  marginRight: 2,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: radii.full,
+                  backgroundColor: pressed ? colors.brand50 : undefined,
+                },
+                focusOutline(clear.focused),
+              ]}
             >
-              <X size={18} color={colors.inkSoft} />
+              <X size={22} color={colors.inkSoft} strokeWidth={2.25} />
             </Pressable>
           ) : null}
         </View>
       </FocusRing>
-      {status ? <View style={{ marginTop: 6 }}>{typeof status === "string" ? <Text size="xs" color="inkSoft">{status}</Text> : status}</View> : null}
+      {status ? <View style={{ marginTop: 8 }}>{typeof status === "string" ? <Text color="inkSoft">{status}</Text> : status}</View> : null}
 
       {open ? (
         <View
           accessibilityRole="list"
           accessibilityLabel={`Suggestions for ${label.toLowerCase()}`}
-          style={{ marginTop: 8, borderRadius: radii["2xl"], borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, paddingVertical: 6, overflow: "hidden" }}
+          style={{ marginTop: 8, borderRadius: radii.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, paddingVertical: 6, overflow: "hidden", ...shadows.panel }}
         >
           {note ? (
             <View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
               {typeof note === "string" ? (
-                <Text size="sm" color="inkSoft">
-                  {note}
-                </Text>
+                <Text color="inkSoft">{note}</Text>
               ) : (
                 note
               )}
@@ -197,7 +215,7 @@ export function SuggestInput({
             section.options.length ? (
               <View key={section.key}>
                 {section.heading ? (
-                  <Text size="xs" weight="semibold" color="inkSoft" style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4, textTransform: "uppercase", letterSpacing: 0.5 }}>
+                  <Text size="sm" weight="bold" color="inkSoft" style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4 }}>
                     {section.heading}
                   </Text>
                 ) : null}
@@ -223,14 +241,15 @@ export function SuggestInput({
                     accessibilityRole="button"
                     accessibilityLabel={o.detail ? `${o.label}, ${o.detail}` : o.label}
                     testID={testID ? `${testID}-option` : undefined}
+                    android_ripple={{ color: colors.pressed }}
                     style={({ pressed }) => ({
-                      minHeight: touchTarget + 4,
+                      minHeight: touchTarget + 8,
                       flexDirection: "row",
                       alignItems: "center",
                       gap: 12,
                       paddingHorizontal: 16,
                       paddingVertical: 8,
-                      backgroundColor: pressed ? colors.pressed : undefined,
+                      backgroundColor: pressed ? colors.brand50 : undefined,
                     })}
                   >
                     {o.icon ? (
@@ -239,11 +258,11 @@ export function SuggestInput({
                       </View>
                     ) : null}
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text weight="medium" numberOfLines={2}>
+                      <Text size="lg" weight="medium" numberOfLines={2}>
                         {o.label}
                       </Text>
                       {o.detail ? (
-                        <Text size="sm" color="inkSoft" numberOfLines={2}>
+                        <Text color="inkSoft" numberOfLines={2} style={{ lineHeight: 22 }}>
                           {o.detail}
                         </Text>
                       ) : null}

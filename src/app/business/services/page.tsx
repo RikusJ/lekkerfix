@@ -1,19 +1,18 @@
-import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowDown, ArrowUp, CircleAlert, Eye, EyeOff, Info, Pencil, Plus, Tag, Trash2 } from "lucide-react";
-import { DashboardHeading, Panel } from "@/components/dashboard-shell";
-import { FormMessage } from "@/components/form";
+import { Eye, EyeOff, Plus, Tag } from "lucide-react";
+import { DashboardHeading } from "@/components/dashboard-shell";
+import { FormMessage, SubmitButton } from "@/components/form";
+import { Badge, ButtonLink, CardLink, EmptyState, Notice, cardClass } from "@/components/ui";
 import { getService } from "@/lib/data";
 import { listingPrice, priceTypeOptions } from "@/lib/prices";
-import { requireAccount } from "@/lib/server/auth";
+import { requireBusinessAccount } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
 import { MAX_LISTINGS, ownListings } from "@/lib/server/listings";
 import { createUserClient } from "@/lib/supabase/server";
 import type { OwnListing, Service } from "@/lib/types";
 import { deleteListing, moveListing, setListingActive } from "../actions";
 import { SetupBusiness } from "../setup-business";
-import { buttonTones, smallButton } from "../styles";
-import { ActionButton, ConfirmAction, ForgetParam } from "../ui";
+import { ConfirmAction, ForgetParam } from "../ui";
 import { listingExamples } from "./examples";
 
 export const metadata: Metadata = { title: "Services" };
@@ -27,7 +26,7 @@ const doneMessages: Record<string, string> = {
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function ServicesPage({ searchParams }: Props) {
-  const account = await requireAccount("/business/services");
+  const account = await requireBusinessAccount("/business/services");
   const business = account.business;
   if (!business) return <SetupBusiness account={account} />;
 
@@ -45,21 +44,18 @@ export default async function ServicesPage({ searchParams }: Props) {
     <>
       <DashboardHeading
         title="Services"
-        subtitle="Your price list. Customers see these on your page and can book them."
+        subtitle="Your price list. Customers see these on your public page, and can book them or ask you for a quote."
         action={
           listings.length > 0 &&
           !full && (
-            <Link
-              href="/business/services/new"
-              className="inline-flex items-center gap-2 rounded-full bg-brand-500 px-5 py-2.5 font-semibold text-white hover:bg-brand-600"
-            >
-              <Plus className="size-4" /> Add a service
-            </Link>
+            <ButtonLink href="/business/services/new" icon={<Plus aria-hidden />}>
+              Add a service
+            </ButtonLink>
           )
         }
       />
 
-      <div className="space-y-4">
+      <div className="space-y-5">
         {done && (
           <>
             <FormMessage ok={done} />
@@ -67,20 +63,17 @@ export default async function ServicesPage({ searchParams }: Props) {
           </>
         )}
         {business.status !== "approved" && (
-          <p className="flex items-start gap-2 rounded-2xl bg-canvas px-4 py-3 text-sm ring-1 ring-line">
-            <Info className="mt-0.5 size-4 shrink-0 text-ink-soft" />
-            <span>
-              {business.status === "suspended"
-                ? "Your business is paused, so your services are hidden from customers for now."
-                : "Your services show on LekkerFix once your business is approved. Set them up now so you're ready."}
-            </span>
-          </p>
+          <Notice tone="sand">
+            {business.status === "suspended"
+              ? "Your business is paused, so your services are hidden from customers for now."
+              : "Your services show on LekkerFix once your business is approved. Set them up now so you're ready."}
+          </Notice>
         )}
 
         {listings.length === 0 ? (
-          <EmptyState service={getService(catalog, business.service)} />
+          <FirstService service={getService(catalog, business.service)} />
         ) : (
-          <ul className="grid gap-3">
+          <ul className="grid grid-cols-1 gap-4">
             {listings.map((listing, i) => (
               <ListingRow
                 key={listing.id}
@@ -94,10 +87,10 @@ export default async function ServicesPage({ searchParams }: Props) {
         )}
 
         {full && (
-          <p className="text-sm text-ink-soft">
+          <Notice tone="sand">
             You&apos;ve listed {MAX_LISTINGS} services, the most a business can have. Delete one you no longer offer to add
             another.
-          </p>
+          </Notice>
         )}
       </div>
     </>
@@ -115,105 +108,122 @@ function ListingRow({
   first: boolean;
   last: boolean;
 }) {
+  // Each button says which service it is for, after the words you see.
+  const which = <span className="sr-only">: {listing.name}</span>;
   return (
-    <li className={`rounded-2xl p-4 ring-1 ring-line sm:p-5 ${listing.active ? "bg-white" : "bg-white/60"}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className={`font-semibold [overflow-wrap:anywhere] ${listing.active ? "" : "text-ink-soft"}`}>
-            {listing.name}
-          </h2>
-          <p className="text-sm text-ink-soft [overflow-wrap:anywhere]">
+    <li className={cardClass({ padding: "sm", className: "min-w-0" })}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0 flex-1 basis-60">
+          <h2 className="heading-3 [overflow-wrap:anywhere]">{listing.name}</h2>
+          <p className="text-ink-soft [overflow-wrap:anywhere]">
             {service?.name ?? "Unknown service"}
             {listing.duration && ` · ${listing.duration}`}
           </p>
         </div>
-        <div className="shrink-0 text-right">
-          <p className="font-semibold">{listingPrice(listing)}</p>
-          {!listing.active && (
-            <span className="mt-1 inline-block rounded-full bg-canvas px-2 py-0.5 text-xs font-medium text-ink-soft ring-1 ring-line">
-              Hidden
-            </span>
-          )}
-        </div>
+        <p className="price text-xl font-extrabold">
+          {listing.priceType === "quote" ? "Quote only" : listingPrice(listing)}
+        </p>
+      </div>
+      <div className="mt-3">
+        {listing.active ? (
+          <Badge tone="leaf" icon={<Eye aria-hidden />}>
+            Shown on your page
+          </Badge>
+        ) : (
+          <Badge tone="oat" icon={<EyeOff aria-hidden />}>
+            Hidden from customers
+          </Badge>
+        )}
       </div>
       {listing.description && (
-        <p className="mt-2 line-clamp-2 text-sm text-ink-soft [overflow-wrap:anywhere]">{listing.description}</p>
+        <p className="mt-3 line-clamp-2 text-ink-soft [overflow-wrap:anywhere]">{listing.description}</p>
       )}
       {!service && (
-        <p className="mt-2 flex items-start gap-1.5 text-sm text-amber-800">
-          <CircleAlert className="mt-0.5 size-4 shrink-0" />
+        <Notice tone="alarm" className="mt-3">
           This kind of service is no longer on LekkerFix, so customers can&apos;t see it. Edit it to choose another.
-        </p>
+        </Notice>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+      <div className="mt-4 flex flex-wrap items-start gap-2 border-t border-line pt-4">
+        <ButtonLink href={`/business/services/${listing.id}`} variant="secondary">
+          Edit{which}
+        </ButtonLink>
         <form action={setListingActive}>
           <input type="hidden" name="id" value={listing.id} />
           <input type="hidden" name="active" value={listing.active ? "0" : "1"} />
-          <ActionButton icon={listing.active ? <EyeOff /> : <Eye />}>{listing.active ? "Hide" : "Show"}</ActionButton>
+          <SubmitButton variant="secondary" size="md" pendingText="Saving…">
+            {listing.active ? "Hide" : "Show on my page"}
+            {which}
+          </SubmitButton>
         </form>
-        <Link href={`/business/services/${listing.id}`} className={`${smallButton} ${buttonTones.plain}`}>
-          <Pencil /> Edit
-        </Link>
-        <form action={moveListing}>
-          <input type="hidden" name="id" value={listing.id} />
-          <input type="hidden" name="direction" value="up" />
-          <ActionButton icon={<ArrowUp />} label={`Move ${listing.name} up`} disabled={first} />
-        </form>
-        <form action={moveListing}>
-          <input type="hidden" name="id" value={listing.id} />
-          <input type="hidden" name="direction" value="down" />
-          <ActionButton icon={<ArrowDown />} label={`Move ${listing.name} down`} disabled={last} />
-        </form>
+        {!first && (
+          <form action={moveListing}>
+            <input type="hidden" name="id" value={listing.id} />
+            <input type="hidden" name="direction" value="up" />
+            <SubmitButton variant="secondary" size="md" pendingText="Moving…">
+              Move up{which}
+            </SubmitButton>
+          </form>
+        )}
+        {!last && (
+          <form action={moveListing}>
+            <input type="hidden" name="id" value={listing.id} />
+            <input type="hidden" name="direction" value="down" />
+            <SubmitButton variant="secondary" size="md" pendingText="Moving…">
+              Move down{which}
+            </SubmitButton>
+          </form>
+        )}
         <ConfirmAction
           action={deleteListing}
           fields={{ id: listing.id }}
-          label="Delete"
-          icon={<Trash2 />}
-          question={`Delete "${listing.name}"? Customers won't be able to book it any more. This can't be undone.`}
+          label={<>Delete{which}</>}
+          question={`Delete "${listing.name}"?`}
+          detail="Customers won't be able to book it any more. This can't be undone."
           confirmLabel="Yes, delete it"
+          cancelLabel="Keep it"
         />
       </div>
     </li>
   );
 }
 
-function EmptyState({ service }: { service?: Service }) {
+// No services yet: what they are, and ideas to start from.
+function FirstService({ service }: { service?: Service }) {
   const examples = listingExamples(service);
   return (
-    <Panel>
-      <span className="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-600">
-        <Tag className="size-6" />
-      </span>
-      <h2 className="mt-4 text-xl font-semibold">Add your first service</h2>
-      <p className="mt-2 text-ink-soft">
-        Services are what customers book from your page. Fixed prices can be booked straight away; starting prices and
-        hourly rates help customers compare. Choose quote only for work you need to see first.
-      </p>
-
-      <h3 className="mt-6 font-semibold">Ideas{service ? ` for ${service.name.toLowerCase()}` : ""}</h3>
-      <ul className="mt-2 divide-y divide-line rounded-2xl ring-1 ring-line">
-        {examples.map((example, i) => (
-          <li key={example.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-4">
-            <div className="min-w-0">
-              <p className="font-medium [overflow-wrap:anywhere]">{example.name}</p>
-              <p className="text-sm text-ink-soft">
-                {priceTypeOptions.find((o) => o.value === example.priceType)?.label} · {example.duration}
-              </p>
-            </div>
-            <Link href={`/business/services/new?example=${i}`} className={`${smallButton} ${buttonTones.plain}`}>
-              Use this
-            </Link>
-          </li>
-        ))}
-      </ul>
-
-      <Link
-        href="/business/services/new"
-        className="mt-6 inline-flex items-center gap-2 rounded-full bg-brand-500 px-6 py-3 font-semibold text-white hover:bg-brand-600"
+    <div className="space-y-8">
+      <EmptyState
+        icon={<Tag />}
+        title="Add your first service"
+        actions={
+          <ButtonLink href="/business/services/new" size="lg" icon={<Plus aria-hidden />}>
+            Add a service
+          </ButtonLink>
+        }
       >
-        <Plus className="size-4" /> Add a service
-      </Link>
-    </Panel>
+        Services are what customers see on your page, with your prices. Fixed prices can be booked straight away.
+        Starting prices and hourly rates help customers compare. Choose quote only for work you need to see first.
+      </EmptyState>
+
+      <section aria-labelledby="ideas-heading">
+        <h2 id="ideas-heading" className="heading-3">
+          Or start from an idea{service ? ` for ${service.name.toLowerCase()}` : ""}
+        </h2>
+        <p className="mt-1 text-ink-soft">The form is filled in for you. You set your own price.</p>
+        <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+          {examples.map((example, i) => (
+            <li key={example.name} className="min-w-0">
+              <CardLink href={`/business/services/new?example=${i}`} padding="sm" cue="Use this idea" className="h-full">
+                <span className="block font-bold [overflow-wrap:anywhere]">{example.name}</span>
+                <span className="block text-ink-soft">
+                  {priceTypeOptions.find((o) => o.value === example.priceType)?.label} · {example.duration}
+                </span>
+              </CardLink>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
   );
 }

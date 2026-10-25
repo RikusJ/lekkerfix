@@ -2,7 +2,7 @@
 // src/app/business/lead-card.tsx.
 import { View } from "react-native";
 import { router } from "expo-router";
-import { CalendarClock, Clock, MapPin, Siren, UserRound, type LucideIcon } from "lucide-react-native";
+import { CalendarClock, Clock, MapPin, Undo2, UserRound, UserX, type LucideIcon } from "lucide-react-native";
 import { formatDateTime, whenText } from "@shared/jobs";
 import { listingPrice, quotePrice, quoteTypeLabels } from "@shared/prices";
 import type { Lead, Quote, Service } from "@shared/types";
@@ -10,19 +10,20 @@ import { Badge, Card, ServiceIcon, Text, type BadgeTone } from "@/components/ui"
 import { businessHref } from "@/lib/routes";
 import { colors } from "@/lib/theme";
 
-// How a request stands for this business, as a short badge.
-export function leadState(lead: Lead): { label: string; tone: BadgeTone } | null {
+// How a request stands for this business, as a badge with an icon and
+// words. An open request without a quote from them is waiting for one.
+export function leadState(lead: Lead): { label: string; tone: BadgeTone; icon?: LucideIcon } {
   const quote = lead.myQuote;
   if (lead.contact) {
-    return lead.status === "done" ? { label: "Done", tone: "neutral" } : { label: "Booked with you", tone: "success" };
+    return lead.status === "done" ? { label: "Done", tone: "done" } : { label: "Booked with you", tone: "booked" };
   }
-  if (lead.status === "cancelled") return { label: "Customer cancelled", tone: "neutral" };
+  if (lead.status === "cancelled") return { label: "Customer cancelled", tone: "cancelled" };
   if (quote?.status === "declined" || lead.status !== "open") {
-    return { label: "Customer chose someone else", tone: "neutral" };
+    return { label: "Customer chose someone else", tone: "cancelled", icon: UserX };
   }
-  if (quote?.status === "withdrawn") return { label: "You withdrew your quote", tone: "neutral" };
-  if (quote?.status === "sent") return { label: "Quote sent", tone: "info" };
-  return null;
+  if (quote?.status === "withdrawn") return { label: "You withdrew your quote", tone: "cancelled", icon: Undo2 };
+  if (quote?.status === "sent") return { label: "Quote sent", tone: "quotes" };
+  return { label: "Waiting for your quote", tone: "waiting" };
 }
 
 export function kmText(km: number) {
@@ -45,39 +46,32 @@ export function areaText(lead: Lead) {
   return `${lead.location.label}${lead.km !== undefined ? `, ${kmText(lead.km)}` : ""}`;
 }
 
-// Badges sit in rows of other things, centred on the line.
-const middle = { alignSelf: "center" } as const;
-
+// Emergency, asked for directly, and where the request stands.
 export function LeadBadges({ lead }: { lead: Lead }) {
   const state = leadState(lead);
   return (
-    <>
-      {lead.urgency === "emergency" ? (
-        <Badge tone="danger" icon={Siren} style={middle}>
-          Emergency
-        </Badge>
-      ) : null}
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      {lead.urgency === "emergency" ? <Badge tone="emergency">Emergency</Badge> : null}
       {lead.direct ? (
-        <Badge tone="brand" icon={UserRound} style={middle}>
+        <Badge tone="brand" icon={UserRound}>
           Asked you directly
         </Badge>
       ) : null}
-      {state ? (
-        <Badge tone={state.tone} style={middle}>
-          {state.label}
-        </Badge>
-      ) : null}
-    </>
+      <Badge tone={state.tone} icon={state.icon}>
+        {state.label}
+      </Badge>
+    </View>
   );
 }
 
-function Line({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
+// A line with an icon, such as where the job is.
+export function IconLine({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
-      <View style={{ paddingTop: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Icon size={16} color={colors.inkSoft} />
+    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+      <View style={{ paddingTop: 3 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Icon size={20} color={colors.inkSoft} />
       </View>
-      <Text size="sm" color="inkSoft" style={{ flex: 1 }}>
+      <Text color="inkSoft" style={{ flex: 1 }}>
         {children}
       </Text>
     </View>
@@ -86,61 +80,62 @@ function Line({ icon: Icon, children }: { icon: LucideIcon; children: string }) 
 
 // One request in a list. The whole card opens it.
 export function LeadCard({ lead, service }: { lead: Lead; service?: Service }) {
+  const serviceName = service?.name ?? "Home service";
+  const when = whenText(lead, service?.booking ?? "quote");
+  const label = [
+    lead.title,
+    lead.urgency === "emergency" ? "Emergency" : "",
+    lead.direct ? "Asked you directly" : "",
+    leadState(lead).label,
+    serviceName,
+    areaText(lead),
+    when,
+    lead.myQuote ? `Your quote: ${quoteLine(lead.myQuote)}` : quotesSoFar(lead.quoteCount),
+  ]
+    .filter(Boolean)
+    .join(". ");
   return (
     <Card
       onPress={() => router.push(businessHref.lead(lead.id))}
+      accessibilityLabel={label}
       accessibilityHint="Opens the request"
       testID={`lead-${lead.id}`}
     >
-      <View style={{ gap: 8 }}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}>
-            {service ? <ServiceIcon icon={service.icon} size={16} /> : null}
-            <Text size="sm" color="inkSoft" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {service?.name ?? "Home service"}
-            </Text>
-          </View>
-          <LeadBadges lead={lead} />
+      <View style={{ gap: 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          {service ? <ServiceIcon icon={service.icon} size={20} color={colors.brand600} /> : null}
+          <Text color="inkSoft" style={{ flexShrink: 1 }}>
+            {serviceName}
+          </Text>
         </View>
-        <Text weight="semibold">{lead.title}</Text>
+        <Text size="lg" weight="bold">
+          {lead.title}
+        </Text>
+        <LeadBadges lead={lead} />
         {lead.listing ? (
-          <Text size="sm">
+          <Text>
             {lead.direct ? "Booked from your services" : "First booked with another business"}:{" "}
-            <Text size="sm" weight="medium">
-              {lead.listing.name}
+            <Text weight="bold">{lead.listing.name}</Text>,{" "}
+            <Text tabular weight="bold">
+              {listingPrice(lead.listing)}
             </Text>
-            , {listingPrice(lead.listing)}
           </Text>
         ) : null}
         <View style={{ gap: 4 }}>
-          <Line icon={MapPin}>{areaText(lead)}</Line>
-          <Line icon={CalendarClock}>{whenText(lead, service?.booking ?? "quote")}</Line>
-          <Line icon={Clock}>{`Posted ${formatDateTime(lead.createdAt)}`}</Line>
+          <IconLine icon={MapPin}>{areaText(lead)}</IconLine>
+          <IconLine icon={CalendarClock}>{when}</IconLine>
+          <IconLine icon={Clock}>{`Posted ${formatDateTime(lead.createdAt)}`}</IconLine>
         </View>
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            justifyContent: "space-between",
-            columnGap: 16,
-            rowGap: 4,
-            borderTopWidth: 1,
-            borderTopColor: colors.line,
-            paddingTop: 10,
-            marginTop: 2,
-          }}
-        >
-          <Text size="sm" color="inkSoft">
-            {quotesSoFar(lead.quoteCount)}
-          </Text>
+        <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, gap: 2 }}>
           {lead.myQuote ? (
-            <Text size="sm">
+            <Text>
               Your quote:{" "}
-              <Text size="sm" weight="semibold">
+              <Text weight="bold" tabular>
                 {quoteLine(lead.myQuote)}
               </Text>
             </Text>
           ) : null}
+          <Text color="inkSoft">{quotesSoFar(lead.quoteCount)}</Text>
         </View>
       </View>
     </Card>

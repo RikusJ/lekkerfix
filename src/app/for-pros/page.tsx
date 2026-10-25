@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowRight, BadgeCheck, FileText, Inbox, Link2, ListChecks, MapPin, Phone, Smartphone, Tags } from "lucide-react";
+import { ArrowRight, BadgeCheck, FileText, IdCard, Inbox, Link2, ListChecks, Phone, ShieldCheck, Tags, UserCheck } from "lucide-react";
 import { site } from "@/lib/config";
 import { groups, servicesInGroup } from "@/lib/data";
 import { getCatalog } from "@/lib/server/catalog";
 import { ServiceIcon } from "@/components/service-icon";
+import { Badge, ButtonLink, Card, Section, SectionHeader, TrustLine, containerClass, signupPaths } from "@/components/ui";
 
 export const metadata: Metadata = {
-  title: "For pros",
+  title: "For businesses",
   description: `List your services and prices, get requests from customers nearby and send quotes. For tradespeople, cleaners, domestic workers, gardeners and every home-service business in ${site.city}.`,
 };
 
@@ -20,165 +20,198 @@ const features = [
   { icon: ListChecks, title: "Everything in one list", text: "New requests, quotes you've sent and jobs you're booked for, in one place. Mark jobs done when you finish." },
 ];
 
+const joining = [
+  "Sign up with your business, main service and how far you travel",
+  "Add your services and prices while we review your business",
+  "We get in touch to confirm your checks, then approve you",
+  "Start receiving requests and sending quotes",
+];
+
+const questions = [
+  {
+    q: "Does it cost anything to join?",
+    a: `No. Joining ${site.name} is free: create your account, add your services, and we'll review your business.`,
+  },
+  {
+    q: "What do I need to sign up?",
+    a: "Your business name, main service, area and mobile number. You can add your services and prices while we review your business.",
+  },
+  {
+    q: "How do customers pay me?",
+    a: "You agree on the price with the customer before any work starts, and they pay you directly once the work is done.",
+  },
+];
+
 export default async function ForProsPage() {
   const catalog = await getCatalog();
   return (
     <>
-      <section className="bg-ink text-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:py-24 lg:grid-cols-2">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-wider text-brand-500">{site.name} for pros</p>
-            <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
+      <section
+        aria-labelledby="for-pros-title"
+        className="bg-[radial-gradient(760px_520px_at_88%_18%,var(--color-brand-100),transparent_70%)] pb-16 pt-8 md:pb-24 md:pt-14"
+      >
+        <div className={`${containerClass()} grid items-center gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]`}>
+          <div className="min-w-0">
+            <p className="text-body-sm font-bold text-brand-700">{site.name} for businesses</p>
+            <h1 id="for-pros-title" className="heading-1 mt-2 max-w-[14em]">
               Spend your day on the work, not on admin.
             </h1>
-            <p className="mt-5 max-w-lg text-lg text-white/70">
+            <p className="lead mt-4 max-w-[34em] text-ink-soft">
               List your services and prices, get requests from {site.city} homeowners near you, and send quotes from
-              your phone. For tradespeople, cleaners, domestic workers, gardeners and every other home-service
-              business. Free to join.
+              your phone. For tradespeople, cleaners, domestic workers, gardeners and every other home-service business.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/signup" className="inline-flex items-center gap-2 rounded-full bg-brand-500 px-6 py-3 font-semibold hover:bg-brand-600">
-                List your business <ArrowRight className="size-4" />
-              </Link>
-              <Link href="/login" className="rounded-full px-6 py-3 font-semibold ring-1 ring-white/25 hover:bg-white/5">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <ButtonLink href={signupPaths.business.href} size="lg" icon={<ArrowRight aria-hidden />} data-testid="for-pros-signup">
+                {signupPaths.business.title}
+              </ButtonLink>
+              <ButtonLink href="/login" variant="secondary" size="lg">
                 Log in
-              </Link>
+              </ButtonLink>
             </div>
+            <TrustLine className="mt-5">Free to join. We check every business before it goes live.</TrustLine>
           </div>
-          <PhoneMock />
-        </div>
-      </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-20">
-        <h2 className="text-3xl font-semibold tracking-tight">Built for small businesses</h2>
-        <p className="mt-2 text-ink-soft">Made for the phone in your pocket, not a desk you never sit at.</p>
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map(({ icon: Icon, title, text }) => (
-            <div key={title} className="rounded-2xl border border-line p-6">
-              <span className="grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-600">
-                <Icon className="size-5" />
-              </span>
-              <h3 className="mt-4 font-semibold">{title}</h3>
-              <p className="mt-2 text-sm text-ink-soft">{text}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-6xl px-4 pb-20">
-        <h2 className="text-3xl font-semibold tracking-tight">For every home service</h2>
-        <p className="mt-2 text-ink-soft">If homeowners call someone for it, you can run it on {site.name}.</p>
-        <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-          {groups.map((g) => (
-            <div key={g.slug}>
-              <h3 className="font-semibold">{g.name}</h3>
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {servicesInGroup(catalog, g.slug).map((s) => (
-                  <li
-                    key={s.slug}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-canvas px-3 py-1.5 text-sm text-ink-soft"
+          <Card as="aside" panel padding="lg" aria-labelledby="joining-title">
+            <h2 id="joining-title" className="heading-3">
+              How joining works
+            </h2>
+            <ol className="mt-5 space-y-4">
+              {joining.map((step, i) => (
+                <li key={step} className="flex items-start gap-4">
+                  <span
+                    className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-600 text-lg font-extrabold text-white"
+                    aria-hidden
                   >
-                    <ServiceIcon icon={s.icon} className="size-4 text-brand-600" />
-                    {s.name}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+                    {i + 1}
+                  </span>
+                  <span className="pt-1.5">{step}</span>
+                </li>
+              ))}
+            </ol>
+          </Card>
         </div>
       </section>
 
-      <section className="bg-canvas">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 lg:grid-cols-2">
-          <div>
-            <BadgeCheck className="size-8 text-emerald-600" />
-            <h2 className="mt-4 text-3xl font-semibold tracking-tight">Checks customers can see</h2>
-            <p className="mt-3 text-ink-soft">
+      <Section tone="white" labelledBy="features-title">
+        <SectionHeader
+          id="features-title"
+          title="Built for small businesses"
+          intro="Made for the phone in your pocket, not a desk you never sit at."
+        />
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {features.map(({ icon: Icon, title, text }) => (
+            <Card as="li" key={title} tone="sand">
+              <span className="grid size-12 place-items-center rounded-full bg-white text-brand-700" aria-hidden>
+                <Icon className="size-6" />
+              </span>
+              <h3 className="heading-3 mt-4">{title}</h3>
+              <p className="mt-2 text-ink-soft">{text}</p>
+            </Card>
+          ))}
+        </ul>
+      </Section>
+
+      <Section tone="sand" labelledBy="checks-title">
+        <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+          <div className="min-w-0">
+            <h2 id="checks-title" className="heading-2">
+              Checks customers can see
+            </h2>
+            <p className="mt-4 text-lg text-ink-soft md:text-xl">
               Our team looks at every business before it goes live, and confirms your ID, plus your trade registration
               and insurance where your work needs them. Each check we confirm shows on your profile and on every quote
               you send.
             </p>
           </div>
-          <ol className="space-y-3">
-            {[
-              "Sign up with your business, main service and how far you travel",
-              "Add your services and prices while we review your business",
-              "We get in touch to confirm your checks, then approve you",
-              "Start receiving requests and sending quotes",
-            ].map((s, i) => (
-              <li key={s} className="flex items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-line">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-sm font-semibold text-white">{i + 1}</span>
-                {s}
+          <Card panel padding="lg">
+            <p className="font-bold">The checks that can show on your profile</p>
+            <ul className="mt-4 flex flex-wrap gap-2">
+              <li>
+                <Badge tone="leaf" icon={<IdCard aria-hidden />}>
+                  ID verified
+                </Badge>
               </li>
-            ))}
-          </ol>
+              <li>
+                <Badge tone="leaf" icon={<BadgeCheck aria-hidden />}>
+                  Licence checked
+                </Badge>
+              </li>
+              <li>
+                <Badge tone="leaf" icon={<ShieldCheck aria-hidden />}>
+                  Insured
+                </Badge>
+              </li>
+              <li>
+                <Badge tone="leaf" icon={<UserCheck aria-hidden />}>
+                  Background checked
+                </Badge>
+              </li>
+            </ul>
+            <p className="mt-4 text-body-sm text-ink-soft">Only the checks we&apos;ve confirmed are shown, and nothing we haven&apos;t.</p>
+          </Card>
         </div>
-      </section>
+      </Section>
 
-      <section id="join" className="scroll-mt-20 bg-brand-500">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 text-white lg:grid-cols-2">
-          <div>
-            <h2 className="text-3xl font-semibold tracking-tight">Be one of the first pros on {site.name} in {site.city}</h2>
-            <p className="mt-3 text-white/85">
-              From electricians and builders to domestic workers and nannies. Joining is free: create your account,
-              add your services, and we&apos;ll review your business.
+      <Section labelledBy="services-title">
+        <SectionHeader
+          id="services-title"
+          title="For every home service"
+          intro={`If homeowners call someone for it, you can run it on ${site.name}.`}
+        />
+        <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          {groups.map((g) => {
+            const list = servicesInGroup(catalog, g.slug);
+            if (!list.length) return null;
+            return (
+              <div key={g.slug} className="min-w-0">
+                <h3 className="heading-3">{g.name}</h3>
+                <ul className="mt-3 space-y-2">
+                  {list.map((s) => (
+                    <li key={s.slug} className="flex items-start gap-2.5 text-ink-soft">
+                      <ServiceIcon icon={s.icon} className="mt-1 size-5 shrink-0 text-brand-600" aria-hidden />
+                      {s.name}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      </Section>
+
+      <Section tone="white" labelledBy="questions-title">
+        <SectionHeader id="questions-title" title="Questions businesses ask" />
+        <dl className="grid gap-4 md:grid-cols-3">
+          {questions.map(({ q, a }) => (
+            <Card key={q}>
+              <dt className="heading-3">{q}</dt>
+              <dd className="mt-2 text-ink-soft">{a}</dd>
+            </Card>
+          ))}
+        </dl>
+      </Section>
+
+      <Section id="join" tone="ember" labelledBy="join-title">
+        <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-16">
+          <div className="min-w-0 max-w-[36em]">
+            <h2 id="join-title" className="heading-2">
+              Be one of the first businesses on {site.name} in {site.city}
+            </h2>
+            <p className="mt-3 text-lg md:text-xl">
+              From electricians and builders to domestic workers and nannies. Joining is free: create your account, add
+              your services, and we&apos;ll review your business.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3 lg:justify-end">
-            <Link
-              href="/signup"
-              className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 font-semibold text-brand-700 hover:bg-brand-50"
-            >
-              Create your business account <ArrowRight className="size-4" />
-            </Link>
-            <Link href="/login" className="rounded-full px-6 py-3 font-semibold ring-1 ring-white/40 hover:bg-white/10">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:flex-col">
+            <ButtonLink href={signupPaths.business.href} variant="on-dark" size="lg">
+              {signupPaths.business.title}
+            </ButtonLink>
+            <ButtonLink href="/login" variant="on-dark-outline" size="lg">
               Log in
-            </Link>
+            </ButtonLink>
           </div>
         </div>
-      </section>
+      </Section>
     </>
-  );
-}
-
-function PhoneMock() {
-  const jobs = [
-    { title: "Geyser leaking", where: "Rondebosch · 2.1 km", tag: "Emergency", tagClass: "bg-red-500/15 text-red-300" },
-    { title: "Blocked kitchen drain", where: "Observatory · 0.8 km", tag: "Today", tagClass: "bg-white/10 text-white/80" },
-    { title: "Low water pressure", where: "Claremont · 3.4 km", tag: "This week", tagClass: "bg-white/10 text-white/80" },
-  ];
-  return (
-    <div className="mx-auto w-full max-w-xs rounded-[2.5rem] bg-white/5 p-3 ring-1 ring-white/15" aria-hidden>
-      <div className="rounded-[2rem] bg-[#1b2232] p-5">
-        <div className="flex items-center justify-between text-xs text-white/50">
-          <span className="inline-flex items-center gap-1">
-            <Smartphone className="size-3.5" /> {site.name} Pro
-          </span>
-          <span>09:41</span>
-        </div>
-        <p className="mt-4 text-sm text-white/60">Good morning</p>
-        <p className="text-xl font-semibold">3 new requests near you</p>
-        <ul className="mt-4 space-y-2">
-          {jobs.map((j) => (
-            <li key={j.title} className="rounded-2xl bg-white/5 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold">{j.title}</p>
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${j.tagClass}`}>{j.tag}</span>
-              </div>
-              <p className="mt-1 inline-flex items-center gap-1 text-xs text-white/50">
-                <MapPin className="size-3" /> {j.where}
-              </p>
-              <div className="mt-2 flex gap-2">
-                <span className="flex-1 rounded-full bg-brand-500 py-1.5 text-center text-xs font-semibold">Send quote</span>
-                <span className="rounded-full px-3 py-1.5 text-xs text-white/60 ring-1 ring-white/15">Pass</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-4 rounded-2xl bg-emerald-500/15 p-3 text-xs text-emerald-200">
-          Quote accepted: <span className="font-semibold text-white">Blocked kitchen drain</span>
-        </div>
-      </div>
-    </div>
   );
 }

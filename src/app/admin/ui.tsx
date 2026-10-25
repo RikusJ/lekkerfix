@@ -1,11 +1,30 @@
 import type { ReactNode } from "react";
 import Form from "next/form";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Search } from "lucide-react";
-import { jobStatusLabels } from "@/lib/jobs";
-import type { BusinessStatus, JobStatus, QuoteStatus, Role } from "@/lib/types";
+import {
+  ArrowLeft,
+  Ban,
+  BadgeCheck,
+  CalendarCheck,
+  ChevronRight,
+  CircleMinus,
+  Eye,
+  EyeOff,
+  Hourglass,
+  House,
+  Search,
+  Send,
+  ShieldCheck,
+  Store,
+  Undo2,
+} from "lucide-react";
+import { Badge, ButtonLink, ChipLink, buttonClass, type BadgeTone } from "@/components/ui";
+import type { AccountKind, BusinessStatus, QuoteStatus, Role } from "@/lib/types";
 
-// Small pieces shared by the admin pages.
+// Small pieces shared by the admin pages. Statuses always show an icon and
+// words, never colour alone.
+
+export { JobStatusBadge } from "@/components/ui";
 
 export type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -13,94 +32,105 @@ export function one(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-function Badge({ children, className }: { children: ReactNode; className: string }) {
-  return (
-    <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${className}`}>
-      {children}
-    </span>
-  );
-}
+type Look = { tone: BadgeTone; icon: ReactNode; label: string };
 
 export const businessStatusLabels: Record<BusinessStatus, string> = {
-  pending: "Waiting",
+  pending: "Waiting for approval",
   approved: "Approved",
   suspended: "Suspended",
 };
 
-const businessStatusStyles: Record<BusinessStatus, string> = {
-  pending: "bg-amber-100 text-amber-900",
-  approved: "bg-emerald-100 text-emerald-800",
-  suspended: "bg-red-100 text-red-800",
+const businessLooks: Record<BusinessStatus, Omit<Look, "label">> = {
+  pending: { tone: "peach", icon: <Hourglass aria-hidden /> },
+  approved: { tone: "leaf", icon: <BadgeCheck aria-hidden /> },
+  suspended: { tone: "alarm", icon: <Ban aria-hidden /> },
 };
 
 export function BusinessStatusBadge({ status }: { status: BusinessStatus }) {
-  return <Badge className={businessStatusStyles[status]}>{businessStatusLabels[status]}</Badge>;
+  const { tone, icon } = businessLooks[status];
+  return (
+    <Badge tone={tone} icon={icon}>
+      {businessStatusLabels[status]}
+    </Badge>
+  );
 }
 
-const jobStatusStyles: Record<JobStatus, string> = {
-  open: "bg-sky-100 text-sky-900",
-  booked: "bg-emerald-100 text-emerald-800",
-  done: "bg-canvas text-ink ring-1 ring-line",
-  cancelled: "bg-red-100 text-red-800",
-};
-
-export function JobStatusBadge({ status }: { status: JobStatus }) {
-  return <Badge className={jobStatusStyles[status]}>{jobStatusLabels[status]}</Badge>;
-}
-
-const quoteStatusLabels: Record<QuoteStatus, string> = {
-  sent: "Sent",
-  accepted: "Booked",
-  declined: "Not chosen",
-  withdrawn: "Withdrawn",
-};
-
-const quoteStatusStyles: Record<QuoteStatus, string> = {
-  sent: "bg-sky-100 text-sky-900",
-  accepted: "bg-emerald-100 text-emerald-800",
-  declined: "bg-canvas text-ink-soft ring-1 ring-line",
-  withdrawn: "bg-canvas text-ink-soft ring-1 ring-line",
+const quoteLooks: Record<QuoteStatus, Look> = {
+  sent: { tone: "sand", icon: <Send aria-hidden />, label: "Sent" },
+  accepted: { tone: "leaf", icon: <CalendarCheck aria-hidden />, label: "Booked" },
+  declined: { tone: "oat", icon: <CircleMinus aria-hidden />, label: "Not chosen" },
+  withdrawn: { tone: "oat", icon: <Undo2 aria-hidden />, label: "Withdrawn" },
 };
 
 export function QuoteStatusBadge({ status }: { status: QuoteStatus }) {
-  return <Badge className={quoteStatusStyles[status]}>{quoteStatusLabels[status]}</Badge>;
+  const { tone, icon, label } = quoteLooks[status];
+  return (
+    <Badge tone={tone} icon={icon}>
+      {label}
+    </Badge>
+  );
 }
 
-export function RoleBadge({ role }: { role: Role }) {
-  return role === "admin" ? (
-    <Badge className="bg-violet-100 text-violet-800">Admin</Badge>
+// What kind of login an account is. Admins are business-kind accounts with
+// the admin role, so the role wins.
+export function AccountBadge({ role, kind }: { role: Role; kind: AccountKind }) {
+  if (role === "admin") {
+    return (
+      <Badge tone="outline" icon={<ShieldCheck aria-hidden />}>
+        Admin
+      </Badge>
+    );
+  }
+  return kind === "customer" ? (
+    <Badge tone="peach" icon={<House aria-hidden />}>
+      Customer
+    </Badge>
   ) : (
-    <Badge className="bg-canvas text-ink-soft ring-1 ring-line">User</Badge>
+    <Badge tone="sand" icon={<Store aria-hidden />}>
+      Business
+    </Badge>
   );
 }
 
 export function ActiveBadge({ active }: { active: boolean }) {
   return active ? (
-    <Badge className="bg-emerald-100 text-emerald-800">On the site</Badge>
+    <Badge tone="leaf" icon={<Eye aria-hidden />}>
+      On the site
+    </Badge>
   ) : (
-    <Badge className="bg-canvas text-ink-soft ring-1 ring-line">Hidden</Badge>
+    <Badge tone="oat" icon={<EyeOff aria-hidden />}>
+      Hidden
+    </Badge>
   );
 }
 
-// A row of filter links, such as All / Waiting / Approved.
-export function FilterTabs({ tabs }: { tabs: { href: string; label: string; count?: number; active: boolean }[] }) {
+// Filter links, such as All / Waiting for approval / Approved, each with
+// how many there are.
+export function FilterChips({
+  label,
+  chips,
+}: {
+  label: string;
+  chips: { href: string; label: string; count?: number; active: boolean }[];
+}) {
   return (
-    <nav aria-label="Filter" className="flex flex-wrap gap-2">
-      {tabs.map((tab) => (
-        <Link
-          key={tab.href}
-          href={tab.href}
-          aria-current={tab.active ? "page" : undefined}
-          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
-            tab.active ? "bg-ink text-white" : "bg-white text-ink ring-1 ring-line hover:ring-ink/30"
-          }`}
-        >
-          {tab.label}
-          {tab.count !== undefined && (
-            <span className={tab.active ? "text-white/70" : "text-ink-soft"}>{tab.count}</span>
-          )}
-        </Link>
-      ))}
+    <nav aria-label={label}>
+      <ul className="flex flex-wrap gap-2">
+        {chips.map((chip) => (
+          <li key={chip.href}>
+            <ChipLink href={chip.href} selected={chip.active}>
+              {chip.label}
+              {chip.count !== undefined && (
+                <span
+                  className={`price rounded-badge px-2 text-badge font-bold ${chip.active ? "bg-white" : "bg-sand"}`}
+                >
+                  {chip.count}
+                </span>
+              )}
+            </ChipLink>
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }
@@ -110,70 +140,92 @@ export function FilterTabs({ tabs }: { tabs: { href: string; label: string; coun
 export function SearchBox({
   action,
   q,
+  label,
   placeholder,
   keep = {},
 }: {
   action: string;
   q: string;
+  label: string;
   placeholder: string;
   keep?: Record<string, string>;
 }) {
   return (
-    <Form action={action} className="flex w-full gap-2 sm:w-auto" role="search">
+    <Form action={action} role="search" className="w-full max-w-xl">
       {Object.entries(keep).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <label className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
-        <span className="sr-only">Search</span>
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-soft" />
-        <input
-          name="q"
-          type="search"
-          defaultValue={q}
-          placeholder={placeholder}
-          className="w-full rounded-full border border-line bg-white py-2 pr-4 pl-10 text-base outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 sm:text-sm"
-        />
+      <label htmlFor="admin-search" className="label">
+        {label}
       </label>
-      <button
-        type="submit"
-        className="shrink-0 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-ink/85"
-      >
-        Search
-      </button>
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-ink-soft"
+            aria-hidden
+          />
+          <input
+            id="admin-search"
+            name="q"
+            type="search"
+            defaultValue={q}
+            placeholder={placeholder}
+            className="input pl-11"
+          />
+        </div>
+        <button type="submit" className={buttonClass({ variant: "secondary", className: "shrink-0" })}>
+          Search
+        </button>
+      </div>
     </Form>
   );
 }
 
-// A one-line confirmation after something was added or deleted.
-export function Notice({ children }: { children: ReactNode }) {
+// The filters, the search box and, while searching, what was searched for.
+export function ListTools({
+  filters,
+  search,
+  q,
+  clearHref,
+  found,
+}: {
+  filters?: ReactNode;
+  search: ReactNode;
+  q: string;
+  clearHref: string;
+  found: number;
+}) {
   return (
-    <p role="status" className="mb-6 flex items-start gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-      <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-      <span className="min-w-0">{children}</span>
-    </p>
+    <div className="mb-6 space-y-5">
+      {filters}
+      {search}
+      {q && (
+        <p className="flex flex-wrap items-center gap-x-2 text-ink-soft" role="status">
+          <span className="[overflow-wrap:anywhere]">
+            {found} {found === 1 ? "result" : "results"} for &ldquo;{q}&rdquo;.
+          </span>
+          <ButtonLink href={clearHref} variant="tertiary" className="-ml-1">
+            Clear search
+          </ButtonLink>
+        </p>
+      )}
+    </div>
   );
 }
 
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link
-      href={href}
-      className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink"
-    >
-      <ArrowLeft className="size-4" /> {children}
-    </Link>
+    <ButtonLink href={href} variant="tertiary" iconStart={<ArrowLeft aria-hidden />} className="mb-3 -ml-3">
+      {children}
+    </ButtonLink>
   );
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-2xl bg-canvas px-4 py-6 text-center text-sm text-ink-soft">{children}</p>;
-}
-
-// "Showing the newest 200 of 512."
+// "Showing the newest 200 of 512 businesses."
 export function ListFooter({ shown, matching, what }: { shown: number; matching: number; what: string }) {
   if (matching <= shown) return null;
   return (
-    <p className="mt-3 text-center text-sm text-ink-soft">
+    <p className="mt-4 text-center text-ink-soft">
       Showing the newest {shown} of {matching} {what}. Search to find older ones.
     </p>
   );
@@ -183,32 +235,86 @@ export function ListFooter({ shown, matching, what }: { shown: number; matching:
 export function Detail({ label, children, wide = false }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
     <div className={`min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
-      <dt className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{label}</dt>
-      <dd className="mt-1 [overflow-wrap:anywhere]">{children}</dd>
+      <dt className="text-badge font-bold text-ink-soft">{label}</dt>
+      <dd className="mt-0.5 [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }
 
-// A white card holding a list whose rows run edge to edge.
-export function ListPanel({ title, action, children }: { title?: ReactNode; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="overflow-hidden rounded-3xl bg-white ring-1 ring-line">
-      {title && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-4 sm:px-5">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          {action}
-        </div>
-      )}
-      {children}
-    </section>
-  );
+// A link inside a details list or a row, padded to a 44px target.
+export const linkClass = "link inline-flex min-h-11 items-center [overflow-wrap:anywhere]";
+
+export function Missing() {
+  return <span className="text-ink-soft">Not given</span>;
 }
 
-export function PanelTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+// A section heading inside a panel, with an optional action on the right.
+export function PanelTitle({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-lg font-semibold">{children}</h2>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <h2 id={id} className="heading-3">
+        {children}
+      </h2>
       {action}
     </div>
   );
 }
+
+// --- Lists that are tables on a wide screen ------------------------------------
+
+// A list that reads like a table on a laptop (column headings over one row
+// per item, in one white panel) and becomes a stack of cards on a phone or
+// tablet, so nothing scrolls sideways. `cols` is the rows' grid template;
+// each row lays its cells out with the same one.
+export function RowList({
+  label,
+  columns,
+  cols = "",
+  links = true,
+  children,
+}: {
+  label: string;
+  columns?: string[];
+  cols?: string;
+  links?: boolean; // rows are links, with a chevron
+  children: ReactNode;
+}) {
+  return (
+    <div className="xl:overflow-hidden xl:rounded-card xl:border xl:border-line xl:bg-white xl:shadow-card">
+      {columns && (
+        <div
+          aria-hidden
+          className={`hidden gap-4 border-b border-line bg-sand px-5 py-2.5 text-badge font-bold text-ink-soft xl:grid ${cols} ${links ? "pr-[3.75rem]" : ""}`}
+        >
+          {columns.map((column) => (
+            <span key={column}>{column}</span>
+          ))}
+        </div>
+      )}
+      <ul aria-label={label} className="grid grid-cols-1 gap-3 xl:gap-0 xl:divide-y xl:divide-line">
+        {children}
+      </ul>
+    </div>
+  );
+}
+
+// One row that opens something: a card with a 2px edge and a chevron on a
+// phone, a table row with a hover wash on a laptop.
+export function RowLink({ href, cols, children }: { href: string; cols: string; children: ReactNode }) {
+  return (
+    <li className="min-w-0">
+      <Link
+        href={href}
+        className="flex items-center gap-3 rounded-card border-2 border-control bg-white p-4 text-ink transition hover:border-ink hover:shadow-panel sm:gap-4 sm:px-5 xl:rounded-none xl:border-0 xl:py-4 xl:hover:bg-brand-50 xl:hover:shadow-none xl:focus-visible:-outline-offset-3"
+      >
+        <div className={`grid min-w-0 flex-1 grid-cols-1 gap-2 xl:items-center xl:gap-4 ${cols}`}>{children}</div>
+        <ChevronRight className="size-6 shrink-0 text-ink" strokeWidth={2.5} aria-hidden />
+      </Link>
+    </li>
+  );
+}
+
+// One row with its own buttons: a static card on a phone, a table row on a
+// laptop.
+export const rowStaticClass =
+  "min-w-0 rounded-card border border-line bg-white p-4 shadow-card sm:px-5 xl:rounded-none xl:border-0 xl:py-4 xl:shadow-none xl:not-first:border-t";

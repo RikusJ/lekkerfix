@@ -27,6 +27,11 @@ type Props = {
   className?: string;
   inputClassName?: string;
   autoFocus?: boolean;
+  showLabel?: boolean;
+  optional?: boolean;
+  hint?: ReactNode;
+  invalid?: boolean;
+  describedBy?: string;
 };
 
 const SEARCH_KEY = "search";
@@ -92,12 +97,17 @@ export function ServiceSearch({
   onChange,
   onSubmit,
   submitOnPick,
-  placeholder = "What do you need? e.g. leaking tap, maid, gate motor",
+  placeholder = "For example: leaking tap",
   id,
-  label = "What do you need?",
+  label = "What do you need help with?",
   className,
   inputClassName,
   autoFocus,
+  showLabel,
+  optional,
+  hint,
+  invalid,
+  describedBy,
 }: Props) {
   const catalog = useCatalog();
   const query = value.q.trim();
@@ -163,6 +173,11 @@ export function ServiceSearch({
       inputClassName={inputClassName}
       autoFocus={autoFocus}
       enterKeyHint="search"
+      showLabel={showLabel}
+      optional={optional}
+      hint={hint}
+      invalid={invalid}
+      describedBy={describedBy}
     />
   );
 }

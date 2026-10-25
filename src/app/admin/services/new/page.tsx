@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Panel } from "@/components/dashboard-shell";
+import { DashboardHeading, Panel } from "@/components/dashboard-shell";
 import { getAllServices } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
 import { BackLink } from "../../ui";
@@ -15,8 +15,11 @@ export default async function NewServicePage() {
 
   return (
     <>
-      <BackLink href="/admin/services">All services</BackLink>
-      <h1 className="mb-6 text-2xl font-semibold tracking-tight sm:text-3xl">Add a service</h1>
+      <BackLink href="/admin/services">Back to all services</BackLink>
+      <DashboardHeading
+        title="Add a service"
+        subtitle="A new kind of work that businesses can offer and customers can search for."
+      />
       <Panel>
         <ServiceForm nextPosition={nextPosition} />
       </Panel>

@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import { router } from "expo-router";
-import { MapPin, Route, Siren } from "lucide-react-native";
+import { MapPin } from "lucide-react-native";
 import { getService } from "@shared/data";
 import { formatDate } from "@shared/jobs";
 import { businessPrice } from "@shared/prices";
@@ -11,8 +11,9 @@ import { proHref } from "@/lib/routes";
 import { colors } from "@/lib/theme";
 import { IconLine } from "./parts";
 
+// Mid-sentence: "Rondebosch, under 1 km away".
 export function formatKm(km: number) {
-  if (km < 1) return "Under 1 km";
+  if (km < 1) return "under 1 km";
   return `${km < 10 ? km.toFixed(1).replace(/\.0$/, "") : Math.round(km)} km`;
 }
 
@@ -21,17 +22,14 @@ export function sinceText(joined: string) {
   return formatDate(joined).split(" ").slice(1).join(" ");
 }
 
-// "8 years experience · On LekkerFix since Oct 2026"
-export function experienceLine(business: Pick<Business, "yearsExperience" | "joined">) {
-  const parts = [];
-  if (business.yearsExperience) {
-    parts.push(`${business.yearsExperience} ${business.yearsExperience === 1 ? "year" : "years"} experience`);
-  }
-  parts.push(`On LekkerFix since ${sinceText(business.joined)}`);
-  return parts.join(" · ");
+// "8 years experience"
+export function yearsText(years: number) {
+  return `${years} ${years === 1 ? "year" : "years"} experience`;
 }
 
-// A business in a list, like the website's <ProCard>. Opens its profile.
+// A business in a list, like the website's <ProCard>: the trade, the name,
+// where they are, the checks we've confirmed and the price. The whole card
+// opens their profile ("See their profile ›").
 export function ProCard({ business, km }: { business: Business; km?: number }) {
   const catalog = useCatalog();
   const service = getService(catalog, business.service);
@@ -40,12 +38,13 @@ export function ProCard({ business, km }: { business: Business; km?: number }) {
     .map((slug) => getService(catalog, slug)?.name)
     .filter(Boolean);
   const price = businessPrice(business);
+  const where = km !== undefined ? `${business.base}, ${formatKm(km)} away` : `Based in ${business.base}`;
 
   return (
     <Card
       onPress={() => router.push(proHref(business.slug))}
       chevron={false}
-      accessibilityLabel={`${business.name}, ${service?.pro ?? "pro"}, ${price.amount}`}
+      accessibilityLabel={[business.name, service?.pro, where, `${price.amount}${price.note ? ` ${price.note}` : ""}`].filter(Boolean).join(". ")}
       accessibilityHint="Opens their profile"
       testID={`pro-${business.slug}`}
     >
@@ -54,31 +53,25 @@ export function ProCard({ business, km }: { business: Business; km?: number }) {
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
           <View style={{ gap: 2 }}>
             {service ? (
-              <Text size="sm" weight="medium" color="brand600">
+              <Text weight="bold" color="brand700">
                 {service.pro}
                 {also.length > 0 ? (
-                  <Text size="sm" color="inkSoft">
+                  <Text weight="normal" color="inkSoft">
                     {` · Also ${also.join(", ")}`}
                   </Text>
                 ) : null}
               </Text>
             ) : null}
-            <Text size="lg" weight="semibold">
+            <Text size="xl" weight="bold">
               {business.name}
             </Text>
+            <Text color="inkSoft">
+              {business.contactName}
+              {business.yearsExperience ? ` · ${yearsText(business.yearsExperience)}` : ""}
+            </Text>
           </View>
-          {business.emergency ? (
-            <Badge tone="danger" icon={Siren}>
-              Emergency call-outs
-            </Badge>
-          ) : null}
-          <Text size="sm" color="inkSoft">
-            {business.contactName} · {experienceLine(business)}
-          </Text>
-          <IconLine icon={MapPin}>
-            {km !== undefined ? `${business.base}, ${formatKm(km)} away` : `Based in ${business.base}`}
-          </IconLine>
-          <IconLine icon={Route}>Travels up to {business.radiusKm} km</IconLine>
+          {business.emergency ? <Badge tone="emergency">Emergency call-outs</Badge> : null}
+          <IconLine icon={MapPin}>{where}</IconLine>
           <VerifiedBadges business={business} compact />
         </View>
       </View>
@@ -89,23 +82,21 @@ export function ProCard({ business, km }: { business: Business; km?: number }) {
           borderTopWidth: 1,
           borderTopColor: colors.line,
           flexDirection: "row",
+          flexWrap: "wrap",
           alignItems: "flex-end",
           justifyContent: "space-between",
-          gap: 12,
+          columnGap: 12,
+          rowGap: 4,
         }}
       >
         <View style={{ flexShrink: 1 }}>
-          <Text size="xl" weight="semibold">
+          <Text size="xl" weight="bold" tabular>
             {price.amount}
           </Text>
-          {price.note ? (
-            <Text size="xs" color="inkSoft">
-              {price.note}
-            </Text>
-          ) : null}
+          {price.note ? <Text color="inkSoft">{price.note}</Text> : null}
         </View>
-        <Text size="sm" weight="medium" color="brand600">
-          View profile
+        <Text weight="bold" color="brand700">
+          See their profile ›
         </Text>
       </View>
     </Card>

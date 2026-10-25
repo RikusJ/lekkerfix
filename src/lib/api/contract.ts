@@ -6,12 +6,15 @@
 //   (again), 403 when the account may not do this, 404 when it doesn't exist
 //   or isn't theirs, 409 when it is no longer possible (a request closed, a
 //   quote already answered), 503 when Supabase isn't set up yet.
-// - Business endpoints need `Authorization: Bearer <Supabase access token>`.
+// - Signed-in endpoints need `Authorization: Bearer <Supabase access token>`.
 //   The app signs in with supabase-js and the publishable key, and sends its
-//   current access token.
-// - Customers don't have accounts: a request's id is its private link, the
-//   same as /jobs/[id] on the website. The app keeps the ids of requests made
-//   on the phone. Businesses see a request as a Lead with an id of its own.
+//   current access token. Business endpoints answer 403 for a customer
+//   account, customer endpoints (/me/requests, PATCH /me) for a business or
+//   admin account.
+// - Customer accounts are optional: a request's id is its private link, the
+//   same as /jobs/[id] on the website, whether or not it is saved to an
+//   account. The app keeps the ids of requests made on the phone.
+//   Businesses see a request as a Lead with an id of its own.
 // - Sending a request or signing up too often answers 429.
 
 import type {
@@ -23,6 +26,7 @@ import type {
   OwnListing,
   PriceType,
   QuoteType,
+  RequestListItem,
 } from "../types";
 
 export type ApiError = {
@@ -38,9 +42,12 @@ export type Ok = { ok: true };
 // GET /api/v1/catalog -> Catalog
 export type CatalogResponse = Catalog;
 
-// --- Customer requests (no account; the id is the private link) -----------------
+// --- Customer requests (no account needed; the id is the private link) -----------
 
 // POST /api/v1/requests -> 201 CreatedRequest (429 after too many)
+//   Send `Authorization: Bearer <token>` of a signed-in customer to save the
+//   request to their account too. Without one, or with an expired one or a
+//   business's, it is sent as a guest, as before.
 export type RequestInput = {
   service: string; // category slug
   listing?: string; // listing id, when booking a listed service
@@ -92,9 +99,23 @@ export type BusinessInput = {
   emergency?: boolean;
 };
 
-// POST /api/v1/signup -> 201 SignupResult (429 after too many)
-// Creates the login and the (pending) business together, like /signup.
+// POST /api/v1/signup -> 201 SignupResult (409 when the email has an account, 429 after too many)
+// Creates the login and the (pending) business together, like /signup/business.
 export type SignupInput = BusinessInput & { email: string; password: string };
+
+// POST /api/v1/signup/customer -> 201 SignupResult (400 fields, 409 when the email has an account, 429 after too many)
+// Creates a customer account, like /signup/customer. The sign-up limit is
+// shared with businesses.
+export type CustomerSignupInput = {
+  name: string;
+  phone: string;
+  email: string;
+  password: string;
+  // Ids of requests made on this phone, saved to the new account (even
+  // before the email is confirmed). At most 50 (400 otherwise); anything
+  // that isn't a request id is ignored.
+  claim?: string[];
+};
 export type SignupResult = {
   email: string;
   // Present when the account can be used straight away; null when Supabase
@@ -103,11 +124,40 @@ export type SignupResult = {
 };
 
 // GET /api/v1/me -> MeResponse
+// account.kind is "customer" or "business" (admins too); account.customer
+// holds a customer's saved details, null for everyone else.
 export type MeResponse = { account: Account };
 
+// PATCH /api/v1/me CustomerDetailsInput -> MeResponse (customer accounts only; 403 otherwise)
+// Changes a customer's saved details, like /account. Fields left out keep
+// their values; an empty address or locationLabel clears it. A place sent
+// without coordinates is looked up from its name.
+export type CustomerDetailsInput = {
+  name?: string;
+  phone?: string;
+  address?: string;
+  locationLabel?: string;
+  locationLat?: number | null;
+  locationLng?: number | null;
+};
+
 // DELETE /api/v1/me -> Ok
-// Deletes the login with its business, services and quotes. Admin accounts
-// can't be deleted this way (403).
+// Deletes the login with its business, services and quotes. A customer's
+// requests stay without an account, still opened by their ids; the ones not
+// booked yet are cancelled. Admin accounts can't be deleted this way (403).
+
+// --- The signed-in customer ------------------------------------------------------
+
+// GET /api/v1/me/requests -> MyRequestsResponse (403 for business and admin accounts)
+// The requests saved to the account, newest first (at most 100).
+export type MyRequestsResponse = { requests: RequestListItem[] };
+
+// POST /api/v1/me/requests/claim ClaimRequestsInput -> ClaimRequestsResponse (403 for business and admin accounts)
+// Saves requests the customer has the ids of to their account, and answers
+// with the account's list. Ones already in an account, or that don't exist,
+// are skipped without saying so. At most 50 ids (400 otherwise).
+export type ClaimRequestsInput = { ids: string[] };
+export type ClaimRequestsResponse = MyRequestsResponse & { added: number };
 
 // --- The signed-in business ----------------------------------------------------
 

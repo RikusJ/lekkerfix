@@ -277,6 +277,14 @@ export async function setRole(_: FormState, form: FormData): Promise<FormState> 
   if (id === me.id) return { error: "You can't change your own role." };
 
   const db = await createUserClient();
+  // A customer login never reaches the admin area.
+  if (role === "admin") {
+    const { data: profile, error: readError } = await db.from("profiles").select("account_type").eq("id", id).maybeSingle();
+    if (readError) return failed("Couldn't load the account", readError);
+    if (profile?.account_type === "customer") {
+      return { error: "Customer accounts can't be made admins. Use a separate email for the admin account." };
+    }
+  }
   const { data, error } = await db.from("profiles").update({ role }).eq("id", id).select("id");
   if (error) return failed("Couldn't change the role", error);
   if (!data?.length) return { error: "That account no longer exists." };

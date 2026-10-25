@@ -6,12 +6,13 @@ import { locationFromText } from "@/lib/places";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { Urgency, VisitFrequency } from "@/lib/types";
 import { getCatalog } from "./catalog";
+import { rememberRequestDetails } from "./customers";
 import { bookableListing, createJob, isUuid, type NewJob } from "./jobs";
 import { TOO_MANY_REQUESTS, overLimit } from "./rate-limit";
 
 // A customer's new request, from the website's form or the app. Everything
 // is checked again here: both run on the customer's device, so none of it
-// can be trusted as is.
+// can be trusted as is. Nobody needs an account to send one.
 
 const MAX_PHOTOS = 6;
 const MAX_PHOTO_CHARS = 400_000;
@@ -47,7 +48,10 @@ function isDay(value: string) {
 // the app's API answers with.
 export type CreateRequestResult = { id: string } | { error: string; status: 400 | 429 | 500 | 503 };
 
-export async function createRequest(input: RequestInput): Promise<CreateRequestResult> {
+// `customerId` saves the request to a signed-in customer's account too
+// (customerIdOf in ./auth gives it, or null for everyone else). The limits
+// are the same either way.
+export async function createRequest(input: RequestInput, customerId: string | null = null): Promise<CreateRequestResult> {
   const invalid = (error: string) => ({ error, status: 400 as const });
   if (!isSupabaseConfigured()) {
     return { error: "Requests can't be sent yet: Supabase still needs to be connected (see README.md).", status: 503 };
@@ -148,7 +152,12 @@ export async function createRequest(input: RequestInput): Promise<CreateRequestR
       phone,
       photos,
       clientKey: key || null,
+      customerId,
     });
+    if (customerId) {
+      // Nice to have, so never a reason to fail the request.
+      await rememberRequestDetails(customerId, { phone, address, location }).catch((error) => console.error(error));
+    }
     return { id };
   } catch (error) {
     console.error(error);

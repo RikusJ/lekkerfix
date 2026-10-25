@@ -1,28 +1,26 @@
 // A business's profile, like the website's /pros/[slug]: who they are,
 // the checks we've confirmed, their services and prices, and where they
-// work. Book a listed service, or ask them for a quote.
+// work. Book a listed service, or ask them for a quote (the footer button).
 import { View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { Briefcase, CalendarCheck, Languages, MapPin, Route, SearchX, Siren, type LucideIcon } from "lucide-react-native";
+import { Briefcase, CalendarCheck, Languages, MapPin, Route, SearchX } from "lucide-react-native";
 import { getBusiness, getService, listingsOf } from "@shared/data";
 import { placesWithin } from "@shared/places";
 import { businessPrice, listingPrice } from "@shared/prices";
 import type { Business, Service } from "@shared/types";
-import { sinceText } from "@/components/customer/pro-card";
-import { IconLine, useCatalogGate, usePullToRefresh } from "@/components/customer/parts";
-import { Avatar, Badge, Button, EmptyState, Heading, Screen, ServiceIcon, Text, VerifiedBadges } from "@/components/ui";
+import { sinceText, yearsText } from "@/components/customer/pro-card";
+import { IconLine, firstName, useCatalogGate, usePullToRefresh } from "@/components/customer/parts";
+import { Avatar, Badge, Button, Card, EmptyState, Heading, Screen, Text, VerifiedBadges } from "@/components/ui";
 import { useCatalog, useCatalogState } from "@/lib/catalog";
 import { findHref, param, requestHref } from "@/lib/routes";
-import { colors, radii } from "@/lib/theme";
+import { colors } from "@/lib/theme";
 
-const MAX_AREAS = 12;
-
-function firstName(name: string) {
-  return name.trim().split(/\s+/)[0] ?? name;
-}
+// Suburbs named before "and N more".
+const MAX_AREAS = 8;
 
 function ctaLabel(business: Business, service: Service) {
-  return service.booking === "visit" ? `Book ${firstName(business.contactName)}` : "Request a quote";
+  const first = firstName(business.contactName);
+  return service.booking === "visit" ? `Book ${first}` : `Get a quote from ${first}`;
 }
 
 export default function ProScreen() {
@@ -45,13 +43,22 @@ export default function ProScreen() {
 
   if (!business || !service) {
     return (
-      <Screen background="canvas" {...pull}>
+      <Screen {...pull}>
         <Stack.Screen options={{ title: "Pro not found" }} />
         <EmptyState
           icon={SearchX}
           title="We couldn't find this pro"
-          message="They may no longer be listed on LekkerFix. Find another pro, or ask for quotes from everyone nearby."
-          action={<Button onPress={() => router.replace(findHref())}>Find a pro</Button>}
+          message="They may no longer be listed on LekkerFix. Find another pro, or ask for help and businesses nearby will reply."
+          action={
+            <View style={{ gap: 8, alignItems: "center" }}>
+              <Button size="lg" onPress={() => router.replace(findHref())}>
+                Find a pro
+              </Button>
+              <Button variant="secondary" onPress={() => router.replace(requestHref())}>
+                Ask for help
+              </Button>
+            </View>
+          }
         />
       </Screen>
     );
@@ -61,40 +68,22 @@ export default function ProScreen() {
   const listings = listingsOf(catalog, business);
   const { lat, lng } = business;
   const nearby = lat !== null && lng !== null ? placesWithin({ lat, lng }, business.radiusKm).filter((p) => p.name !== business.base) : [];
-  const areas = nearby.slice(0, MAX_AREAS);
+  const areas = nearby.slice(0, MAX_AREAS).map((p) => p.name);
+  const more = nearby.length - areas.length;
   const price = businessPrice(business);
   const first = firstName(business.contactName);
 
   const footer = (
     <>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text size="lg" weight="semibold">
-            {price.amount}
-          </Text>
-          {price.note ? (
-            <Text size="xs" color="inkSoft" numberOfLines={1}>
-              {price.note}
-            </Text>
-          ) : null}
-        </View>
-        <Button variant="brand" onPress={() => router.push(requestHref({ service: service.slug, pro: business.slug }))} testID="pro-cta">
-          {ctaLabel(business, service)}
-        </Button>
-      </View>
-      {business.emergency ? (
-        <Button
-          variant="secondary"
-          icon={Siren}
-          fullWidth
-          size="sm"
-          onPress={() => router.push(requestHref({ service: service.slug, pro: business.slug, urgency: "emergency" }))}
-          testID="pro-emergency"
-          style={{ borderColor: colors.red200 }}
-        >
-          Emergency call-out
-        </Button>
-      ) : null}
+      <Text color="inkSoft" accessibilityLabel={`Price: ${price.amount}${price.note ? `, ${price.note}` : ""}`}>
+        <Text size="lg" weight="bold" tabular>
+          {price.amount}
+        </Text>
+        {price.note ? ` ${price.note}` : ""}
+      </Text>
+      <Button size="lg" fullWidth onPress={() => router.push(requestHref({ service: service.slug, pro: business.slug }))} testID="pro-cta">
+        {ctaLabel(business, service)}
+      </Button>
     </>
   );
 
@@ -102,166 +91,123 @@ export default function ProScreen() {
     <Screen footer={footer} gap={28} {...pull} testID="pro">
       <Stack.Screen options={{ title: business.name }} />
 
-      <View style={{ gap: 16 }}>
-        <Avatar name={business.name} color={business.color} size={80} />
-        <View style={{ gap: 6 }}>
-          <Text size="sm" weight="medium" color="brand600">
-            {service.pro}
-          </Text>
-          <Text size="3xl" weight="semibold" tracking="tight" accessibilityRole="header">
-            {business.name}
-          </Text>
-          <Text color="inkSoft">
-            {business.contactName} · based in {business.base}
-          </Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 2 }}>
-            <Badge>New on LekkerFix</Badge>
-            {business.emergency ? (
-              <Badge tone="danger" icon={Siren}>
-                Emergency call-outs
-              </Badge>
-            ) : null}
+      <View style={{ gap: 14 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+          <Avatar name={business.name} color={business.color} size={72} />
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text weight="bold" color="brand700">
+              {service.pro}
+            </Text>
+            <Text size="2xl" weight="bold" tracking="tight" accessibilityRole="header">
+              {business.name}
+            </Text>
           </View>
         </View>
-      </View>
-
-      <View style={{ gap: 14 }}>
-        <View accessibilityLabel="Services" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {offered.map((s, i) => (
-            <View
-              key={s.slug}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: radii.full,
-                borderWidth: i === 0 ? 1 : 0,
-                borderColor: colors.brand200,
-                backgroundColor: i === 0 ? colors.brand50 : colors.canvas,
-              }}
-            >
-              <ServiceIcon icon={s.icon} size={16} color={i === 0 ? colors.brand700 : colors.ink} />
-              <Text size="sm" weight="medium" style={{ color: i === 0 ? colors.brand700 : colors.ink }}>
-                {s.name}
-              </Text>
-            </View>
-          ))}
-        </View>
-        {business.languages.length > 0 ? <IconLine icon={Languages}>Speaks {business.languages.join(", ")}</IconLine> : null}
+        <Text color="inkSoft">
+          {business.contactName} · based in {business.base}
+        </Text>
         <VerifiedBadges business={business} />
-      </View>
-
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <Stat icon={CalendarCheck} label="On LekkerFix since" value={sinceText(business.joined)} />
-        {business.yearsExperience ? (
-          <Stat icon={Briefcase} label="Experience" value={`${business.yearsExperience} ${business.yearsExperience === 1 ? "year" : "years"}`} />
+        {business.emergency ? (
+          <View style={{ gap: 8 }}>
+            <Badge tone="emergency">Emergency call-outs</Badge>
+            <Button
+              variant="emergency"
+              fullWidth
+              onPress={() => router.push(requestHref({ service: service.slug, pro: business.slug, urgency: "emergency" }))}
+              accessibilityHint={`Asks ${first} for urgent help`}
+              testID="pro-emergency"
+            >
+              Emergency? Ask {first} now
+            </Button>
+          </View>
         ) : null}
-        <Stat icon={Route} label="Travel radius" value={`${business.radiusKm} km`} />
       </View>
 
-      {business.bio ? (
-        <View style={{ gap: 6 }}>
-          <Heading size="xl">About</Heading>
-          <Text color="inkSoft">{business.bio}</Text>
+      <Card style={{ gap: 10 }} testID="pro-facts">
+        <IconLine icon={CalendarCheck}>On LekkerFix since {sinceText(business.joined)}</IconLine>
+        {business.yearsExperience ? <IconLine icon={Briefcase}>{yearsText(business.yearsExperience)}</IconLine> : null}
+        <IconLine icon={Route}>Travels up to {business.radiusKm} km</IconLine>
+        {business.languages.length > 0 ? <IconLine icon={Languages}>Speaks {business.languages.join(", ")}</IconLine> : null}
+      </Card>
+
+      {offered.length > 1 ? (
+        <View style={{ gap: 10 }}>
+          <Heading size="xl">What they do</Heading>
+          <View accessibilityRole="list" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {offered.map((s, i) => (
+              <Badge key={s.slug} tone={i === 0 ? "brand" : "neutral"}>
+                {s.name}
+              </Badge>
+            ))}
+          </View>
         </View>
       ) : null}
 
-      <View style={{ gap: 8 }}>
+      {business.bio ? (
+        <View style={{ gap: 8 }}>
+          <Heading size="xl">About</Heading>
+          <Text>{business.bio}</Text>
+        </View>
+      ) : null}
+
+      <View style={{ gap: 10 }}>
         <Heading size="xl">Services and prices</Heading>
         {listings.length ? (
           <>
-            <Text size="sm" color="inkSoft">
-              Book one of these, or ask for a quote for anything else.
-            </Text>
-            <View style={{ marginTop: 6, borderRadius: radii["2xl"], borderWidth: 1, borderColor: colors.line }}>
+            <Text color="inkSoft">Book one of these, or ask for a quote for anything else.</Text>
+            <Card padded={false}>
               {listings.map((l, i) => {
                 const listingService = getService(catalog, l.service);
                 const details = [offered.length > 1 ? listingService?.name : undefined, l.duration].filter(Boolean);
+                const quote = l.priceType === "quote";
                 return (
                   <View key={l.id} style={{ gap: 10, padding: 16, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }} testID={`listing-${l.id}`}>
                     <View style={{ gap: 2 }}>
-                      <Text weight="medium">{l.name}</Text>
-                      {details.length > 0 ? (
-                        <Text size="sm" color="inkSoft">
-                          {details.join(" · ")}
-                        </Text>
-                      ) : null}
-                      {l.description ? (
-                        <Text size="sm" color="inkSoft" style={{ marginTop: 2 }}>
-                          {l.description}
-                        </Text>
-                      ) : null}
+                      <Text size="lg" weight="bold">
+                        {l.name}
+                      </Text>
+                      {details.length > 0 ? <Text color="inkSoft">{details.join(" · ")}</Text> : null}
+                      {l.description ? <Text color="inkSoft">{l.description}</Text> : null}
                     </View>
-                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-                      <Text weight="semibold">{listingPrice(l)}</Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 16, rowGap: 8 }}>
+                      <Text size="lg" weight="bold" tabular>
+                        {listingPrice(l)}
+                      </Text>
                       <Button
                         size="sm"
+                        variant="secondary"
                         onPress={() => router.push(requestHref({ service: l.service, listing: l.id, pro: business.slug }))}
-                        accessibilityLabel={`${l.priceType === "quote" ? "Ask for a quote for" : "Book"} ${l.name}`}
+                        accessibilityLabel={`${quote ? "Get a quote for" : "Book"} ${l.name}`}
                         testID={`listing-${l.id}-book`}
                       >
-                        {l.priceType === "quote" ? "Ask for a quote" : "Book"}
+                        {quote ? "Get a quote" : "Book"}
                       </Button>
                     </View>
                   </View>
                 );
               })}
-            </View>
+            </Card>
           </>
         ) : (
-          <View style={{ borderRadius: radii["2xl"], backgroundColor: colors.canvas, padding: 16 }}>
-            <Text size="sm" color="inkSoft">
-              {business.name} hasn&apos;t listed prices yet. Ask for a quote and they&apos;ll send you one.
+          <Card tone="sand">
+            <Text>
+              {business.name} hasn&apos;t listed prices yet. Ask for a quote and {first} will send you one.
             </Text>
-          </View>
+          </Card>
         )}
       </View>
 
       <View style={{ gap: 8 }}>
         <Heading size="xl">Areas covered</Heading>
-        <Text size="sm" color="inkSoft">
-          Travels up to {business.radiusKm} km from {business.base}
-          {areas.length > 0 ? ", including:" : "."}
-        </Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radii.full, backgroundColor: colors.brand50 }}>
-            <MapPin size={14} color={colors.brand700} />
-            <Text size="sm" weight="medium" color="brand700">
-              {business.base}
-            </Text>
-          </View>
-          {areas.map((p) => (
-            <View key={p.name} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: radii.full, backgroundColor: colors.canvas }}>
-              <Text size="sm">{p.name}</Text>
-            </View>
-          ))}
-          {nearby.length > areas.length ? (
-            <Text size="sm" color="inkSoft" style={{ paddingVertical: 6, paddingHorizontal: 4 }}>
-              and {nearby.length - areas.length} more
-            </Text>
-          ) : null}
-        </View>
+        <IconLine icon={MapPin} color="ink">
+          {`Travels up to ${business.radiusKm} km from ${business.base}`}
+          {areas.length ? `, including ${areas.join(", ")}${more > 0 ? ` and ${more} more` : ""}.` : "."}
+        </IconLine>
       </View>
 
-      <Text size="xs" color="inkSoft" align="center">
+      <Text color="inkSoft" align="center">
         Asking is free. You agree on the price before any work starts, and pay {first} directly.
       </Text>
     </Screen>
-  );
-}
-
-function Stat({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
-  return (
-    <View style={{ flex: 1, minWidth: 0, gap: 6, borderRadius: radii["2xl"], backgroundColor: colors.canvas, padding: 12 }}>
-      <Icon size={20} color={colors.inkSoft} />
-      <Text size="base" weight="semibold">
-        {value}
-      </Text>
-      <Text size="xs" color="inkSoft">
-        {label}
-      </Text>
-    </View>
   );
 }

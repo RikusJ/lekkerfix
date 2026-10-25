@@ -1,8 +1,8 @@
-import Link from "next/link";
 import type { Metadata } from "next";
 import { DashboardHeading, Panel } from "@/components/dashboard-shell";
+import { ButtonLink, Notice } from "@/components/ui";
 import { getService } from "@/lib/data";
-import { requireAccount } from "@/lib/server/auth";
+import { requireBusinessAccount } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
 import { MAX_LISTINGS, ownListings } from "@/lib/server/listings";
 import { createUserClient } from "@/lib/supabase/server";
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Add a service" };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function NewServicePage({ searchParams }: Props) {
-  const account = await requireAccount("/business/services/new");
+  const account = await requireBusinessAccount("/business/services/new");
   const business = account.business;
   if (!business) return <SetupBusiness account={account} />;
 
@@ -32,20 +32,20 @@ export default async function NewServicePage({ searchParams }: Props) {
 
   return (
     <>
-      <BackLink href="/business/services">Services</BackLink>
+      <BackLink href="/business/services">Back to services</BackLink>
       <DashboardHeading
         title="Add a service"
         subtitle="Something you offer, with your price. You can change it any time."
       />
       {listings.length >= MAX_LISTINGS ? (
         <Panel>
-          <p>
+          <Notice tone="sand">
             You&apos;ve listed {MAX_LISTINGS} services, the most a business can have. Delete one you no longer offer to add
             another.
-          </p>
-          <Link href="/business/services" className="mt-4 inline-block font-semibold text-brand-700 hover:underline">
-            Back to your services
-          </Link>
+          </Notice>
+          <ButtonLink href="/business/services" variant="secondary" className="mt-5">
+            Go to your services
+          </ButtonLink>
         </Panel>
       ) : (
         <Panel>

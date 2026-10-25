@@ -9,8 +9,10 @@
 //     setFieldErrors(fieldErrors(e));
 //   }
 //
-// Business calls send the signed-in account's access token. A 401 from one
-// of them signs the phone out (see src/lib/auth.tsx).
+// Account calls send the signed-in account's access token. A 401 from one
+// of them signs the phone out (see src/lib/auth.tsx). Sending a request
+// sends the token only when someone is signed in, so a customer's request is
+// saved to their account; it never signs anyone out.
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import type {
   AcceptQuoteInput,
@@ -18,8 +20,12 @@ import type {
   BusinessInput,
   BusinessResponse,
   CatalogResponse,
+  ClaimRequestsInput,
+  ClaimRequestsResponse,
   CreatedRequest,
+  CustomerDetailsInput,
   CustomerJobResponse,
+  CustomerSignupInput,
   LeadResponse,
   LeadsResponse,
   ListingActiveInput,
@@ -28,6 +34,7 @@ import type {
   ListingsResponse,
   MeResponse,
   MoveListingInput,
+  MyRequestsResponse,
   Ok,
   QuoteInput,
   RequestInput,
@@ -110,17 +117,27 @@ async function accessToken() {
   return token;
 }
 
+// The signed-in account's access token, or null when nobody is signed in
+// (or the session can't be refreshed right now).
+async function optionalAccessToken() {
+  const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+  return data.session?.access_token ?? null;
+}
+
 type Options = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
-  auth?: boolean; // send the business's access token
+  // true: send the signed-in account's access token (401 without one).
+  // "optional": send it only when someone is signed in.
+  auth?: boolean | "optional";
 };
 
 async function request<T>(path: string, { method = "GET", body, auth = false }: Options = {}): Promise<T> {
   if (!API_URL) throw new ApiError(0, "The app isn't set up yet: EXPO_PUBLIC_API_URL is missing.");
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (auth) headers.Authorization = `Bearer ${await accessToken()}`;
+  const token = auth === "optional" ? await optionalAccessToken() : auth ? await accessToken() : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
   const payload = body === undefined ? undefined : JSON.stringify(body);
   const size = payload?.length ?? 0;
 
@@ -159,7 +176,7 @@ async function request<T>(path: string, { method = "GET", body, auth = false }: 
 
   if (!res.ok) {
     const err = (data ?? {}) as Partial<ApiErrorBody>;
-    if (res.status === 401 && auth) unauthorizedHandler?.();
+    if (res.status === 401 && auth === true) unauthorizedHandler?.();
     const message = typeof err.error === "string" && err.error ? err.error : fallbackMessage(res.status);
     throw new ApiError(res.status, message, err.fields ?? {});
   }
@@ -174,12 +191,14 @@ export const api = {
 
   getCatalog: () => request<CatalogResponse>("/catalog"),
 
-  // --- Customer requests (no account; the id is the private link) -------------
+  // --- Customer requests (no account needed; the id is the private link) -------
 
   // 201 with the new request's id. Keep it with addMyRequest(). Send the
   // same input.key again when trying again, so a request that arrived but
-  // whose answer was lost isn't made twice.
-  createRequest: (input: RequestInput) => request<CreatedRequest>("/requests", { method: "POST", body: input }),
+  // whose answer was lost isn't made twice. A signed-in customer's request
+  // is saved to their account too.
+  createRequest: (input: RequestInput) =>
+    request<CreatedRequest>("/requests", { method: "POST", body: input, auth: "optional" }),
   // photos: false leaves out the photos (photos: []), for checking for news.
   getRequest: (requestId: string, { photos = true } = {}) =>
     request<CustomerJobResponse>(`/requests/${id(requestId)}${photos ? "" : "?photos=0"}`),
@@ -201,10 +220,33 @@ export const api = {
   // pass it to useAuth().setSessionFromTokens(); when it is null, the email
   // needs confirming first.
   signUp: (input: SignupInput) => request<SignupResult>("/signup", { method: "POST", body: input }),
+  // Creates a customer account; `claim` saves the phone's requests to it.
+  // Use useAuth().signUpCustomer(), which sends the phone's requests and
+  // signs in when it can.
+  signUpCustomer: (input: CustomerSignupInput) =>
+    request<SignupResult>("/signup/customer", { method: "POST", body: input }),
   getMe: () => request<MeResponse>("/me", { auth: true }),
+  // A customer's saved details; fields left out keep their values (403 for
+  // businesses). Call useAuth().refreshAccount() afterwards.
+  updateMe: (input: CustomerDetailsInput) => request<MeResponse>("/me", { method: "PATCH", body: input, auth: true }),
   // Deletes the login with its business, services and quotes (403 for admins).
-  // Use useAuth().deleteAccount(), which also signs the phone out.
+  // A customer's requests stay, without the account. Use
+  // useAuth().deleteAccount(), which also signs the phone out.
   deleteMe: () => request<Ok>("/me", { method: "DELETE", auth: true }),
+
+  // --- The signed-in customer ------------------------------------------------------
+
+  // The requests saved to the account, newest first (403 for businesses).
+  // syncAccountRequests() in src/lib/my-requests.ts also saves the phone's.
+  getAccountRequests: () => request<MyRequestsResponse>("/me/requests", { auth: true }),
+  // Saves requests to the account by their ids (at most 50), and answers
+  // with the account's list. Ones already in an account are skipped.
+  claimRequests: (ids: string[]) =>
+    request<ClaimRequestsResponse>("/me/requests/claim", {
+      method: "POST",
+      body: { ids } satisfies ClaimRequestsInput,
+      auth: true,
+    }),
 
   // --- The signed-in business ----------------------------------------------------
 

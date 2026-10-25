@@ -9,14 +9,14 @@ export function Placeholder({ title }: { title: string }) {
   const params = useLocalSearchParams();
   const shown = Object.entries(params).filter(([, v]) => v !== undefined && v !== "");
   return (
-    <Screen background="canvas">
+    <Screen>
       <EmptyState
         icon={Construction}
         title={title}
         message="This screen is on its way."
         action={
           shown.length ? (
-            <Text size="sm" color="inkSoft" align="center" selectable>
+            <Text color="inkSoft" align="center" selectable>
               {shown.map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join("\n")}
             </Text>
           ) : undefined

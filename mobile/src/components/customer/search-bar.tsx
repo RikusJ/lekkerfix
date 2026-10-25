@@ -1,12 +1,11 @@
-import { View } from "react-native";
 import { Search } from "lucide-react-native";
 import { locationFromText } from "@shared/places";
 import type { LocationValue } from "@shared/types";
-import { Button, LocationField, ServiceSearchField, type ServiceSearchValue } from "@/components/ui";
-import { colors, radii, shadow } from "@/lib/theme";
+import { Button, Card, LocationField, ServiceSearchField, type ServiceSearchValue } from "@/components/ui";
 
 // What you need and where, both free text with suggestions as you type,
-// like the website's home and "Find a pro" search.
+// like the website's "Find a pro" search, in a white panel with the Search
+// button under them.
 export function SearchBar({
   what,
   where,
@@ -28,24 +27,13 @@ export function SearchBar({
   testID?: string;
 }) {
   return (
-    <View
-      accessibilityRole="search"
-      style={{
-        gap: 12,
-        padding: 12,
-        borderRadius: radii["2xl"],
-        borderWidth: 1,
-        borderColor: colors.line,
-        backgroundColor: colors.white,
-        ...shadow,
-      }}
-    >
+    <Card panel accessibilityRole="search" style={{ gap: 16 }}>
       <ServiceSearchField value={what} onChange={onWhatChange} onSubmit={onSearch} submitOnPick={submitOnPick} testID={`${testID}-what`} />
       <LocationField label={whereLabel} value={where} onChange={onWhereChange} onSubmit={() => onSearch()} testID={`${testID}-where`} />
-      <Button icon={Search} onPress={() => onSearch()} fullWidth testID={`${testID}-go`}>
+      <Button size="lg" icon={Search} onPress={() => onSearch()} fullWidth testID={`${testID}-go`}>
         Search
       </Button>
-    </View>
+    </Card>
   );
 }
 

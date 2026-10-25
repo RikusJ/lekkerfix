@@ -1,9 +1,9 @@
 "use client";
 
 import { Suspense, useSyncExternalStore } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CircleUserRound } from "lucide-react";
+import { ButtonLink } from "./ui/button";
 
 const noSubscribe = () => () => {};
 
@@ -17,8 +17,17 @@ function hasSession() {
   });
 }
 
-// The path is only known at request time on some pages, so the link waits
-// for it behind <Suspense>, showing "Log in" until then.
+// Signed in or not, re-read on every navigation (signing in or out ends on
+// a new page). Call it inside <Suspense>: the path is only known at request
+// time on some pages.
+export function useSignedIn() {
+  usePathname();
+  return useSyncExternalStore(noSubscribe, hasSession, () => false);
+}
+
+// The header's account buttons: "Log in" (desktop) and "Sign up", or "My
+// account" once signed in. They show the signed-out pair until the path is
+// known.
 export function AccountLink() {
   return (
     <Suspense fallback={<Links signedIn={false} />}>
@@ -28,27 +37,39 @@ export function AccountLink() {
 }
 
 function CurrentAccountLink() {
-  // Re-read on every navigation: signing in or out ends on a new page.
-  usePathname();
-  const signedIn = useSyncExternalStore(noSubscribe, hasSession, () => false);
-  return <Links signedIn={signedIn} />;
+  return <Links signedIn={useSignedIn()} />;
 }
 
+// Phones get a little less padding so the logo, this and the Menu button fit
+// on one line inside the 16px gutters.
+const fit = "whitespace-nowrap max-[429px]:px-3";
+
 function Links({ signedIn }: { signedIn: boolean }) {
-  const href = signedIn ? "/dashboard" : "/login";
-  const label = signedIn ? "Dashboard" : "Log in";
+  if (signedIn) {
+    // "My account", "Account" on phones, and below 380px a round button with
+    // the person icon (its name is still "Account"; the menu sheet repeats
+    // "My account" in words).
+    return (
+      <ButtonLink
+        href="/dashboard"
+        variant="secondary"
+        className={`${fit} max-[379px]:w-12 max-[379px]:px-0`}
+        data-testid="header-account"
+      >
+        <CircleUserRound className="min-[380px]:hidden" aria-hidden />
+        <span className="max-[379px]:sr-only sm:hidden">Account</span>
+        <span className="hidden sm:inline">My account</span>
+      </ButtonLink>
+    );
+  }
   return (
     <>
-      <Link
-        href={href}
-        aria-label={label}
-        className="grid size-10 place-items-center rounded-full text-ink-soft hover:bg-canvas hover:text-ink sm:hidden"
-      >
-        <CircleUserRound className="size-5" />
-      </Link>
-      <Link href={href} className="hidden rounded-full px-3 py-2 text-ink-soft hover:text-ink sm:block">
-        {label}
-      </Link>
+      <ButtonLink href="/login" variant="secondary" className={`${fit} max-lg:hidden`} data-testid="header-login">
+        Log in
+      </ButtonLink>
+      <ButtonLink href="/signup" className={fit} data-testid="header-signup">
+        Sign up
+      </ButtonLink>
     </>
   );
 }

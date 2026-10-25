@@ -1,48 +1,342 @@
 @import "tailwindcss";
 
+/* Figtree comes from next/font in layout.tsx. */
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-figtree), "Segoe UI", Roboto, Arial, sans-serif;
 }
 
+/* The LekkerFix colours (contrast ratios are in the redesign spec). The old
+   names keep working with the new values, so every page picks them up. */
 @theme {
-  --color-brand-50: #fff4ed;
-  --color-brand-100: #ffe6d4;
-  --color-brand-200: #ffc9a8;
-  --color-brand-500: #f26b1d;
-  --color-brand-600: #dc5510;
-  --color-brand-700: #b44210;
-  --color-ink: #121826;
-  --color-ink-soft: #4b5565;
-  --color-line: #e6e8ec;
-  --color-canvas: #f7f7f5;
+  /* Orange. 500 is for the logo and icons only, never behind or as text. */
+  --color-brand-50: #fff1e6; /* peach-soft: hover wash, customer choice row */
+  --color-brand-100: #fde8d7; /* peach: icon discs, selected chip fill */
+  --color-brand-200: #f9d2b4; /* text selection, soft rings */
+  --color-brand-500: #f26b1d; /* spark: logo square, decorative icons */
+  --color-brand-600: #b43c0b; /* ember: primary button fill, big orange headings */
+  --color-brand-700: #923110; /* ember-deep: orange text and links, primary hover */
+  --color-brand-800: #7a2a0e; /* ember-press: primary pressed */
+  --color-peach: #fde8d7;
+  --color-peach-soft: #fff1e6;
+  --color-apricot: #ffb48a; /* icon on cocoa */
+
+  /* Surfaces */
+  --color-canvas: #fbf6ef; /* cream: the page */
+  --color-sand: #f4eadc; /* alternate bands, the business card header */
+  --color-oat: #efe7dd; /* the "Cancelled" badge */
+  --color-cocoa: #2b1d14; /* footer, the business icon disc */
+
+  /* Text */
+  --color-ink: #2b2019; /* body text, headings, focus ring */
+  --color-ink-soft: #574639; /* secondary text, hints */
+  --color-muted: #6f5f53; /* placeholders only */
+  --color-on-dark: #fff7ee; /* text on cocoa and brand-700 */
+  --color-on-dark-soft: #e0cdb8; /* secondary text on cocoa */
+
+  /* Lines */
+  --color-line: #e6d9c8; /* card edges and dividers, decoration only */
+  --color-hairline: #e6d9c8;
+  --color-control: #8c7b6e; /* edges of inputs, chips, secondary buttons, tappable cards */
+  --color-line-strong: #8c7b6e;
+
+  /* Status. leaf/alarm are the spec's names; success/danger match the app. */
+  --color-leaf: #166534;
+  --color-leaf-tint: #e9f4ec;
+  --color-leaf-ink: #14532d;
+  --color-success: #166534;
+  --color-success-tint: #e9f4ec;
+  --color-success-ink: #14532d;
+  --color-alarm: #b91c1c;
+  --color-alarm-tint: #fdecea;
+  --color-alarm-ink: #7f1d1d;
+  --color-danger: #b91c1c;
+  --color-danger-tint: #fdecea;
+  --color-danger-ink: #7f1d1d;
+
+  /* Type: running text 18px, dashboards and hints 17px, nothing under 16px. */
+  --text-body: 1.125rem;
+  --text-body--line-height: 1.8125rem;
+  --text-body-sm: 1.0625rem;
+  --text-body-sm--line-height: 1.5625rem;
+  --text-label: 1.0625rem;
+  --text-label--line-height: 1.5rem;
+  --text-badge: 1rem;
+  --text-badge--line-height: 1.375rem;
+
+  /* Shape */
+  --radius-badge: 10px;
+  --radius-input: 14px;
+  --radius-card: 20px;
+  --radius-panel: 28px;
+
+  /* Warm brown shadows, never grey */
+  --shadow-card: 0 1px 2px rgb(74 44 20 / 0.06), 0 2px 8px rgb(74 44 20 / 0.06);
+  --shadow-panel: 0 2px 4px rgb(74 44 20 / 0.06), 0 12px 32px rgb(74 44 20 / 0.1);
+  --shadow-hero: 0 4px 8px rgb(74 44 20 / 0.06), 0 24px 56px rgb(74 44 20 / 0.14);
+  --shadow-primary: 0 1px 0 rgb(0 0 0 / 0.08), 0 4px 12px rgb(180 60 11 / 0.22);
 }
 
-body {
-  background: #ffffff;
-  color: var(--color-ink);
-}
+@layer base {
+  :root {
+    accent-color: var(--color-brand-600);
+  }
 
-::selection {
-  background: var(--color-brand-200);
+  html {
+    -webkit-text-size-adjust: 100%;
+    /* Room for the sticky header when focus or an #anchor scrolls a field
+       or heading into view, so it never ends up under the header. */
+    scroll-padding-top: 6rem;
+  }
+
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-size: var(--text-body);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  /* One focus style for everything. On dark surfaces add `focus-on-dark`. */
+  :focus-visible {
+    outline: 3px solid var(--focus-ring, var(--color-ink));
+    outline-offset: 3px;
+  }
+
+  ::placeholder {
+    color: var(--color-muted);
+    opacity: 1;
+  }
+
+  ::selection {
+    background: var(--color-brand-200);
+    color: var(--color-ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 @layer components {
+  /* A white box with a 2px edge, 56px tall (48px in dashboards). */
   .input {
-    @apply w-full rounded-xl border border-line bg-white px-4 py-3 text-base outline-none transition placeholder:text-ink-soft/60 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15;
+    display: block;
+    width: 100%;
+    min-height: 3.5rem;
+    border: 2px solid var(--color-control);
+    border-radius: var(--radius-input);
+    background-color: #fff;
+    padding: 0.75rem 1rem;
+    color: var(--color-ink);
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+    transition: border-color 150ms;
   }
+  .input:hover {
+    border-color: var(--color-ink-soft);
+  }
+  .input:focus {
+    border-color: var(--color-ink);
+  }
+  .input[aria-invalid="true"] {
+    border-color: var(--color-alarm);
+  }
+  .input:disabled,
+  .input[readonly] {
+    background-color: var(--color-canvas);
+  }
+  textarea.input {
+    min-height: 8rem;
+    line-height: 1.6;
+    resize: vertical;
+  }
+  select.input {
+    appearance: none;
+    padding-right: 3rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23574639' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 1rem center;
+    background-repeat: no-repeat;
+    background-size: 1.25rem;
+  }
+  [data-density="compact"] .input {
+    min-height: 3rem;
+    padding-block: 0.625rem;
+    font-size: 1.0625rem;
+  }
+
+  /* Field label, the hint under it, and the error under the box. */
   .label {
-    @apply mb-1 block text-sm font-semibold;
+    display: block;
+    margin-bottom: 0.5rem;
+    color: var(--color-ink);
+    font-size: var(--text-label);
+    line-height: var(--text-label--line-height);
+    font-weight: 700;
+  }
+  .hint {
+    display: block;
+    margin: -0.25rem 0 0.5rem;
+    color: var(--color-ink-soft);
+    font-size: var(--text-body-sm);
+    line-height: 1.5rem;
+  }
+  .field-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    color: var(--color-alarm);
+    font-size: var(--text-body-sm);
+    line-height: 1.5rem;
+    font-weight: 600;
+  }
+
+  /* A link inside running text. Standalone links use the tertiary button. */
+  .link {
+    color: var(--color-brand-700);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+  .link:hover {
+    color: var(--color-brand-800);
+  }
+
+  /* The first thing a keyboard reaches on every page. */
+  .skip-link {
+    position: absolute;
+    top: -100px;
+    left: 1rem;
+    z-index: 60;
+    border-radius: var(--radius-input);
+    background: #fff;
+    padding: 0.75rem 1.25rem;
+    color: var(--color-ink);
+    font-weight: 700;
+    box-shadow: var(--shadow-panel);
+  }
+  .skip-link:focus {
+    top: 0.75rem;
   }
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
+/* Headings: Figtree 800 (700 for heading-3), smaller on phones. Tracking
+   tightens only at 40px and up. */
+@utility heading-display {
+  font-size: 2.375rem;
+  line-height: 2.625rem;
+  font-weight: 800;
+  text-wrap: balance;
+  @media (width >= 48rem) {
+    font-size: 3.625rem;
+    line-height: 3.875rem;
+    letter-spacing: -0.01em;
   }
-  to {
-    opacity: 1;
-    transform: none;
+}
+@utility heading-1 {
+  font-size: 2.125rem;
+  line-height: 2.375rem;
+  font-weight: 800;
+  text-wrap: balance;
+  @media (width >= 48rem) {
+    font-size: 3rem;
+    line-height: 3.3125rem;
+    letter-spacing: -0.01em;
   }
+}
+@utility heading-2 {
+  font-size: 1.9375rem;
+  line-height: 2.25rem;
+  font-weight: 800;
+  text-wrap: balance;
+  @media (width >= 48rem) {
+    font-size: 2.625rem;
+    line-height: 2.9375rem;
+    letter-spacing: -0.01em;
+  }
+}
+@utility heading-panel {
+  font-size: 1.625rem;
+  line-height: 1.9375rem;
+  font-weight: 800;
+  text-wrap: balance;
+  @media (width >= 48rem) {
+    font-size: 2rem;
+    line-height: 2.3125rem;
+  }
+}
+@utility heading-3 {
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  font-weight: 700;
+  text-wrap: balance;
+  @media (width >= 48rem) {
+    font-size: 1.375rem;
+    line-height: 1.8125rem;
+  }
+}
+@utility heading-tile {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 800;
+  @media (width >= 48rem) {
+    font-size: 1.25rem;
+    line-height: 1.625rem;
+  }
+}
+/* The paragraph under a page's H1. Pair it with text-ink-soft. */
+@utility lead {
+  font-size: 1.1875rem;
+  line-height: 1.8125rem;
+  text-wrap: pretty;
+  @media (width >= 48rem) {
+    font-size: 1.3125rem;
+    line-height: 2.0625rem;
+  }
+}
+
+/* Prices and counts: figures line up in columns and "R 1 450" never breaks
+   over two lines. */
+@utility price {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* On cocoa and brand-700 surfaces the focus ring turns cream. */
+@utility focus-on-dark {
+  --focus-ring: var(--color-on-dark);
+}
+
+/* The business and admin areas draw their own slim header (DashboardShell),
+   and log in and sign up pages a slim footer (AuthShell). PublicChrome in
+   layout.tsx already leaves the public header out of the dashboards; this
+   also covers the moment before it knows the path. */
+body:has([data-dashboard]) [data-public-chrome] {
+  display: none !important;
+}
+body:has([data-slim-footer]) [data-site-footer="full"] {
+  display: none;
+}
+body:has([data-slim-footer]) [data-site-footer="slim"] {
+  display: block;
 }

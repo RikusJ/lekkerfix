@@ -1,22 +1,42 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
-import type { LucideIcon } from "lucide-react-native";
-import { colors, radii, touchTarget } from "@/lib/theme";
+import { ActivityIndicator, Pressable, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Siren, type LucideIcon } from "lucide-react-native";
+import { colors, mainTarget, radii, touchTarget } from "@/lib/theme";
+import { focusOutline, useFocusRing } from "./focus";
 import { Text } from "./text";
 
-// primary: dark, the main action (the website's bg-ink buttons)
-// brand: orange, for the one call to action on a page
-// secondary: white with a line around it
-// danger: red, for cancelling and deleting
-// ghost: just the words, in the brand colour
-export type ButtonVariant = "primary" | "brand" | "secondary" | "danger" | "ghost";
+// primary: ember with white words, the one main action on a screen
+// brand: the same as primary (the name from before the redesign)
+// secondary: white with a line around it (Log in, See all services)
+// danger: red, for deleting, and the main button of the emergency form
+// emergency: white with a red line and a siren, beside the main action
+// ghost: underlined words in the brand colour, for links
+// light, outlineLight: on dark panels (cocoa or brand700)
+export type ButtonVariant = "primary" | "brand" | "secondary" | "danger" | "emergency" | "ghost" | "light" | "outlineLight";
 
-const looks: Record<ButtonVariant, { bg: string; pressed: string; text: string; border?: string; spinner: string }> = {
-  primary: { bg: colors.ink, pressed: "#2c3240", text: colors.white, spinner: colors.white },
-  brand: { bg: colors.brand500, pressed: colors.brand600, text: colors.white, spinner: colors.white },
-  secondary: { bg: colors.white, pressed: colors.canvas, text: colors.ink, border: colors.line, spinner: colors.ink },
-  danger: { bg: colors.red600, pressed: colors.red700, text: colors.white, spinner: colors.white },
-  ghost: { bg: colors.transparent, pressed: colors.brand50, text: colors.brand700, spinner: colors.brand700 },
+type Look = { bg: string; pressed: string; text: string; border?: string; pressedBorder?: string; ripple: string; onDark?: boolean; underline?: boolean };
+
+const RIPPLE_LIGHT = "rgba(255, 255, 255, 0.25)";
+const RIPPLE_DARK = "rgba(43, 32, 25, 0.06)";
+
+const primary: Look = { bg: colors.brand600, pressed: colors.brand800, text: colors.white, ripple: RIPPLE_LIGHT };
+const looks: Record<ButtonVariant, Look> = {
+  primary,
+  brand: primary,
+  secondary: { bg: colors.white, pressed: colors.brand50, text: colors.ink, border: colors.lineStrong, pressedBorder: colors.ink, ripple: RIPPLE_DARK },
+  danger: { bg: colors.danger, pressed: colors.dangerInk, text: colors.white, ripple: RIPPLE_LIGHT },
+  emergency: { bg: colors.white, pressed: colors.dangerTint, text: colors.danger, border: colors.danger, ripple: RIPPLE_DARK },
+  ghost: { bg: colors.transparent, pressed: colors.brand50, text: colors.brand700, ripple: RIPPLE_DARK, underline: true },
+  light: { bg: colors.onDark, pressed: colors.brand100, text: colors.brand700, ripple: RIPPLE_DARK, onDark: true },
+  outlineLight: { bg: colors.transparent, pressed: "rgba(255, 247, 238, 0.14)", text: colors.onDark, border: colors.onDark, ripple: RIPPLE_LIGHT, onDark: true },
+};
+
+// lg: the screen's main action (56dp); md: everything else (48dp); sm: smaller
+// words and padding for buttons inside cards and rows, still 48dp tall.
+const sizes: Record<"lg" | "md" | "sm", { minHeight: number; padX: number; text: TextStyle; icon: number }> = {
+  lg: { minHeight: mainTarget, padX: 24, text: { fontSize: 18, lineHeight: 24 }, icon: 22 },
+  md: { minHeight: touchTarget, padX: 20, text: { fontSize: 17, lineHeight: 22 }, icon: 20 },
+  sm: { minHeight: touchTarget, padX: 16, text: { fontSize: 16, lineHeight: 22 }, icon: 18 },
 };
 
 export function Button({
@@ -24,7 +44,8 @@ export function Button({
   onPress,
   variant = "primary",
   size = "md",
-  icon: Icon,
+  icon,
+  iconPosition = "start",
   loading = false,
   loadingText,
   disabled = false,
@@ -34,14 +55,19 @@ export function Button({
   testID,
   style,
 }: {
-  children: ReactNode; // the label
+  children: ReactNode; // the label: always words, never only an icon
   onPress?: () => void;
   variant?: ButtonVariant;
-  size?: "md" | "sm";
+  size?: "lg" | "md" | "sm";
+  // emergency shows a siren unless another icon is given.
   icon?: LucideIcon;
+  // An arrow ("Continue") goes at the end.
+  iconPosition?: "start" | "end";
   // Shows a spinner and ignores presses, like the website's pending buttons.
   loading?: boolean;
   loadingText?: string; // such as "Sending…"
+  // Not for a form's submit button: keep it enabled and say what's missing
+  // under the field instead.
   disabled?: boolean;
   fullWidth?: boolean;
   accessibilityLabel?: string;
@@ -50,46 +76,61 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const look = looks[variant];
+  const dims = sizes[size];
   const inactive = disabled || loading;
-  const small = size === "sm";
+  const ghost = variant === "ghost";
+  const Icon = icon ?? (variant === "emergency" ? Siren : undefined);
+  const { focused, focusProps } = useFocusRing();
+
+  const iconNode = loading ? (
+    <ActivityIndicator size="small" color={look.text} />
+  ) : Icon ? (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Icon size={dims.icon} color={look.text} strokeWidth={2.25} />
+    </View>
+  ) : null;
+
   return (
     <Pressable
       onPress={onPress}
       disabled={inactive}
+      {...focusProps}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
+      android_ripple={{ color: look.ripple }}
       testID={testID}
       style={({ pressed }) => [
         {
-          minHeight: small ? touchTarget : 48,
-          paddingHorizontal: small ? 16 : 24,
-          paddingVertical: small ? 8 : 12,
+          minHeight: dims.minHeight,
+          paddingHorizontal: ghost ? 12 : dims.padX,
+          paddingVertical: 8,
           borderRadius: radii.full,
           backgroundColor: pressed && !inactive ? look.pressed : look.bg,
-          borderWidth: look.border ? 1 : 0,
-          borderColor: look.border,
+          borderWidth: look.border ? 2 : 0,
+          borderColor: pressed && !inactive && look.pressedBorder ? look.pressedBorder : look.border,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
           gap: 8,
-          opacity: disabled && !loading ? 0.5 : loading ? 0.7 : 1,
+          opacity: disabled && !loading ? 0.5 : 1,
           alignSelf: fullWidth ? "stretch" : "flex-start",
         },
+        focusOutline(focused, look.onDark),
         style,
       ]}
     >
-      {loading ? (
-        <ActivityIndicator size="small" color={look.spinner} />
-      ) : Icon ? (
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Icon size={small ? 16 : 18} color={look.text} strokeWidth={2.25} />
-        </View>
-      ) : null}
-      <Text size={small ? "sm" : "base"} weight="semibold" align="center" style={{ color: look.text, flexShrink: 1 }}>
+      {iconPosition === "start" || loading ? iconNode : null}
+      <Text
+        weight="bold"
+        // A link that wraps reads like a sentence, so it stays left-aligned.
+        align={ghost && !fullWidth ? "left" : "center"}
+        style={[dims.text, { color: look.text, flexShrink: 1 }, look.underline ? { textDecorationLine: "underline", textDecorationColor: look.text } : null]}
+      >
         {loading && loadingText ? loadingText : children}
       </Text>
+      {iconPosition === "end" && !loading ? iconNode : null}
     </Pressable>
   );
 }

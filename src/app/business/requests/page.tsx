@@ -1,9 +1,8 @@
-import Link from "next/link";
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
-import { Ban, Inbox } from "lucide-react";
-import { DashboardHeading, Panel } from "@/components/dashboard-shell";
-import { requireAccount } from "@/lib/server/auth";
+import { Ban, CalendarCheck, CircleX, Inbox, Send } from "lucide-react";
+import { DashboardHeading } from "@/components/dashboard-shell";
+import { ButtonLink, EmptyState } from "@/components/ui";
+import { requireBusinessAccount } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
 import { leadsFor } from "@/lib/server/jobs";
 import type { OwnBusiness } from "@/lib/types";
@@ -16,7 +15,7 @@ export const metadata: Metadata = { title: "Requests" };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function RequestsPage({ searchParams }: Props) {
-  const account = await requireAccount("/business/requests");
+  const account = await requireBusinessAccount("/business/requests");
   const business = account.business;
   if (!business) return <SetupBusiness account={account} />;
   if (business.status !== "approved") return <NotApproved business={business} />;
@@ -29,7 +28,10 @@ export default async function RequestsPage({ searchParams }: Props) {
 
   return (
     <>
-      <DashboardHeading title="Requests" subtitle={`Jobs from customers ${area}.`} />
+      <DashboardHeading
+        title="Requests"
+        subtitle={`Jobs from customers ${area}. Open a request to read it and send your quote.`}
+      />
       <LeadTabs
         initial={typeof params.tab === "string" ? params.tab : "new"}
         tabs={[
@@ -37,59 +39,71 @@ export default async function RequestsPage({ searchParams }: Props) {
             id: "new",
             label: "New",
             count: leads.open.length,
+            intro: "Requests you haven't quoted on yet. Open one to send your quote.",
             content: leads.open.length ? (
               <LeadList leads={leads.open} services={services} />
             ) : (
-              <Empty>
-                No new requests right now. Requests for the services you offer, {area}, show up here.{" "}
-                <Link href="/business/services" className="font-semibold text-brand-700 hover:underline">
-                  Adding more services
-                </Link>{" "}
-                brings in more requests.
-              </Empty>
+              <EmptyState
+                icon={<Inbox />}
+                title="No new requests right now"
+                actions={
+                  <ButtonLink href="/business/services" variant="secondary">
+                    Add more services
+                  </ButtonLink>
+                }
+              >
+                Requests for the services you offer, from customers {area}, show up here. The more services you list,
+                the more requests you get.
+              </EmptyState>
             ),
           },
           {
             id: "quoted",
             label: "Quoted",
             count: leads.quoted.length,
+            intro: "Quotes you've sent. Each one waits here until the customer decides.",
             content: leads.quoted.length ? (
               <LeadList leads={leads.quoted} services={services} />
             ) : (
-              <Empty>No quotes waiting for an answer. Quotes you send show here until the customer decides.</Empty>
+              <EmptyState icon={<Send />} title="No quotes waiting">
+                When you send a quote, it waits here until the customer decides.
+              </EmptyState>
             ),
           },
           {
             id: "booked",
             label: "Booked",
             count: toDo.length,
+            intro: "Customers who accepted your quote. Open a job to see their phone number and address.",
             content: leads.booked.length ? (
-              <div className="space-y-6">
+              <div className="space-y-8">
                 {toDo.length > 0 && <LeadList leads={toDo} services={services} />}
                 {done.length > 0 && (
-                  <section>
-                    <h2 className="mb-3 text-sm font-semibold text-ink-soft">Done</h2>
+                  <section aria-labelledby="done-heading">
+                    <h2 id="done-heading" className="mb-3 text-xl font-bold">
+                      Finished jobs
+                    </h2>
                     <LeadList leads={done} services={services} />
                   </section>
                 )}
               </div>
             ) : (
-              <Empty>No bookings yet. When a customer accepts your quote, their contact details show here.</Empty>
+              <EmptyState icon={<CalendarCheck />} title="No bookings yet">
+                When a customer accepts your quote, the job and their contact details show here.
+              </EmptyState>
             ),
           },
           {
             id: "closed",
             label: "Closed",
             count: leads.closed.length,
+            intro: "Requests you quoted on that were cancelled, went to someone else, or that you withdrew from.",
             content: leads.closed.length ? (
-              <>
-                <p className="mb-3 text-sm text-ink-soft">
-                  Requests you quoted on that were cancelled, went to someone else, or that you withdrew from.
-                </p>
-                <LeadList leads={leads.closed} services={services} />
-              </>
+              <LeadList leads={leads.closed} services={services} />
             ) : (
-              <Empty>Nothing here yet.</Empty>
+              <EmptyState icon={<CircleX />} title="Nothing closed">
+                Requests you quoted on that were cancelled, went to someone else, or that you withdrew from show here.
+              </EmptyState>
             ),
           },
         ]}
@@ -98,42 +112,26 @@ export default async function RequestsPage({ searchParams }: Props) {
   );
 }
 
-function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-2xl bg-white p-5 text-ink-soft ring-1 ring-line">{children}</p>;
-}
-
 function NotApproved({ business }: { business: OwnBusiness }) {
   const paused = business.status === "suspended";
   return (
     <>
       <DashboardHeading title="Requests" />
-      <Panel>
-        <span className="grid size-12 place-items-center rounded-2xl bg-canvas text-ink-soft">
-          {paused ? <Ban className="size-6" /> : <Inbox className="size-6" />}
-        </span>
-        <h2 className="mt-4 text-xl font-semibold">
-          {paused ? "Your business is paused" : "Requests appear here once you're approved"}
-        </h2>
-        <p className="mt-2 text-ink-soft">
-          {paused
-            ? "You won't get new requests while your business is paused. Your overview has the details."
-            : `We're checking your details. Once your business is approved, requests from customers within ${business.radiusKm} km of ${business.base || "your base"} show up here and you can send them quotes.`}
-        </p>
-        <div className="mt-5 flex flex-wrap gap-2">
-          {paused ? (
-            <Link href="/business" className="rounded-full bg-ink px-5 py-2.5 font-semibold text-white hover:bg-ink/85">
-              Go to your overview
-            </Link>
+      <EmptyState
+        icon={paused ? <Ban /> : <Inbox />}
+        title={paused ? "Your business is paused" : "Requests appear here once you're approved"}
+        actions={
+          paused ? (
+            <ButtonLink href="/business">Go to your overview</ButtonLink>
           ) : (
-            <Link
-              href="/business/services"
-              className="rounded-full bg-ink px-5 py-2.5 font-semibold text-white hover:bg-ink/85"
-            >
-              Set up your services meanwhile
-            </Link>
-          )}
-        </div>
-      </Panel>
+            <ButtonLink href="/business/services">Set up your services</ButtonLink>
+          )
+        }
+      >
+        {paused
+          ? "You won't get new requests while your business is paused. Your overview has the details."
+          : `We're checking your details. Once your business is approved, requests from customers within ${business.radiusKm} km of ${business.base || "your base"} show up here and you can send them quotes.`}
+      </EmptyState>
     </>
   );
 }

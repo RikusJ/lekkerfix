@@ -21,6 +21,21 @@ export type ComboboxSection = {
   options: ComboboxOption[];
 };
 
+// Moves focus to a box without opening its suggestions when it is a
+// combobox, such as when a form takes someone to its first problem (the
+// list would cover the message under the box). Any other element is just
+// focused.
+const quiet = new WeakSet<HTMLElement>();
+export function focusQuietly(el: HTMLElement | null | undefined, options?: FocusOptions) {
+  if (!el) return;
+  quiet.add(el);
+  try {
+    el.focus(options);
+  } finally {
+    quiet.delete(el);
+  }
+}
+
 type Props = {
   label: string;
   value: string;
@@ -42,6 +57,13 @@ type Props = {
   inputClassName?: string;
   autoFocus?: boolean;
   enterKeyHint?: "search" | "go" | "done" | "next";
+  // The label above the box (otherwise it is for screen readers only), with
+  // "(optional)" and a hint under it, as <Field> lays them out.
+  showLabel?: boolean;
+  optional?: boolean;
+  hint?: ReactNode;
+  invalid?: boolean; // marks the box wrong (red edge, aria-invalid)
+  describedBy?: string; // id of an error shown outside, such as under the box
 };
 
 export function Combobox({
@@ -63,10 +85,16 @@ export function Combobox({
   inputClassName,
   autoFocus,
   enterKeyHint,
+  showLabel = false,
+  optional = false,
+  hint,
+  invalid,
+  describedBy,
 }: Props) {
   const autoId = useId();
   const inputId = id ?? `combobox${autoId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const listId = `${inputId}-list`;
+  const hintId = `${inputId}-hint`;
   const fieldRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
@@ -218,12 +246,21 @@ export function Combobox({
 
   return (
     <div className={className}>
+      <label htmlFor={inputId} className={showLabel ? "label" : "sr-only"}>
+        {label}
+        {optional && <span className="font-medium text-ink-soft"> (optional)</span>}
+      </label>
+      {hint && (
+        <p id={hintId} className={showLabel ? "hint" : "sr-only"}>
+          {hint}
+        </p>
+      )}
       <div ref={fieldRef} className="relative">
-        <label htmlFor={inputId} className="sr-only">
-          {label}
-        </label>
         {icon && (
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-soft" aria-hidden>
+          <span
+            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-soft [&_svg]:size-[1.375rem]"
+            aria-hidden
+          >
             {icon}
           </span>
         )}
@@ -242,25 +279,32 @@ export function Combobox({
           spellCheck={false}
           enterKeyHint={enterKeyHint}
           autoFocus={autoFocus}
+          aria-invalid={invalid || undefined}
+          aria-describedby={[hint ? hintId : "", describedBy ?? ""].join(" ").trim() || undefined}
           placeholder={placeholder}
           value={value}
           onChange={(e) => change(e.target.value)}
           onKeyDown={onKeyDown}
           onClick={() => setOpen(true)}
-          onFocus={() => {
-            // Not for autoFocus on page load: only open when the person acts.
-            if (mounted.current) setOpen(true);
+          onFocus={(e) => {
+            // Not for autoFocus on page load, or focusQuietly: only open
+            // when the person acts.
+            if (mounted.current && !quiet.has(e.currentTarget)) setOpen(true);
             onFocus?.();
           }}
           onBlur={() => {
             close();
             onBlur?.(pickBlur.current);
           }}
-          className={["input truncate pr-11!", icon && "pl-11!", inputClassName].filter(Boolean).join(" ")}
+          // Room on the right for the clear button or the spinner, only when
+          // one shows, so a placeholder isn't cut short.
+          className={["input truncate", (value || busy) && "pr-13!", icon && "pl-[3.125rem]!", inputClassName]
+            .filter(Boolean)
+            .join(" ")}
         />
-        <span className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center">
+        <span className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center">
           {busy ? (
-            <LoaderCircle className="m-2 size-4 animate-spin text-ink-soft" aria-label="Loading" />
+            <LoaderCircle className="m-3 size-5 animate-spin text-ink-soft" aria-label="Loading" />
           ) : (
             value && (
               <button
@@ -272,9 +316,9 @@ export function Combobox({
                   change("");
                   inputRef.current?.focus();
                 }}
-                className="grid size-8 place-items-center rounded-full text-ink-soft transition hover:bg-canvas hover:text-ink"
+                className="grid size-11 place-items-center rounded-full text-ink-soft transition hover:bg-brand-50 hover:text-ink"
               >
-                <X className="size-4" />
+                <X className="size-5" />
               </button>
             )
           )}
@@ -287,10 +331,10 @@ export function Combobox({
           <div
             ref={popupRef}
             onMouseDown={(e) => e.preventDefault()}
-            className="fixed z-40 overflow-y-auto overscroll-contain rounded-2xl bg-white p-1.5 text-left text-ink shadow-xl shadow-ink/10 ring-1 ring-line"
+            className="fixed z-40 overflow-y-auto overscroll-contain rounded-card border border-line bg-white p-2 text-left text-ink shadow-panel"
           >
             {note && (
-              <p className="px-3 pb-1 pt-2 text-sm text-ink-soft" aria-live="polite">
+              <p className="px-3 pb-1 pt-2 text-body-sm text-ink-soft" aria-live="polite">
                 {note}
               </p>
             )}
@@ -306,7 +350,7 @@ export function Combobox({
                       <li
                         role="presentation"
                         id={`${listId}-${section.key}`}
-                        className="px-3 pb-1 pt-2.5 text-xs font-semibold uppercase tracking-wide text-ink-soft"
+                        className="px-3 pb-1 pt-3 text-badge font-bold text-ink-soft"
                       >
                         {section.heading}
                       </li>
@@ -324,14 +368,14 @@ export function Combobox({
                           onMouseMove={() => {
                             if (!active) setActiveKey(option.key);
                           }}
-                          className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 ${
-                            active ? "bg-brand-50 ring-1 ring-inset ring-brand-200" : ""
+                          className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-input px-3 py-2 ${
+                            active ? "bg-brand-100 ring-2 ring-inset ring-brand-600" : ""
                           }`}
                         >
                           {option.icon && (
                             <span
-                              className={`grid size-9 shrink-0 place-items-center rounded-lg ${
-                                active ? "bg-white text-brand-600" : "bg-canvas text-ink-soft"
+                              className={`grid size-10 shrink-0 place-items-center rounded-xl ${
+                                active ? "bg-white text-brand-700" : "bg-brand-50 text-brand-600"
                               }`}
                               aria-hidden
                             >
@@ -339,9 +383,9 @@ export function Combobox({
                             </span>
                           )}
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium">{option.label}</span>
+                            <span className="block truncate text-[1.0625rem] font-semibold leading-snug">{option.label}</span>
                             {option.detail && (
-                              <span className="block truncate text-xs text-ink-soft">{option.detail}</span>
+                              <span className="block truncate text-badge text-ink-soft">{option.detail}</span>
                             )}
                           </span>
                         </li>
