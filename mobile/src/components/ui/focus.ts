@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Platform, useWindowDimensions, type ScrollView, type View, type ViewStyle } from "react-native";
+import { Platform, useWindowDimensions, type ScrollView, type View, type ViewStyle, type ScrollViewInstance, type ViewInstance } from "react-native";
 import { colors, largeTextScale } from "@/lib/theme";
 
 // Keyboard, D-pad and Switch Access focus on something you tap, for the
@@ -49,10 +49,10 @@ export function useLargeText() {
 // top, such as the first field with a problem.
 //
 //   scrollToView(scrollRef.current, fieldRef.current);
-export function scrollToView(scroll: ScrollView | null, view: View | null, gap = 24) {
+export function scrollToView(scroll: ScrollViewInstance | null, view: ViewInstance | null, gap = 24) {
   // getInnerViewRef is on every ScrollView (native and web) but missing
   // from React Native's typings.
-  const content = (scroll as unknown as { getInnerViewRef?: () => View | null } | null)?.getInnerViewRef?.();
+  const content = (scroll as unknown as { getInnerViewRef?: () => ViewInstance | null } | null)?.getInnerViewRef?.();
   if (!scroll || !view || !content) return;
   view.measureLayout(content, (_x, y) => scroll.scrollTo({ y: Math.max(0, y - gap), animated: true }), () => {});
 }

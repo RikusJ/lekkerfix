@@ -6,7 +6,7 @@
 // matches it says so, and offers Ask for help, which reaches businesses as
 // they join.
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, View, type ScrollViewInstance } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { MapPinOff, SearchX, ShieldCheck, Siren, Users } from "lucide-react-native";
 import { site } from "@shared/config";
@@ -68,7 +68,7 @@ export default function FindScreen() {
   const pull = usePullToRefresh(refresh);
   const gate = useCatalogGate();
   const params = useLocalSearchParams();
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
 
   const q = param(params.q).trim();
   // "trade" is the older name for "service", still in old links and bookmarks.
@@ -345,7 +345,7 @@ function Filters({
 
 // Every service, for browsing without a search, in one row to swipe.
 function ServiceRow({ services, selected, onPick }: { services: Service[]; selected?: string; onPick: (slug: string | undefined) => void }) {
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   const positions = useRef(new Map<string, { x: number; width: number }>());
   const [width, setWidth] = useState(0);
 

@@ -4,7 +4,7 @@
 // else to the business tab, or with ?back=1 to the business screen that
 // asked them to log in again.
 import { useRef, useState } from "react";
-import { View, type TextInput } from "react-native";
+import { View, type TextInputInstance } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { leaveToBusiness, showBusinessTab } from "@/components/business/navigation";
 import { Button, ChoiceRow, Heading, Notice, Screen, TextField, Title } from "@/components/ui";
@@ -24,8 +24,8 @@ export default function LoginScreen() {
   const [errors, setErrors] = useState<Errors>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const emailInput = useRef<TextInput>(null);
-  const passwordInput = useRef<TextInput>(null);
+  const emailInput = useRef<TextInputInstance>(null);
+  const passwordInput = useRef<TextInputInstance>(null);
 
   async function logIn() {
     const found: Errors = {};

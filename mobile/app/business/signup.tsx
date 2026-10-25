@@ -4,7 +4,7 @@
 // a welcome; without one, Supabase first wants the email confirmed (the
 // link opens the website), then they log in here.
 import { useRef, useState } from "react";
-import { View, type ScrollView, type TextInput } from "react-native";
+import { View, type TextInputInstance, type ScrollViewInstance } from "react-native";
 import { router } from "expo-router";
 import { ChevronDown, ChevronUp } from "lucide-react-native";
 import {
@@ -53,10 +53,10 @@ export default function SignupScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<SignupDoneState | null>(null);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const partY = useRef<Partial<Record<Part, number>>>({});
-  const emailInput = useRef<TextInput>(null);
-  const passwordInput = useRef<TextInput>(null);
+  const emailInput = useRef<TextInputInstance>(null);
+  const passwordInput = useRef<TextInputInstance>(null);
 
   function check() {
     const found = checkBusiness(values, catalog.services);

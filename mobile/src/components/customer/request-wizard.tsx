@@ -10,9 +10,9 @@
 // leaving from the first step after getting further asks first. A signed-in
 // customer's name, number and address are filled in from their account.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Image, Pressable, View, type LayoutChangeEvent, type ScrollView, type TextInput } from "react-native";
+import { ActivityIndicator, Image, Pressable, View, type LayoutChangeEvent, type TextInputInstance, type ScrollViewInstance } from "react-native";
 import * as Crypto from "expo-crypto";
-import { router, useNavigation } from "expo-router";
+import { router } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { ArrowLeft, Camera, Check, ChevronDown, ChevronUp, Images, MapPin, Siren, UserRound, X } from "lucide-react-native";
 import type { RequestInput } from "@shared/api/contract";
@@ -280,11 +280,10 @@ function initialState(params: URLSearchParams, catalog: Catalog) {
 
 export function RequestWizard({ params }: { params: URLSearchParams }) {
   const catalog = useCatalog();
-  const navigation = useNavigation();
   const largeText = useLargeText();
   const { account } = useAuth();
   const customer = isCustomer(account) ? account : null;
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   const [init] = useState(() => initialState(params, catalog));
   const [step, setStep] = useState(init.step);
   // The furthest step reached, so leaving after that asks first.
@@ -311,7 +310,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
   const touched = useRef(new Set<keyof Draft>());
   // Where each field sits in the scrolling content, and the text boxes.
   const positions = useRef<Partial<Record<FieldName, number>>>({});
-  const inputs = useRef<Partial<Record<FieldName, TextInput | null>>>({});
+  const inputs = useRef<Partial<Record<FieldName, TextInputInstance | null>>>({});
   // Set once the request is sent, so moving on to it isn't held up.
   const leaving = useRef(false);
   const [addingPhotos, setAddingPhotos] = useState(false);
@@ -399,9 +398,9 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
 
   // The header's back arrow and Android's back button step back through the
   // form; from the first step, after getting further, they ask first.
-  usePreventRemove(step > SERVICE || furthest > SERVICE, ({ data }) => {
+  usePreventRemove(step > SERVICE || furthest > SERVICE, ({ repeat }) => {
     if (leaving.current) {
-      navigation.dispatch(data.action);
+      repeat();
       return;
     }
     if (step > SERVICE) {
@@ -415,14 +414,14 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
       cancelText: "Keep editing",
       destructive: true,
     }).then((ok) => {
-      if (ok) navigation.dispatch(data.action);
+      if (ok) repeat();
     });
   });
 
   const at = (field: FieldName) => (e: LayoutChangeEvent) => {
     positions.current[field] = e.nativeEvent.layout.y;
   };
-  const inputRef = (field: FieldName) => (el: TextInput | null) => {
+  const inputRef = (field: FieldName) => (el: TextInputInstance | null) => {
     inputs.current[field] = el;
   };
 

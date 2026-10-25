@@ -1,5 +1,5 @@
 import { useState, type ReactNode, type Ref } from "react";
-import { Pressable, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from "react-native";
+import { Pressable, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle, type TextInputInstance } from "react-native";
 import { Eye, EyeOff, type LucideIcon } from "lucide-react-native";
 import { colors, radii, touchTarget, type as typeScale } from "@/lib/theme";
 import { Field, FocusRing, inputBox } from "./field";
@@ -14,7 +14,7 @@ export type TextFieldProps = Omit<TextInputProps, "style" | "editable"> & {
   error?: string | null;
   icon?: LucideIcon; // shown inside the box, on the left
   disabled?: boolean;
-  ref?: Ref<TextInput>;
+  ref?: Ref<TextInputInstance>;
   style?: StyleProp<ViewStyle>;
 };
 
