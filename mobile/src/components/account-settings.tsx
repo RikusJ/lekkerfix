@@ -6,7 +6,7 @@
 // mirrors the website's /account/delete for each kind. Rendered by
 // app/business/account.tsx, and for customers by the Account tab.
 import { useRef, useState } from "react";
-import { Linking, View, type TextInput } from "react-native";
+import { Linking, View, type TextInputInstance } from "react-native";
 import { CircleUserRound, ExternalLink, LogOut, Mail, Save, Trash2 } from "lucide-react-native";
 import { site } from "@shared/config";
 import type { Account, LocationValue } from "@shared/types";
@@ -133,8 +133,8 @@ function MyDetails({ account }: { account: Account }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [saving, setSaving] = useState(false);
-  const nameInput = useRef<TextInput>(null);
-  const phoneInput = useRef<TextInput>(null);
+  const nameInput = useRef<TextInputInstance>(null);
+  const phoneInput = useRef<TextInputInstance>(null);
 
   // Any change hides "saved" and the message for that field.
   function edited(field?: keyof DetailErrors) {
@@ -266,7 +266,7 @@ function DeleteAccount({ account }: { account: Account }) {
   const [typeError, setTypeError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const confirmInput = useRef<TextInput>(null);
+  const confirmInput = useRef<TextInputInstance>(null);
   const customer = isCustomer(account);
   const removed = customer ? removedFor.customer : removedFor.business;
 

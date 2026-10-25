@@ -2,7 +2,7 @@
 // one already sent with Edit and Withdraw. Mirrors the website's
 // src/app/business/requests/[id]/quote-panel.tsx.
 import { useState, type RefObject } from "react";
-import { View, type ScrollView } from "react-native";
+import { View, type ScrollViewInstance } from "react-native";
 import { Pencil, Send, Undo2 } from "lucide-react-native";
 import type { QuoteInput } from "@shared/api/contract";
 import { formatDateTime } from "@shared/jobs";
@@ -83,7 +83,7 @@ export function QuotePanel({
   customer: string;
   onLead: (lead: Lead) => void;
   // The screen's scroll view, to move to a field with a problem.
-  scrollRef?: RefObject<ScrollView | null>;
+  scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
   const quote = lead.myQuote;
   const sent = quote?.status === "sent";
@@ -217,7 +217,7 @@ function QuoteForm({
   lead: Lead;
   initial: Values;
   customer: string;
-  scrollRef?: RefObject<ScrollView | null>;
+  scrollRef?: RefObject<ScrollViewInstance | null>;
   note?: string;
   heading: string;
   intro: string;

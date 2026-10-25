@@ -1,13 +1,5 @@
 import { useContext, type ReactNode, type Ref } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  RefreshControl,
-  ScrollView,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View, type StyleProp, type ViewStyle, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomTabBarHeightContext } from "expo-router/js-tabs";
 import { HeaderHeightContext } from "expo-router/react-navigation";
@@ -53,7 +45,7 @@ export function Screen({
   // Space between the direct children.
   gap?: number;
   contentStyle?: StyleProp<ViewStyle>;
-  scrollRef?: Ref<ScrollView>;
+  scrollRef?: Ref<ScrollViewInstance>;
   testID?: string;
 }) {
   const insets = useSafeAreaInsets();

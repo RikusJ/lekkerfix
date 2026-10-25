@@ -1,14 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import {
-  ActivityIndicator,
-  Keyboard,
-  Pressable,
-  TextInput,
-  View,
-  type ReturnKeyTypeOptions,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
+import { ActivityIndicator, Keyboard, Pressable, TextInput, View, type ReturnKeyTypeOptions, type StyleProp, type ViewStyle, type TextInputInstance } from "react-native";
 import { X } from "lucide-react-native";
 import { colors, radii, shadows, touchTarget, type as typeScale } from "@/lib/theme";
 import { Field, FocusRing, inputBox } from "./field";
@@ -79,13 +70,13 @@ export function SuggestInput({
   placeholder?: string;
   autoFocus?: boolean;
   returnKeyType?: ReturnKeyTypeOptions;
-  inputRef?: Ref<TextInput>;
+  inputRef?: Ref<TextInputInstance>;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const [focused, setFocused] = useState(false);
   const clear = useFocusRing();
-  const input = useRef<TextInput | null>(null);
+  const input = useRef<TextInputInstance | null>(null);
   // A suggestion is being pressed or was just picked: the box losing focus
   // then mustn't close the list or count as leaving it (the web blurs
   // before the press lands).
@@ -98,10 +89,10 @@ export function SuggestInput({
   const options = sections.flatMap((s) => s.options);
   const open = focused && (options.length > 0 || Boolean(note));
 
-  function setRef(node: TextInput | null) {
+  function setRef(node: TextInputInstance | null) {
     input.current = node;
     if (typeof inputRef === "function") inputRef(node);
-    else if (inputRef) (inputRef as { current: TextInput | null }).current = node;
+    else if (inputRef) (inputRef as { current: TextInputInstance | null }).current = node;
   }
 
   function pick(key: string) {

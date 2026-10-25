@@ -1,8 +1,7 @@
 // Small form pieces for the business screens, like the website's
 // src/app/business/ui.tsx.
 import { useCallback, useRef, useState, type ComponentProps, type ReactNode, type Ref, type RefObject } from "react";
-import { Pressable, Switch, TextInput, View, type ScrollView, type StyleProp, type ViewStyle } from "react-native";
-import { useNavigation } from "expo-router";
+import { Pressable, Switch, TextInput, View, type StyleProp, type ViewStyle, type TextInputInstance, type ScrollViewInstance, type ViewInstance } from "react-native";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { site } from "@shared/config";
 import { Button, Chips, Field, FocusRing, Heading, Notice, Text, confirm, focusOutline, inputBox, scrollToView, useFocusRing } from "@/components/ui";
@@ -28,7 +27,7 @@ export function MoneyField({
   onChange: (value: string) => void;
   error?: string | null;
   placeholder?: string;
-  inputRef?: Ref<TextInput>;
+  inputRef?: Ref<TextInputInstance>;
   testID?: string;
 }) {
   const [focused, setFocused] = useState(false);
@@ -247,14 +246,14 @@ export type FormFocus = ReturnType<typeof useFormFocus>;
 //   <Screen scrollRef={focus.scrollRef}>
 //     <View ref={focus.at("price")}><MoneyField inputRef={focus.input("price")} ... /></View>
 //   if (!focus.first(errors, ["price", "message"])) send();
-export function useFormFocus(scrollRef?: RefObject<ScrollView | null>) {
-  const own = useRef<ScrollView>(null);
+export function useFormFocus(scrollRef?: RefObject<ScrollViewInstance | null>) {
+  const own = useRef<ScrollViewInstance>(null);
   const scroll = scrollRef ?? own;
-  const views = useRef(new Map<string, View>());
-  const inputs = useRef(new Map<string, TextInput>());
+  const views = useRef(new Map<string, ViewInstance>());
+  const inputs = useRef(new Map<string, TextInputInstance>());
   // One ref function per key, so React doesn't detach and attach every render.
-  const viewRefs = useRef(new Map<string, (node: View | null) => void>());
-  const inputRefs = useRef(new Map<string, (node: TextInput | null) => void>());
+  const viewRefs = useRef(new Map<string, (node: ViewInstance | null) => void>());
+  const inputRefs = useRef(new Map<string, (node: TextInputInstance | null) => void>());
 
   const at = useCallback((key: string) => {
     let ref = viewRefs.current.get(key);
@@ -309,11 +308,10 @@ export function problemsText(errors: Record<string, string>) {
 // Back, Android's back button and Cancel all come through here. Call the
 // returned function just before leaving on purpose, such as after saving.
 export function useLeaveGuard(dirty: boolean) {
-  const navigation = useNavigation();
   const allowed = useRef(false);
-  usePreventRemove(dirty, ({ data }) => {
+  usePreventRemove(dirty, ({ repeat }) => {
     if (allowed.current) {
-      navigation.dispatch(data.action);
+      repeat();
       return;
     }
     void confirm({
@@ -323,7 +321,7 @@ export function useLeaveGuard(dirty: boolean) {
       cancelText: "Keep editing",
       destructive: true,
     }).then((sure) => {
-      if (sure) navigation.dispatch(data.action);
+      if (sure) repeat();
     });
   });
   return useCallback(() => {

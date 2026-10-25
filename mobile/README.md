@@ -80,7 +80,7 @@ The `development` profile is for a custom development build, only needed if the 
 
 ### Android details
 
-- **Target API level:** Expo SDK 57 builds with Android API 36 (`compileSdk` and `targetSdk` 36, minimum Android 7, API 24), as Google Play asks, so no extra build settings are needed (no `expo-build-properties`).
+- **Target API level:** Expo SDK 58 (React Native 0.88) builds with `targetSdk` 36 and `compileSdk` 37 (minimum Android 7, API 24), as Google Play asks, so no extra build settings are needed (no `expo-build-properties`).
 - **Permissions:** only the camera (to take photos of the job) and location while the app is open (to find pros near you), plus storage on Android 9 and older, where the camera needs it to save the photo. They ask with a short explanation, and the app works without them: photos can come from the gallery and the suburb can be typed.
 - **Backup is off** (`android.allowBackup: false`), so the saved login, request links and contact details aren't copied to Google Drive and restored on another phone.
 - **Privacy policy:** the website's `/privacy` page, linked from For pros, sign-up, the request form's Check step and Account. Give its full address (`https://your-site/privacy`) in the Play Console, for the store listing and the Data safety form.

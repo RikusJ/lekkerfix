@@ -5,7 +5,7 @@
 // one, Supabase first wants the email confirmed. Nobody needs an account to
 // ask for help, so this screen never stands in front of a request.
 import { useRef, useState } from "react";
-import { View, type TextInput } from "react-native";
+import { View, type TextInputInstance } from "react-native";
 import { router } from "expo-router";
 import { showBusinessTab } from "@/components/business/navigation";
 import { openPrivacyPolicy } from "@/components/privacy-link";
@@ -42,10 +42,10 @@ export default function CustomerSignupScreen() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<SignupDoneState | null>(null);
   const inputs = {
-    name: useRef<TextInput>(null),
-    phone: useRef<TextInput>(null),
-    email: useRef<TextInput>(null),
-    password: useRef<TextInput>(null),
+    name: useRef<TextInputInstance>(null),
+    phone: useRef<TextInputInstance>(null),
+    email: useRef<TextInputInstance>(null),
+    password: useRef<TextInputInstance>(null),
   };
 
   function change(field: FieldName, value: string) {

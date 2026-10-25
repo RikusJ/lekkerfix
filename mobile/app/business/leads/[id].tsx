@@ -5,7 +5,7 @@
 // closed requests lead with that, so Call is at the top; so does a request
 // you've already quoted on, so your quote is the first thing you see.
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
-import { View, type ScrollView } from "react-native";
+import { View, type ScrollViewInstance } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { CalendarClock, Clock, MapPin, MessageSquare, UserRound, type LucideIcon } from "lucide-react-native";
 import { getService } from "@shared/data";
@@ -49,7 +49,7 @@ function Lead({ id }: { id: string }) {
   const catalog = useCatalog();
   const load = useCallback(() => api.getLead(id), [id]);
   const res = useResource(load);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   // Once a quote is sent it moves to the top of the screen, so take the
   // business there to see it (and the "Your quote is sent." note).

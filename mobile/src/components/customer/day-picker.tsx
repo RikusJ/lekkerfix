@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Pressable, ScrollView } from "react-native";
+import { Pressable, ScrollView, type ScrollViewInstance } from "react-native";
 import { isoDay } from "@shared/jobs";
 import { Text } from "@/components/ui";
 import { colors, radii, touchTarget } from "@/lib/theme";
@@ -12,7 +12,7 @@ const GAP = 8;
 // The next `count` days from today as a row to swipe, for picking a visit's
 // date. value is "YYYY-MM-DD".
 export function DayPicker({ value, onChange, count = 21 }: { value: string; onChange: (day: string) => void; count?: number }) {
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   const days = useMemo(() => {
     const out: { iso: string; date: Date }[] = [];
     const start = new Date();
