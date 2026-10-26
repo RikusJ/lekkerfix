@@ -3,8 +3,10 @@
 // Booked panel in src/app/business/requests/[id]/page.tsx.
 import { useState, type ReactNode } from "react";
 import { Linking, Platform, View } from "react-native";
-import { CircleCheck, MapPin, MessageCircle, Phone } from "lucide-react-native";
+import { CalendarPlus, CircleCheck, MapPin, MessageCircle, Navigation, Phone } from "lucide-react-native";
+import { appointmentText, directionsUrl, googleCalendarUrl, wazeUrl } from "@shared/appointments";
 import type { Lead } from "@shared/types";
+import { BookingChanges, MoveNotice } from "@/components/appointments/booking-changes";
 import { Badge, Button, Card, Heading, Notice, Text, confirm, showMessage, useLargeText } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { colors } from "@/lib/theme";
@@ -63,6 +65,10 @@ export function BookedPanel({
   const tel = contact.phone.replace(/[^\d+]/g, "");
   const whatsapp = whatsappNumber(contact.phone);
   const address = [contact.address, lead.location.label].filter(Boolean).join(", ");
+  const at = "lat" in lead.location ? lead.location : undefined;
+  const appointment = lead.appointment;
+  const startsAt = appointment?.startsAt ?? null;
+  const first = contact.name.split(" ")[0] || "the customer";
 
   async function markDone() {
     const sure = await confirm({
@@ -88,11 +94,51 @@ export function BookedPanel({
     <Card panel style={{ gap: 16 }} testID="booked">
       <View style={{ gap: 8 }}>
         {done ? <Badge tone="done">Done</Badge> : <Badge tone="booked">Booked with you</Badge>}
-        <Heading size="xl">Customer details</Heading>
+        <Heading size="xl">
+          {done ? "Customer details" : startsAt ? `Confirmed: ${appointmentText(startsAt, appointment?.hours)}` : "Customer details"}
+        </Heading>
         <Text color="inkSoft">
-          {done ? "You marked this job as done. Thanks for using LekkerFix." : "Contact them to confirm the time. Only you can see these details."}
+          {done
+            ? "You marked this job as done. Thanks for using LekkerFix."
+            : startsAt
+              ? `${first} accepted your quote and this time. Only you can see these details.`
+              : "Contact them to confirm the time. Only you can see these details."}
         </Text>
       </View>
+
+      {!done && appointment?.move ? (
+        <MoveNotice
+          move={appointment.move}
+          hours={appointment.hours}
+          me="business"
+          other={first}
+          onAnswer={async (accept) => onLead((await api.answerLeadNewTime(lead.id, { accept, startsAt: appointment.move?.startsAt })).lead)}
+        />
+      ) : null}
+
+      {!done && startsAt ? (
+        <Button
+          variant="secondary"
+          icon={CalendarPlus}
+          onPress={() =>
+            void open(
+              googleCalendarUrl({
+                uid: lead.id,
+                title: `LekkerFix: ${lead.title}`,
+                startsAt,
+                hours: appointment?.hours ?? null,
+                details: `${contact.name}, ${contact.phone}. Request #${lead.number}.`,
+                location: address,
+              }),
+              "Add it to your calendar by hand.",
+            )
+          }
+          fullWidth
+          testID="add-to-calendar"
+        >
+          Add to calendar
+        </Button>
+      ) : null}
 
       <Row label="Name">
         <Text size="xl" weight="bold" selectable>
@@ -141,9 +187,30 @@ export function BookedPanel({
           <Text size="lg" selectable>
             {address}
           </Text>
-          <Button variant="secondary" icon={MapPin} onPress={() => void open(mapsUrl(address), address)} testID="open-maps">
-            Open in maps
+          <Button variant="secondary" icon={Navigation} onPress={() => void open(directionsUrl(address, at), address)} testID="directions">
+            Directions
           </Button>
+          <View style={{ flexDirection: large ? "column" : "row", gap: 8 }}>
+            <Button
+              variant="secondary"
+              icon={MapPin}
+              onPress={() => void open(mapsUrl(address), address)}
+              fullWidth={large}
+              style={large ? undefined : { flex: 1 }}
+              testID="open-maps"
+            >
+              Other maps
+            </Button>
+            <Button
+              variant="secondary"
+              onPress={() => void open(wazeUrl(address, at), address)}
+              fullWidth={large}
+              style={large ? undefined : { flex: 1 }}
+              testID="waze"
+            >
+              Waze
+            </Button>
+          </View>
         </View>
       </Row>
 
@@ -164,6 +231,12 @@ export function BookedPanel({
           <Button variant="secondary" icon={CircleCheck} onPress={markDone} loading={saving} loadingText="Saving…" fullWidth testID="mark-done">
             Mark as done
           </Button>
+          <BookingChanges
+            other={first}
+            moving={appointment?.move?.by === "business"}
+            onMove={async (input) => onLead((await api.askLeadNewTime(lead.id, input)).lead)}
+            onCancel={async (reason) => onLead((await api.cancelLeadBooking(lead.id, reason)).lead)}
+          />
         </View>
       ) : null}
     </Card>

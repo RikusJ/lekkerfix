@@ -2,13 +2,23 @@
 
 import { refresh } from "next/cache";
 import { getAccount, isCustomer } from "@/lib/server/auth";
-import { acceptQuote, cancelJob, claimJobs, jobCustomerId, openToEveryone } from "@/lib/server/jobs";
+import { checkAppointment } from "@/lib/appointments";
+import {
+  acceptQuote,
+  cancelJob,
+  claimJobs,
+  customerAnswerMove,
+  customerCancelBooking,
+  customerMove,
+  jobCustomerId,
+  openToEveryone,
+} from "@/lib/server/jobs";
 
 // The request's id is the customer's private link, so knowing it is what
 // allows these, with or without an account. Each change only acts while the
 // request is still open.
 
-type Result = { error?: string };
+type Result = { error?: string; fields?: Record<string, string> };
 
 async function run(action: () => Promise<boolean>, stale: string): Promise<Result> {
   try {
@@ -50,4 +60,25 @@ export async function saveToMyAccountAction(jobId: string): Promise<Result> {
     console.error(error);
     return { error: "Something went wrong. Please try again." };
   }
+}
+
+// --- A booked appointment ----------------------------------------------------------
+
+export async function askNewTimeAction(jobId: string, day: string, time: string, note: string): Promise<Result> {
+  const checked = checkAppointment(day, time);
+  if (!("iso" in checked)) return { error: "Please check the highlighted fields.", fields: checked };
+  return run(() => customerMove(jobId, checked.iso, note.trim().slice(0, 300)), "This appointment can't be moved any more.");
+}
+
+export async function answerNewTimeAction(jobId: string, accept: boolean, startsAt: string): Promise<Result> {
+  return run(
+    async () => (await customerAnswerMove(jobId, accept, startsAt)) !== null,
+    "That new time has changed or gone. The page now shows the latest.",
+  );
+}
+
+export async function cancelBookingAction(jobId: string, reason: string): Promise<Result> {
+  const why = reason.trim().slice(0, 300);
+  if (why.length < 3) return { error: "Say in a few words why you're cancelling.", fields: { reason: "Say in a few words why you're cancelling." } };
+  return run(() => customerCancelBooking(jobId, why), "This appointment can't be cancelled any more.");
 }

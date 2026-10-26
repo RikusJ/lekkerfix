@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { CalendarCheck, CalendarClock, CircleCheck, CircleX, Clock, MapPin, Send, Siren, Undo2, UserRound, UserX } from "lucide-react";
 import { ServiceIcon } from "@/components/service-icon";
 import { Badge, CardLink, type BadgeTone } from "@/components/ui";
+import { appointmentText } from "@/lib/appointments";
 import { formatDateTime, whenText } from "@/lib/jobs";
 import { listingPrice, quotePrice, quoteTypeLabels } from "@/lib/prices";
 import type { Lead, Quote, Service } from "@/lib/types";
@@ -14,7 +15,13 @@ export function leadState(lead: Lead): { label: string; tone: BadgeTone; icon: R
       ? { label: "Done", tone: "outline", icon: <CircleCheck aria-hidden /> }
       : { label: "Booked with you", tone: "leaf", icon: <CalendarCheck aria-hidden /> };
   }
-  if (lead.status === "cancelled") return { label: "Customer cancelled", tone: "oat", icon: <CircleX aria-hidden /> };
+  if (lead.status === "cancelled") {
+    return {
+      label: lead.cancelledBy === "business" ? "You cancelled" : "Customer cancelled",
+      tone: "oat",
+      icon: <CircleX aria-hidden />,
+    };
+  }
   if (quote?.status === "declined" || lead.status !== "open") {
     return { label: "Customer chose someone else", tone: "oat", icon: <UserX aria-hidden /> };
   }
@@ -93,13 +100,24 @@ export function LeadCard({ lead, service }: { lead: Lead; service?: Service }) {
             {lead.km !== undefined && `, ${kmText(lead.km)}`}
           </span>
         </li>
-        <li className="flex items-start gap-2">
-          <CalendarClock className="mt-0.5 size-5 shrink-0" aria-hidden />
-          <span className="min-w-0">
-            <span className="sr-only">When: </span>
-            {whenText(lead, service?.booking ?? "quote")}
-          </span>
-        </li>
+        {lead.appointment?.startsAt ? (
+          <li className="flex items-start gap-2 font-semibold text-ink">
+            <CalendarCheck className="mt-0.5 size-5 shrink-0 text-leaf" aria-hidden />
+            <span className="min-w-0">
+              <span className="sr-only">Appointment: </span>
+              {appointmentText(lead.appointment.startsAt, lead.appointment.hours)}
+              {lead.appointment.move && " (new time asked)"}
+            </span>
+          </li>
+        ) : (
+          <li className="flex items-start gap-2">
+            <CalendarClock className="mt-0.5 size-5 shrink-0" aria-hidden />
+            <span className="min-w-0">
+              <span className="sr-only">When: </span>
+              {whenText(lead, service?.booking ?? "quote")}
+            </span>
+          </li>
+        )}
         <li className="flex items-start gap-2">
           <Clock className="mt-0.5 size-5 shrink-0" aria-hidden />
           <span className="min-w-0">Sent {formatDateTime(lead.createdAt)}</span>

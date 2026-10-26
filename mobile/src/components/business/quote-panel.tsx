@@ -3,8 +3,9 @@
 // src/app/business/requests/[id]/quote-panel.tsx.
 import { useState, type RefObject } from "react";
 import { View, type ScrollViewInstance } from "react-native";
-import { Pencil, Send, Undo2 } from "lucide-react-native";
+import { CalendarClock, Pencil, Send, Undo2, UserX } from "lucide-react-native";
 import type { QuoteInput } from "@shared/api/contract";
+import { appointmentText, checkAppointment, hourOptions, localDay, localTime } from "@shared/appointments";
 import { formatDateTime } from "@shared/jobs";
 import { defaultQuoteType, listingPrice, quotePrice, quoteTypeLabels, quoteTypeOptions } from "@shared/prices";
 import type { BookingType, Lead, QuoteType } from "@shared/types";
@@ -12,6 +13,7 @@ import { Button, Card, Heading, Notice, Text, TextField, confirm } from "@/compo
 import { api, errorMessage, fieldErrors } from "@/lib/api";
 import type { Errors } from "./business-fields";
 import { HintChips, MoneyField, problemsText, useFormFocus } from "./form-bits";
+import { AppointmentFields } from "../appointments/appointment-fields";
 
 const priceLabels: Record<QuoteType, string> = {
   fixed: "Price for the job",
@@ -22,9 +24,18 @@ const priceLabels: Record<QuoteType, string> = {
 };
 
 // The fields in the order they appear, for moving to the first problem.
-const fieldOrder = ["priceType", "price", "priceMax", "message", "available"];
+const fieldOrder = ["priceType", "price", "priceMax", "date", "time", "message"];
 
-type Values = { priceType: QuoteType; price: string; priceMax: string; message: string; available: string };
+type Values = {
+  priceType: QuoteType;
+  price: string;
+  priceMax: string;
+  message: string;
+  available: string;
+  date: string;
+  time: string;
+  hours: string;
+};
 
 // The form starts from the quote already sent, or from the listing the
 // customer picked.
@@ -37,6 +48,9 @@ function quoteDefaults(lead: Lead, booking: BookingType): Values {
       priceMax: quote.priceMax === null ? "" : String(quote.priceMax),
       message: quote.message,
       available: quote.available,
+      date: quote.startsAt ? localDay(quote.startsAt) : "",
+      time: quote.startsAt ? localTime(quote.startsAt) : "",
+      hours: quote.hours === null ? "" : String(quote.hours),
     };
   }
   const listing = lead.listing;
@@ -46,6 +60,10 @@ function quoteDefaults(lead: Lead, booking: BookingType): Values {
     priceMax: "",
     message: "",
     available: "",
+    // The day the customer asked for, when they picked one.
+    date: lead.visit?.date ?? "",
+    time: "",
+    hours: lead.visit && hourOptions.includes(lead.visit.hours) ? String(lead.visit.hours) : "",
   };
 }
 
@@ -59,6 +77,8 @@ function checkQuote(values: Values): { input: QuoteInput; errors: Errors } {
     if (priceMax < price) errors.priceMax = "Make this the same as the starting price or more, or leave it empty.";
     else if (priceMax === price) priceMax = null;
   }
+  const time = checkAppointment(values.date, values.time);
+  if (!("iso" in time)) Object.assign(errors, time);
   return {
     input: {
       priceType: values.priceType,
@@ -66,6 +86,9 @@ function checkQuote(values: Values): { input: QuoteInput; errors: Errors } {
       priceMax,
       message: values.message.trim(),
       available: values.available.trim(),
+      date: values.date,
+      time: values.time,
+      hours: values.hours ? Number(values.hours) : null,
     },
     errors,
   };
@@ -76,12 +99,15 @@ export function QuotePanel({
   booking,
   customer,
   onLead,
+  onDeclined,
   scrollRef,
 }: {
   lead: Lead;
   booking: BookingType;
   customer: string;
   onLead: (lead: Lead) => void;
+  // After turning down a direct request, which then no longer shows.
+  onDeclined?: () => void;
   // The screen's scroll view, to move to a field with a problem.
   scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
@@ -126,7 +152,11 @@ export function QuotePanel({
           </Text>
           <Text color="inkSoft">{quoteTypeLabels[quote.priceType]}</Text>
         </View>
-        {quote.available ? (
+        {quote.startsAt ? (
+          <Notice tone="success" icon={CalendarClock}>
+            You offered: {appointmentText(quote.startsAt, quote.hours)}
+          </Notice>
+        ) : quote.available ? (
           <Text>
             <Text weight="bold">You can come:</Text> {quote.available}
           </Text>
@@ -137,8 +167,8 @@ export function QuotePanel({
           </Card>
         ) : null}
         <Text color="inkSoft">
-          Sent {formatDateTime(quote.createdAt)}. Waiting for {customer} to decide. You can change your quote or take it back
-          until then.
+          Sent {formatDateTime(quote.createdAt)}. Waiting for {customer} to decide. If they accept, that time is confirmed.
+          You can change your quote or take it back until then.
         </Text>
         {error ? <Notice tone="error">{error}</Notice> : null}
         <View style={{ gap: 8 }}>
@@ -172,33 +202,77 @@ export function QuotePanel({
   }
 
   const listing = lead.listing;
+  const accepting = lead.direct && !quote;
   return (
-    <QuoteForm
-      lead={lead}
-      initial={quoteDefaults(lead, booking)}
-      customer={customer}
-      scrollRef={scrollRef}
-      note={
-        listing && listing.price !== null
-          ? `${customer} chose “${listing.name}” at ${listingPrice(listing)}. Quote a different price if the job needs it.`
-          : undefined
-      }
-      heading={sent ? "Edit your quote" : quote?.status === "withdrawn" ? "Send a new quote" : "Send a quote"}
-      intro={
-        quote?.status === "withdrawn"
-          ? "You withdrew your quote. You can send a new one while the request is open."
-          : sent
-            ? `Change anything and send it again. ${customer} sees the new quote straight away.`
-            : `Tell ${customer} your price. They compare the quotes they get and accept the one they like.`
-      }
-      submitLabel={sent ? "Update quote" : "Send quote"}
-      onCancel={sent ? () => setEditing(false) : undefined}
-      onSent={(next) => {
-        setNotice("Your quote is sent. The customer sees it on their request page.");
-        setEditing(false);
-        onLead(next);
-      }}
-    />
+    <View style={{ gap: 16 }}>
+      <QuoteForm
+        lead={lead}
+        initial={quoteDefaults(lead, booking)}
+        customer={customer}
+        scrollRef={scrollRef}
+        note={
+          listing && listing.price !== null
+            ? `${customer} chose “${listing.name}” at ${listingPrice(listing)}. Quote a different price if the job needs it.`
+            : undefined
+        }
+        heading={
+          sent ? "Edit your quote" : quote?.status === "withdrawn" ? "Send a new quote" : accepting ? "Accept this booking" : "Send a quote"
+        }
+        intro={
+          quote?.status === "withdrawn"
+            ? "You withdrew your quote. You can send a new one while the request is open."
+            : sent
+              ? `Change anything and send it again. ${customer} sees the new quote straight away.`
+              : accepting
+                ? `Choose the day and time you can come, and check the price. ${customer} then confirms, and you get their number and address.`
+                : `Tell ${customer} your price and when you can come. If they accept, that time is confirmed.`
+        }
+        submitLabel={sent ? "Update quote" : accepting ? "Accept and send the time" : "Send quote"}
+        onCancel={sent ? () => setEditing(false) : undefined}
+        onSent={(next) => {
+          setNotice("Your quote is sent. The customer sees it on their request page.");
+          setEditing(false);
+          onLead(next);
+        }}
+      />
+      {lead.direct && !sent ? <DeclineCard lead={lead} customer={customer} onDeclined={onDeclined} /> : null}
+    </View>
+  );
+}
+
+// For a request asked of this business directly: turn it down, so it goes
+// to other businesses nearby.
+function DeclineCard({ lead, customer, onDeclined }: { lead: Lead; customer: string; onDeclined?: () => void }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function decline() {
+    const sure = await confirm({
+      title: "Turn down this request?",
+      message: `${customer} is told you can't take it, and the request goes to other businesses near them. You won't see it again.`,
+      confirmText: "Turn it down",
+      cancelText: "Keep it",
+      destructive: true,
+    });
+    if (!sure) return;
+    setError(null);
+    setSaving(true);
+    try {
+      await api.declineLead(lead.id);
+      onDeclined?.();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <Card style={{ gap: 12 }}>
+      <Text color="inkSoft">Can&apos;t take this job? Let {customer} know, and we&apos;ll send it to other businesses nearby.</Text>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      <Button variant="secondary" icon={UserX} onPress={decline} loading={saving} loadingText="Saving…" fullWidth testID="decline-lead">
+        I can&apos;t take this job
+      </Button>
+    </Card>
   );
 }
 
@@ -311,19 +385,20 @@ function QuoteForm({
         />
       </View>
 
-      <View ref={focus.at("available")}>
-        <TextField
-          ref={focus.input("available")}
-          label="When can you come?"
-          optional
-          hint="A day and a time helps the customer choose."
-          placeholder="For example: Saturday"
-          value={values.available}
-          onChangeText={set("available")}
-          error={errors.available}
-          maxLength={120}
-          testID="quote-available"
-        />
+      <View ref={focus.at("date")} style={{ gap: 8 }}>
+        <Heading size="lg">When can you come?</Heading>
+        <Text color="inkSoft">{customer} sees this time on your quote. When they accept, it&apos;s the confirmed appointment.</Text>
+        <View ref={focus.at("time")}>
+          <AppointmentFields
+            values={values}
+            onChange={(next) => {
+              setValues((v) => ({ ...v, ...next }));
+              setErrors(({ date: _d, time: _t, ...rest }) => rest);
+            }}
+            errors={errors}
+            withHours
+          />
+        </View>
       </View>
 
       <View ref={focus.at("send")} style={{ gap: 12 }}>

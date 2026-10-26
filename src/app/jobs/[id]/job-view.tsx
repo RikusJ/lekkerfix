@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   CalendarCheck,
   CalendarClock,
+  CalendarPlus,
   Check,
   CircleCheck,
   CircleX,
@@ -22,13 +23,22 @@ import { getService, proNoun, type Service } from "@/lib/data";
 import { formatDateTime, frequencyLabel, urgencyLabel, whenText } from "@/lib/jobs";
 import { distanceKm } from "@/lib/places";
 import { listingPrice, quotePrice, quoteTypeLabels } from "@/lib/prices";
-import type { CustomerJob, RequestSaveState } from "@/lib/types";
+import { appointmentText, dayOptions, googleCalendarUrl, timeOptions } from "@/lib/appointments";
+import type { Appointment, CustomerJob, RequestSaveState } from "@/lib/types";
 import { useCatalog } from "@/components/catalog-provider";
 import { Avatar } from "@/components/avatar";
 import { formatKm } from "@/components/pro-card";
 import { VerifiedBadges } from "@/components/verified-badges";
 import { Badge, Button, ButtonLink, JobStatusBadge, Notice, cardClass } from "@/components/ui";
-import { acceptQuoteAction, askEveryoneAction, cancelRequestAction, saveToMyAccountAction } from "./actions";
+import {
+  acceptQuoteAction,
+  answerNewTimeAction,
+  askEveryoneAction,
+  askNewTimeAction,
+  cancelBookingAction,
+  cancelRequestAction,
+  saveToMyAccountAction,
+} from "./actions";
 
 type JobQuote = CustomerJob["quotes"][number];
 
@@ -48,9 +58,9 @@ export function JobView({ job, fresh, saved }: { job: CustomerJob; fresh: boolea
   const service = getService(catalog, job.service);
   const accepted = job.quotes.find((q) => q.status === "accepted");
 
-  // New quotes show up without reloading while the request is open.
+  // New quotes, and answers about the appointment, show up without reloading.
   useEffect(() => {
-    if (job.status !== "open") return;
+    if (job.status !== "open" && job.status !== "booked") return;
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") router.refresh();
     }, REFRESH_MS);
@@ -73,8 +83,21 @@ export function JobView({ job, fresh, saved }: { job: CustomerJob; fresh: boolea
           <span className="grid size-14 place-items-center rounded-full bg-oat text-ink-soft [&_svg]:size-7" aria-hidden>
             <CircleX />
           </span>
-          <h2 className="heading-3 mt-4">You cancelled this request</h2>
-          <p className="mt-1 text-ink-soft">Businesses can no longer see it or send quotes.</p>
+          <h2 className="heading-3 mt-4">
+            {job.cancelledBy === "business"
+              ? `${accepted?.business.name ?? "The business"} cancelled the appointment`
+              : !accepted
+                ? "You cancelled this request"
+                : job.cancelledBy === "customer"
+                  ? "You cancelled the appointment"
+                  : "This appointment was cancelled"}
+          </h2>
+          {job.cancelReason && <p className="mt-1 break-words">Reason: &ldquo;{job.cancelReason}&rdquo;</p>}
+          <p className="mt-1 text-ink-soft">
+            {job.cancelledBy === "business"
+              ? "Sorry about that. Send a new request and other businesses can quote."
+              : "Businesses can no longer see it or send quotes."}
+          </p>
           <ButtonLink href="/request" className="mt-6">
             Ask for help
           </ButtonLink>
@@ -116,7 +139,7 @@ function Header({ job, service }: { job: CustomerJob; service?: Service }) {
 // Sent, Quotes in, Booked, Done. Steps behind are ticked; the next one has
 // an outline, so a booked request doesn't look finished.
 function Tracker({ job, quotes }: { job: CustomerJob; quotes: number }) {
-  const stages = ["Sent", "Quotes in", "Booked", "Done"];
+  const stages = ["Sent", "Quotes in", "Confirmed", "Done"];
   const reached = { open: quotes > 0 ? 2 : 1, booked: 3, done: 4, cancelled: 0 }[job.status];
   return (
     <ol aria-label="Progress" className="grid grid-cols-4 gap-1 pt-1">
@@ -326,7 +349,9 @@ function Offers({ job, service }: { job: CustomerJob; service?: Service }) {
   }
 
   const waiting = requested
-    ? `Sent to ${requested.name} only. You'll see their reply here.`
+    ? job.listing
+      ? `Waiting for ${requested.name} to confirm a day and time. You'll see it here, and then you confirm.`
+      : `Sent to ${requested.name} only. You'll see their reply here.`
     : job.requestedGone
       ? `The pro you asked is no longer on LekkerFix. Ask other ${plural} instead.`
       : job.matching > 0
@@ -341,13 +366,20 @@ function Offers({ job, service }: { job: CustomerJob; service?: Service }) {
             {requested && job.listing ? `Reply from ${requested.name}` : "Quotes to compare"}
           </h2>
           <p className="mt-1 text-ink-soft">
-            Press Accept and book on the one you want. Nothing is booked until you do, and you pay the business directly.
+            Each one says when they can come. Press Accept on the one you want: that time is then confirmed. Nothing is booked
+            until you do, and you pay the business directly.
           </p>
         </div>
       ) : (
         <h2 id="quotes-title" className="sr-only">
           Quotes
         </h2>
+      )}
+
+      {job.declinedBy.length > 0 && (
+        <Notice tone="sand" title={`${job.declinedBy.join(" and ")} can't take this job`}>
+          <p>We&apos;ve sent your request to other {plural} near you instead.</p>
+        </Notice>
       )}
 
       {error && (
@@ -461,13 +493,22 @@ function QuoteCard({
         <div className="border-t border-line pt-3 sm:border-0 sm:pt-0 sm:text-right">
           <p className="text-badge font-semibold text-ink-soft">{quoteTypeLabels[quote.priceType]}</p>
           <p className="price text-[1.75rem] font-extrabold leading-tight">{quotePrice(quote)}</p>
-          {quote.available && (
+          {!quote.startsAt && quote.available && (
             <p className="mt-1 inline-flex items-center gap-1.5 text-body-sm text-ink-soft">
               <Clock className="size-5 shrink-0" aria-hidden /> {quote.available}
             </p>
           )}
         </div>
       </div>
+
+      {quote.startsAt && (
+        <p className="mt-4 flex items-start gap-2.5 rounded-input bg-leaf-tint p-4 font-bold text-leaf-ink">
+          <CalendarClock className="mt-0.5 size-6 shrink-0" aria-hidden />
+          <span>
+            Can come {comeText(quote.startsAt, quote.hours)}
+          </span>
+        </p>
+      )}
 
       {quote.message && (
         <blockquote className="mt-4 whitespace-pre-line break-words rounded-input bg-sand p-4">&ldquo;{quote.message}&rdquo;</blockquote>
@@ -482,8 +523,9 @@ function QuoteCard({
       {confirming ? (
         <div className="mt-5 space-y-3 rounded-input bg-brand-100 p-4" role="group" aria-label={`Book ${business.name}`}>
           <p>
-            Book <span className="font-bold">{business.name}</span> for <span className="price font-bold">{quotePrice(quote)}</span>?
-            We&apos;ll share your name, number and address with them, and close the other quotes.
+            Book <span className="font-bold">{business.name}</span> for <span className="price font-bold">{quotePrice(quote)}</span>
+            {quote.startsAt && <>, {comeText(quote.startsAt, quote.hours)}</>}? We&apos;ll share your name, number and address
+            with them, and close the other quotes.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button size="lg" loading={pending} onClick={onAccept} iconStart={<Check />} className="sm:flex-1">
@@ -496,17 +538,26 @@ function QuoteCard({
         </div>
       ) : (
         <Button size="lg" block onClick={() => setConfirming(true)} className="mt-5">
-          Accept and book
+          {quote.startsAt ? "Accept this time and book" : "Accept and book"}
         </Button>
       )}
     </article>
   );
 }
 
+// "tomorrow at 09:00 to 11:00", or "on Thu 6 Nov at 09:00".
+function comeText(iso: string, hours: number | null) {
+  const text = appointmentText(iso, hours);
+  return /^(Today|Tomorrow)/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : `on ${text}`;
+}
+
 function Booked({ job, service, quote }: { job: CustomerJob; service?: Service; quote: JobQuote }) {
   const { business } = quote;
   const first = firstName(business.contactName);
   const done = job.status === "done";
+  const appointment = job.appointment;
+  const startsAt = appointment?.startsAt ?? null;
+  const when = startsAt ? appointmentText(startsAt, appointment?.hours) : null;
   return (
     <section className="space-y-4">
       <div className="rounded-card bg-leaf-tint p-5 text-leaf-ink sm:p-7">
@@ -514,11 +565,16 @@ function Booked({ job, service, quote }: { job: CustomerJob; service?: Service; 
           {done ? <CircleCheck /> : <CalendarCheck />}
         </span>
         <h2 className="heading-panel mt-4">
-          {done ? `${business.name} marked this job as done` : `You're booked with ${business.name}`}
+          {done ? `${business.name} marked this job as done` : when ? `Confirmed: ${when}` : `You're booked with ${business.name}`}
         </h2>
         <p className="mt-2">
           {done ? (
             `Something not right? Call ${first} on the number below.`
+          ) : when ? (
+            <>
+              {business.name} is coming then. {first} has your number (
+              <span className="whitespace-nowrap">{job.phone}</span>) and address.
+            </>
           ) : (
             <>
               {first} has your number and address, and will call you on{" "}
@@ -526,7 +582,31 @@ function Booked({ job, service, quote }: { job: CustomerJob; service?: Service; 
             </>
           )}
         </p>
+        {!done && startsAt && (
+          <div className="mt-4 flex flex-wrap gap-3">
+            <ButtonLink href={`/jobs/${job.id}/calendar`} variant="secondary" iconStart={<CalendarPlus />}>
+              Add to calendar
+            </ButtonLink>
+            <ButtonLink
+              href={googleCalendarUrl({
+                uid: job.id,
+                title: `${business.name}: ${job.title}`,
+                startsAt,
+                hours: appointment?.hours ?? null,
+                details: `${business.contactName}${quote.phone ? `, ${quote.phone}` : ""}. LekkerFix request #${job.number}.`,
+                location: [job.address, job.location.label].filter(Boolean).join(", "),
+              })}
+              target="_blank"
+              rel="noreferrer"
+              variant="tertiary"
+            >
+              Google Calendar
+            </ButtonLink>
+          </div>
+        )}
       </div>
+
+      {!done && appointment?.move && <MoveNotice job={job} move={appointment.move} business={business.name} />}
 
       <div className={cardClass({ padding: "md", className: "flex flex-col gap-4 sm:flex-row sm:items-center" })}>
         <div className="flex min-w-0 flex-1 items-center gap-4">
@@ -552,17 +632,204 @@ function Booked({ job, service, quote }: { job: CustomerJob; service?: Service; 
             <dt className="text-ink-soft">{quoteTypeLabels[quote.priceType]}</dt>
             <dd className="price shrink-0 text-right font-bold">{quotePrice(quote)}</dd>
           </div>
-          {quote.available && (
+          {(when || quote.available) && (
             <div className="flex justify-between gap-4">
               <dt className="text-ink-soft">When</dt>
-              <dd className="min-w-0 text-right font-bold">{quote.available}</dd>
+              <dd className="min-w-0 text-right font-bold">{when ?? quote.available}</dd>
             </div>
           )}
         </dl>
         {quote.message && <p className="mt-3 whitespace-pre-line break-words text-ink-soft">&ldquo;{quote.message}&rdquo;</p>}
         <p className="mt-4 text-body-sm text-ink-soft">You pay {first} directly. LekkerFix doesn&apos;t take payments yet.</p>
       </div>
+
+      {!done && <BookingControls job={job} business={business.name} moving={appointment?.move?.by === "customer"} />}
     </section>
+  );
+}
+
+// A new time one side asked for: the business's to accept or turn down, or
+// the customer's own, waiting, with a way to take it back.
+function MoveNotice({ job, move, business }: { job: CustomerJob; move: NonNullable<Appointment["move"]>; business: string }) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const newTime = appointmentText(move.startsAt, job.appointment?.hours);
+  function answer(accept: boolean) {
+    setError(null);
+    start(async () => {
+      const result = await answerNewTimeAction(job.id, accept, move.startsAt);
+      if (result.error) setError(result.error);
+    });
+  }
+  const problem = error && (
+    <Notice tone="alarm" role="alert" className="mt-3">
+      {error}
+    </Notice>
+  );
+  if (move.by === "customer") {
+    return (
+      <Notice tone="sand" title={`You asked to move it to ${newTime}`}>
+        <p>Waiting for {business} to accept. Until then, the time above stays.</p>
+        {problem}
+        <Button variant="secondary" loading={pending} onClick={() => answer(false)} className="mt-3">
+          Take back my request
+        </Button>
+      </Notice>
+    );
+  }
+  return (
+    <Notice tone="peach" title={`${business} asked to move it to ${newTime}`}>
+      {move.note && <p className="break-words">&ldquo;{move.note}&rdquo;</p>}
+      {problem}
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+        <Button loading={pending} onClick={() => answer(true)}>
+          Accept the new time
+        </Button>
+        <Button variant="secondary" loading={pending} onClick={() => answer(false)}>
+          Keep the time we agreed
+        </Button>
+      </div>
+    </Notice>
+  );
+}
+
+// Ask for a new time, or cancel the appointment with a reason.
+function BookingControls({ job, business, moving }: { job: CustomerJob; business: string; moving: boolean }) {
+  const [open, setOpen] = useState<"move" | "cancel" | null>(null);
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [sent, setSent] = useState(false);
+  const [days] = useState(() => dayOptions());
+
+  function close() {
+    setOpen(null);
+    setError(null);
+    setFields({});
+  }
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const value = (name: string) => String(form.get(name) ?? "");
+    setError(null);
+    start(async () => {
+      const result =
+        open === "move"
+          ? await askNewTimeAction(job.id, value("date"), value("time"), value("note"))
+          : await cancelBookingAction(job.id, value("reason"));
+      setFields(result.fields ?? {});
+      if (result.error) setError(result.error);
+      else {
+        setSent(open === "move");
+        setOpen(null);
+      }
+    });
+  }
+
+  if (open === "move") {
+    return (
+      <form onSubmit={submit} noValidate className={cardClass({ padding: "md", className: "space-y-5" })}>
+        <div>
+          <h3 className="heading-3">Ask for a new time</h3>
+          <p className="mt-1 text-ink-soft">{business} is asked to accept it. Until they do, the time you agreed stays.</p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="label">New day</span>
+            <select name="date" defaultValue="" className="input" aria-invalid={fields.date ? true : undefined}>
+              <option value="" disabled>
+                Choose a day
+              </option>
+              {days.map((d) => (
+                <option key={d.value} value={d.value}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+            {fields.date && <span className="mt-1 block font-semibold text-alarm-ink">{fields.date}</span>}
+          </label>
+          <label className="block">
+            <span className="label">New start time</span>
+            <select name="time" defaultValue="" className="input" aria-invalid={fields.time ? true : undefined}>
+              <option value="" disabled>
+                Choose a time
+              </option>
+              {timeOptions.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+            {fields.time && <span className="mt-1 block font-semibold text-alarm-ink">{fields.time}</span>}
+          </label>
+        </div>
+        <label className="block">
+          <span className="label">
+            Message to {business} <span className="font-normal text-ink-soft">(optional)</span>
+          </span>
+          <input name="note" maxLength={300} className="input" placeholder="For example: I have to work late that day." />
+        </label>
+        {error && (
+          <Notice tone="alarm" role="alert">
+            {error}
+          </Notice>
+        )}
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Button type="submit" loading={pending} loadingText="Sending…">
+            Send the new time
+          </Button>
+          <Button variant="secondary" onClick={close}>
+            Never mind
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
+  if (open === "cancel") {
+    return (
+      <form onSubmit={submit} noValidate className="space-y-4 rounded-card bg-alarm-tint p-5 text-alarm-ink">
+        <h3 className="heading-3">Cancel this appointment?</h3>
+        <p>{business} is told straight away. Asking for a new time is often easier for both of you.</p>
+        <label className="block">
+          <span className="label">Why? {business} sees this</span>
+          <textarea name="reason" rows={2} maxLength={300} className="input" aria-invalid={fields.reason ? true : undefined} />
+          {fields.reason && <span className="mt-1 block font-semibold">{fields.reason}</span>}
+        </label>
+        {error && !fields.reason && (
+          <Notice tone="alarm" role="alert">
+            {error}
+          </Notice>
+        )}
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Button type="submit" variant="danger" loading={pending} loadingText="Cancelling…">
+            Yes, cancel it
+          </Button>
+          <Button variant="secondary" onClick={close}>
+            Keep the appointment
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {sent && (
+        <Notice tone="leaf" role="status">
+          We&apos;ve asked {business}. The time changes once they accept it.
+        </Notice>
+      )}
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button variant="secondary" iconStart={<CalendarClock />} onClick={() => setOpen("move")}>
+          {moving ? "Ask for a different time" : "Need a different time?"}
+        </Button>
+        <Button variant="tertiary" iconStart={<CircleX />} onClick={() => setOpen("cancel")} className="self-start">
+          Cancel appointment
+        </Button>
+      </div>
+    </div>
   );
 }
 

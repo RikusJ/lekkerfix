@@ -36,7 +36,7 @@ You need Node.js 20 or newer and a free Supabase account.
 ### 1. Create the Supabase project
 
 1. Go to [supabase.com/dashboard](https://supabase.com/dashboard) and create a new project. Pick the region closest to your customers and save the database password somewhere safe.
-2. In the project, open **SQL Editor**, click **New query**, and run the four files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
+2. In the project, open **SQL Editor**, click **New query**, and run the five files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
 
    ```powershell
    Get-Content supabase\migrations\20261012150000_initial_schema.sql -Raw | Set-Clipboard
@@ -60,7 +60,13 @@ You need Node.js 20 or newer and a free Supabase account.
    Get-Content supabase\migrations\20261018090000_customer_accounts.sql -Raw | Set-Clipboard
    ```
 
-   All four are safe to run again later. If you set up the project before a file existed, run just the newer ones, in order, **before** you deploy the code that needs them: the site reads the columns they add, so logging in and the app's signed-in screens fail until they have run.
+   Then the fifth, which adds confirmed appointment times, moving and cancelling them, and requests a business turns down:
+
+   ```powershell
+   Get-Content supabase\migrations\20261026090000_appointments.sql -Raw | Set-Clipboard
+   ```
+
+   All five are safe to run again later. If you set up the project before a file existed, run just the newer ones, in order, **before** you deploy the code that needs them: the site reads the columns they add, so logging in and the app's signed-in screens fail until they have run.
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `http://localhost:3000` (your real domain once the site is live) and add `http://localhost:3000/**` under **Redirect URLs**.
 4. While you're testing, you can turn off **Confirm email** under **Authentication > Sign In / Providers > Email**, so a new account can log in straight away. Turn it back on before you launch, and set up your own email sender under **Authentication > Emails > SMTP Settings**, with `LekkerFix` as the **Sender name**: Supabase's built-in sender only sends a few emails an hour (and every customer and business sign-up sends one), and the sender name is what people see on their sign-up and password reset emails.
 
@@ -72,6 +78,16 @@ notepad .env.local
 ```
 
 Fill in the three values from **Project Settings > API Keys** and **Project Settings > Data API**, and save. `.env.local` is never committed. The secret key gives full access to the database, so keep it private.
+
+### Emails and reminders (optional while testing)
+
+LekkerFix emails people when something happens: a new request for a business, a quote for the customer, a confirmed, moved or cancelled appointment, and a reminder the day before. They go through [Resend](https://resend.com). Until `RESEND_API_KEY` is set, they're only written to the server log, so everything else works without it.
+
+1. In Resend, add and verify the domain `notifications.lekkerfix.com` (it gives you DNS records to add at Porkbun), then create an API key.
+2. Put the key in `RESEND_API_KEY` (in `.env.local`, and in Vercel's environment variables once live). `EMAIL_FROM` is optional.
+3. The day-before reminders run once a day from `vercel.json` (17:00 in South Africa). Set `CRON_SECRET` in Vercel to a long random text; Vercel sends it with each run, and `/api/cron/reminders` turns away anything without it.
+
+Customers who send a request without an account have no email address, so they see the news on their request's page instead (it updates by itself).
 
 ### 3. Install, create your admin account, and run
 

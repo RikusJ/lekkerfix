@@ -25,6 +25,7 @@ export const businessHref = {
   signup: "/business/signup",
   forgotPassword: "/business/forgot-password",
   lead: (id: string) => `/business/leads/${encodeURIComponent(id)}`,
+  schedule: "/business/schedule", // confirmed appointments, day by day
   services: "/business/services",
   newService: "/business/services/new",
   service: (id: string) => `/business/services/${encodeURIComponent(id)}`,

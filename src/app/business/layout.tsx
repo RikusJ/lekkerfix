@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
-import { Inbox, LayoutDashboard, Store, Tag } from "lucide-react";
+import { CalendarDays, Inbox, LayoutDashboard, Store, Tag } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard-shell";
 
 export const metadata: Metadata = {
@@ -17,6 +17,7 @@ export default function BusinessLayout({ children }: { children: ReactNode }) {
       nav={[
         { href: "/business", label: "Overview", icon: <LayoutDashboard />, exact: true },
         { href: "/business/requests", label: "Requests", icon: <Inbox /> },
+        { href: "/business/schedule", label: "Schedule", icon: <CalendarDays /> },
         { href: "/business/services", label: "Services", icon: <Tag /> },
         { href: "/business/profile", label: "Profile", icon: <Store /> },
       ]}

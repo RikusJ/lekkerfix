@@ -12,6 +12,7 @@ import { View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { ClipboardList, ClipboardPaste, Link2, Plus } from "lucide-react-native";
+import { appointmentText } from "@shared/appointments";
 import { getService } from "@shared/data";
 import { formatDate } from "@shared/jobs";
 import type { CustomerJob, JobStatus, RequestListItem } from "@shared/types";
@@ -55,11 +56,12 @@ type Row = {
   status?: JobStatus;
   quotes?: number;
   bookedWith?: string | null;
+  startsAt?: string | null;
   missing?: boolean;
 };
 
 function fromAccount(r: RequestListItem): Row {
-  return { id: r.id, title: r.title, service: r.service, createdAt: r.createdAt, status: r.status, quotes: r.quotes, bookedWith: r.bookedWith };
+  return { id: r.id, title: r.title, service: r.service, createdAt: r.createdAt, status: r.status, quotes: r.quotes, bookedWith: r.bookedWith, startsAt: r.startsAt };
 }
 
 function fromPhone(r: MyRequest, live?: Live): Row {
@@ -74,6 +76,7 @@ function fromPhone(r: MyRequest, live?: Live): Row {
     status: job.status,
     quotes: job.status === "open" ? job.quotes.filter((q) => q.status === "sent").length : 0,
     bookedWith: booked?.business.name ?? null,
+    startsAt: job.status === "booked" ? (job.appointment?.startsAt ?? null) : null,
   };
 }
 
@@ -288,6 +291,7 @@ function RequestRow({ row }: { row: Row }) {
           ) : null}
           {row.missing ? <Text color="inkSoft">We can&apos;t find this request any more.</Text> : null}
           {(row.status === "booked" || row.status === "done") && row.bookedWith ? <Text>Booked with {row.bookedWith}</Text> : null}
+          {row.status === "booked" && row.startsAt ? <Text weight="bold">{appointmentText(row.startsAt)}</Text> : null}
           <Text color="inkSoft">{meta}</Text>
         </View>
       </View>

@@ -76,10 +76,10 @@ export default async function BusinessOverviewPage({ searchParams }: Props) {
                 detail="Waiting for the customer"
               />
               <Count
-                href="/business/requests?tab=booked"
+                href="/business/schedule"
                 value={leads.booked.filter((l) => l.status === "booked").length}
-                label="Booked jobs"
-                detail="Customers who chose you"
+                label="Appointments"
+                detail="Confirmed, in your schedule"
               />
             </ul>
           </section>

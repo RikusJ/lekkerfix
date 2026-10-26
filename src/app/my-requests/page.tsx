@@ -4,6 +4,7 @@ import { ArrowRight, Inbox, PartyPopper } from "lucide-react";
 import { CustomerShell } from "@/components/customer-shell";
 import { DashboardHeading, DashboardLoading } from "@/components/dashboard-shell";
 import { ButtonLink, CardLink, EmptyState, JobStatusBadge, Notice } from "@/components/ui";
+import { appointmentText } from "@/lib/appointments";
 import { getService } from "@/lib/data";
 import { formatDate } from "@/lib/jobs";
 import { requireCustomer } from "@/lib/server/auth";
@@ -118,6 +119,9 @@ function RequestCard({ request, catalog }: { request: RequestListItem; catalog: 
         <JobStatusBadge status={request.status} quotes={request.quotes} className="mr-2 align-middle" />
         {withBusiness && <>with {request.bookedWith}</>}
       </span>
+      {request.status === "booked" && request.startsAt && (
+        <span className="mt-1 block font-bold">{appointmentText(request.startsAt)}</span>
+      )}
     </CardLink>
   );
 }

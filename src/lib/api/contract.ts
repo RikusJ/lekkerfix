@@ -75,8 +75,28 @@ export type CreatedRequest = { id: string };
 // POST /api/v1/requests/:id/accept { quoteId } -> CustomerJob (409 when it can't be accepted any more)
 // POST /api/v1/requests/:id/cancel -> CustomerJob (409 when it can't be cancelled any more)
 // POST /api/v1/requests/:id/ask-everyone -> CustomerJob (409 when no longer open)
+//   Accepting a quote books the day and time on it (job.appointment). Once
+//   booked:
+// POST /api/v1/requests/:id/move MoveInput -> CustomerJob (asks the business for a new time; 409 when not booked)
+// POST /api/v1/requests/:id/move/answer MoveAnswerInput -> CustomerJob
+//   Answers the business's new time, or takes back the customer's own ask
+//   (409 when there is no new time waiting, or it has changed).
+// POST /api/v1/requests/:id/cancel-booking CancelBookingInput -> CustomerJob (409 when not booked)
 export type CustomerJobResponse = CustomerJob;
 export type AcceptQuoteInput = { quoteId: string };
+
+// A new time for a booked appointment, in the launch city's time.
+export type MoveInput = {
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM, 24-hour
+  note?: string; // why, up to 300 characters
+};
+// accept: true takes the new time, false keeps the old one. The side that
+// asked sends accept: false to take its ask back. startsAt is the new time
+// being answered (appointment.move.startsAt), so an answer never lands on a
+// newer ask.
+export type MoveAnswerInput = { accept: boolean; startsAt?: string };
+export type CancelBookingInput = { reason: string }; // 3 to 300 characters
 
 // --- Accounts --------------------------------------------------------------------
 
@@ -191,6 +211,12 @@ export type MoveListingInput = { direction: "up" | "down" };
 // POST /api/v1/business/leads/:id/quote QuoteInput -> LeadResponse (sends or updates the quote)
 // POST /api/v1/business/leads/:id/withdraw -> LeadResponse
 // POST /api/v1/business/leads/:id/done -> LeadResponse (only the booked business)
+// POST /api/v1/business/leads/:id/decline -> Ok
+//   Turns down a request asked of this business directly (lead.direct). It
+//   then goes to the other businesses nearby, and no longer shows here.
+// POST /api/v1/business/leads/:id/move MoveInput -> LeadResponse (only the booked business)
+// POST /api/v1/business/leads/:id/move/answer MoveAnswerInput -> LeadResponse (only the booked business)
+// POST /api/v1/business/leads/:id/cancel CancelBookingInput -> LeadResponse (only the booked business)
 export type LeadsResponse = { open: Lead[]; quoted: Lead[]; booked: Lead[]; closed: Lead[] };
 export type LeadResponse = { lead: Lead };
 export type QuoteInput = {
@@ -198,5 +224,8 @@ export type QuoteInput = {
   price: number; // whole rand; 0 only for a free call-out
   priceMax?: number | null; // top of the range, for "estimate"
   message?: string;
-  available?: string; // when they can come
+  date: string; // the day they can come, YYYY-MM-DD in the launch city
+  time: string; // the time they can start, HH:MM
+  hours?: number | null; // roughly how long: 1, 2, 3, 4, 6 or 8
+  available?: string; // a note about timing, optional
 };

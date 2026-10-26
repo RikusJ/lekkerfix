@@ -10,6 +10,7 @@ import {
   ArrowUpRight,
   Ban,
   CalendarCheck,
+  CalendarDays,
   Circle,
   CircleCheck,
   FileText,
@@ -179,6 +180,13 @@ export function StatusBanner({ business }: { business: OwnBusiness }) {
 }
 
 const links: { label: string; detail: string; href: string; icon: LucideIcon; testID: string }[] = [
+  {
+    label: "Schedule",
+    detail: "Your confirmed appointments, day by day, with directions.",
+    href: businessHref.schedule,
+    icon: CalendarDays,
+    testID: "link-schedule",
+  },
   {
     label: "My services",
     detail: "Your price list. Add, change or hide services.",

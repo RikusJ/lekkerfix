@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ExternalLink, FileText, LockKeyhole, XCircle } from "lucide-react";
 import { Panel } from "@/components/dashboard-shell";
 import { ButtonLink, Notice } from "@/components/ui";
+import { appointmentText } from "@/lib/appointments";
 import { formatDateTime, whenText } from "@/lib/jobs";
 import { listingPrice, quotePrice, quoteTypeLabels } from "@/lib/prices";
 import { getAllServices, getRequestDetail, type BusinessLink } from "@/lib/server/admin";
@@ -65,7 +66,17 @@ export default async function AdminRequestPage({ params }: { params: Promise<{ i
 
       {job.status === "cancelled" && job.cancelledAt && (
         <Notice icon={<XCircle />} className="mb-6">
-          Cancelled on <span className="price">{formatDateTime(job.cancelledAt)}</span>. Businesses no longer see it.
+          Cancelled on <span className="price">{formatDateTime(job.cancelledAt)}</span>
+          {job.cancelledBy && ` by the ${job.cancelledBy}`}. Businesses no longer see it.
+          {job.cancelReason && <> Reason: &ldquo;{job.cancelReason}&rdquo;</>}
+        </Notice>
+      )}
+
+      {job.appointment?.startsAt && (
+        <Notice tone="leaf" className="mb-6">
+          Appointment: {appointmentText(job.appointment.startsAt, job.appointment.hours)}
+          {job.appointment.move &&
+            `. The ${job.appointment.move.by} asked to move it to ${appointmentText(job.appointment.move.startsAt, job.appointment.hours)}.`}
         </Notice>
       )}
 
@@ -136,6 +147,7 @@ export default async function AdminRequestPage({ params }: { params: Promise<{ i
                         · {quoteTypeLabels[q.priceType]} · <span className="price">{formatDateTime(q.createdAt)}</span>
                       </span>
                     </p>
+                    {q.startsAt && <p className="mt-1 text-ink-soft">Offered: {appointmentText(q.startsAt, q.hours)}</p>}
                     {q.available && <p className="mt-1 text-ink-soft">Available: {q.available}</p>}
                     {q.message && (
                       <p className="mt-2 rounded-input bg-sand px-4 py-3 whitespace-pre-line [overflow-wrap:anywhere]">

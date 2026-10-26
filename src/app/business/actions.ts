@@ -8,7 +8,17 @@ import { readListingFields, readQuoteInput } from "@/lib/server/business-dashboa
 import { insertBusiness, updateBusiness } from "@/lib/server/businesses";
 import { CATALOG_TAG, getCatalog } from "@/lib/server/catalog";
 import { text, typedValues, type FormState } from "@/lib/server/form";
-import { isUuid, markDone, saveQuote, withdrawQuote } from "@/lib/server/jobs";
+import { readCancelReason, readMoveAnswer, readMoveInput } from "@/lib/server/appointment-form";
+import {
+  businessAnswerMove,
+  businessCancelBooking,
+  businessMove,
+  declineLead,
+  isUuid,
+  markDone,
+  saveQuote,
+  withdrawQuote,
+} from "@/lib/server/jobs";
 import * as listings from "@/lib/server/listings";
 import { createUserClient } from "@/lib/supabase/server";
 
@@ -168,4 +178,55 @@ export async function markJobDone(form: FormData) {
   if (!business || !isUuid(leadId)) return;
   await markDone(business, leadId);
   refresh();
+}
+
+// Turns down a request a customer asked of this business directly. It goes
+// to other businesses nearby instead.
+export async function declineRequest(form: FormData) {
+  const leadId = text(form, "leadId", 40);
+  const { business } = await ownBusiness("/business/requests");
+  if (business?.status !== "approved" || !isUuid(leadId)) return;
+  await declineLead(business, leadId);
+  redirect("/business/requests?done=declined");
+}
+
+// --- Booked appointments ------------------------------------------------------
+
+export async function askNewTime(_: FormState, form: FormData): Promise<FormState> {
+  const leadId = text(form, "leadId", 40);
+  const { business } = await ownBusiness(isUuid(leadId) ? `/business/requests/${leadId}` : "/business/schedule");
+  if (!business) return { error: NO_BUSINESS };
+  if (!isUuid(leadId)) return { error: "We can't find this booking." };
+  const { startsAt, note, errors } = readMoveInput(form);
+  const values = typedValues(form);
+  if (!startsAt) return { error: CHECK_FIELDS, fields: errors, values };
+  if (!(await businessMove(business, leadId, startsAt, note))) {
+    return { error: "This appointment can't be moved any more. Reload the page to see the latest.", values };
+  }
+  refresh();
+  return { ok: "We've asked the customer. The time changes once they accept it.", values };
+}
+
+export async function answerNewTime(form: FormData) {
+  const leadId = text(form, "leadId", 40);
+  const { business } = await ownBusiness("/business/schedule");
+  if (!business || !isUuid(leadId)) return;
+  const { accept, startsAt } = readMoveAnswer(form);
+  await businessAnswerMove(business, leadId, accept, startsAt);
+  refresh();
+}
+
+export async function cancelAppointment(_: FormState, form: FormData): Promise<FormState> {
+  const leadId = text(form, "leadId", 40);
+  const { business } = await ownBusiness(isUuid(leadId) ? `/business/requests/${leadId}` : "/business/schedule");
+  if (!business) return { error: NO_BUSINESS };
+  if (!isUuid(leadId)) return { error: "We can't find this booking." };
+  const { reason, errors } = readCancelReason(form);
+  const values = typedValues(form);
+  if (Object.keys(errors).length) return { error: CHECK_FIELDS, fields: errors, values };
+  if (!(await businessCancelBooking(business, leadId, reason))) {
+    return { error: "This appointment can't be cancelled any more. Reload the page to see the latest.", values };
+  }
+  refresh();
+  return { ok: "The appointment is cancelled, and the customer has been told.", values };
 }

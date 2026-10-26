@@ -72,6 +72,7 @@ export default function RootLayout() {
               <Stack.Screen name="business/forgot-password" options={{ title: "" }} />
               <Stack.Screen name="business/how-it-works" options={{ title: "For businesses" }} />
               <Stack.Screen name="business/leads/[id]" options={{ title: "Request" }} />
+              <Stack.Screen name="business/schedule" options={{ title: "Schedule" }} />
               <Stack.Screen name="business/services/index" options={{ title: "Your services" }} />
               <Stack.Screen name="business/services/[id]" options={{ title: "Service" }} />
               <Stack.Screen name="business/profile" options={{ title: "Business profile" }} />

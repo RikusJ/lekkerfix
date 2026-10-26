@@ -9,6 +9,7 @@ import type {
   JobSummary,
   OwnBusiness,
   OwnListing,
+  Party,
   PriceType,
   Quote,
   QuoteStatus,
@@ -352,7 +353,7 @@ export async function listRequests({ status, q }: { status: JobFilter; q: string
 }
 
 const JOB_COLUMNS =
-  "id, number, category, title, problem, description, listing_id, listing_name, listing_price, listing_price_type, listing_duration, business_id, urgency, time_window, visit_frequency, visit_date, visit_hours, location_label, lat, lng, address, access_notes, customer_name, customer_phone, status, accepted_quote_id, booked_at, done_at, cancelled_at, created_at";
+  "id, number, category, title, problem, description, listing_id, listing_name, listing_price, listing_price_type, listing_duration, business_id, urgency, time_window, visit_frequency, visit_date, visit_hours, location_label, lat, lng, address, access_notes, customer_name, customer_phone, status, accepted_quote_id, booked_at, done_at, cancelled_at, starts_at, hours, move_starts_at, move_by, move_note, cancelled_by, cancel_reason, created_at";
 
 type JobRow = {
   id: string;
@@ -384,6 +385,13 @@ type JobRow = {
   booked_at: string | null;
   done_at: string | null;
   cancelled_at: string | null;
+  starts_at: string | null;
+  hours: number | string | null;
+  move_starts_at: string | null;
+  move_by: Party | null;
+  move_note: string;
+  cancelled_by: Party | null;
+  cancel_reason: string;
   created_at: string;
 };
 
@@ -395,6 +403,8 @@ type QuoteRow = {
   price_max: number | null;
   message: string;
   available: string;
+  starts_at: string | null;
+  hours: number | string | null;
   status: QuoteStatus;
   created_at: string;
 };
@@ -421,7 +431,7 @@ export async function getRequestDetail(id: string): Promise<AdminJob | null> {
     db.from("job_photos").select("data_url").eq("job_id", id).order("position"),
     db
       .from("quotes")
-      .select("id, business_id, price_type, price, price_max, message, available, status, created_at")
+      .select("id, business_id, price_type, price, price_max, message, available, starts_at, hours, status, created_at")
       .eq("job_id", id)
       .order("created_at"),
   ]);
@@ -467,6 +477,19 @@ export async function getRequestDetail(id: string): Promise<AdminJob | null> {
         ? { label: row.location_label, lat: row.lat, lng: row.lng }
         : { label: row.location_label },
     status: row.status,
+    appointment:
+      row.status === "booked" || row.status === "done"
+        ? {
+            startsAt: row.starts_at,
+            hours: row.hours === null ? null : Number(row.hours),
+            move:
+              row.status === "booked" && row.move_starts_at && row.move_by
+                ? { startsAt: row.move_starts_at, by: row.move_by, note: row.move_note }
+                : null,
+          }
+        : null,
+    cancelledBy: row.status === "cancelled" ? row.cancelled_by : null,
+    cancelReason: row.status === "cancelled" ? row.cancel_reason : "",
     photos: rows<{ data_url: string }>(photos, "Couldn't load photos").map((p) => p.data_url),
     createdAt: row.created_at,
     address: row.address,
@@ -486,6 +509,8 @@ export async function getRequestDetail(id: string): Promise<AdminJob | null> {
       priceMax: q.price_max,
       message: q.message,
       available: q.available,
+      startsAt: q.starts_at,
+      hours: q.hours === null ? null : Number(q.hours),
       createdAt: q.created_at,
       business: byId.get(q.business_id) ?? null,
     })),

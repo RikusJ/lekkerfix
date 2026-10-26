@@ -2,7 +2,8 @@
 // src/app/business/lead-card.tsx.
 import { View } from "react-native";
 import { router } from "expo-router";
-import { CalendarClock, Clock, MapPin, Undo2, UserRound, UserX, type LucideIcon } from "lucide-react-native";
+import { CalendarCheck, CalendarClock, Clock, MapPin, Undo2, UserRound, UserX, type LucideIcon } from "lucide-react-native";
+import { appointmentText } from "@shared/appointments";
 import { formatDateTime, whenText } from "@shared/jobs";
 import { listingPrice, quotePrice, quoteTypeLabels } from "@shared/prices";
 import type { Lead, Quote, Service } from "@shared/types";
@@ -17,7 +18,9 @@ export function leadState(lead: Lead): { label: string; tone: BadgeTone; icon?: 
   if (lead.contact) {
     return lead.status === "done" ? { label: "Done", tone: "done" } : { label: "Booked with you", tone: "booked" };
   }
-  if (lead.status === "cancelled") return { label: "Customer cancelled", tone: "cancelled" };
+  if (lead.status === "cancelled") {
+    return { label: lead.cancelledBy === "business" ? "You cancelled" : "Customer cancelled", tone: "cancelled" };
+  }
   if (quote?.status === "declined" || lead.status !== "open") {
     return { label: "Customer chose someone else", tone: "cancelled", icon: UserX };
   }
@@ -81,7 +84,10 @@ export function IconLine({ icon: Icon, children }: { icon: LucideIcon; children:
 // One request in a list. The whole card opens it.
 export function LeadCard({ lead, service }: { lead: Lead; service?: Service }) {
   const serviceName = service?.name ?? "Home service";
-  const when = whenText(lead, service?.booking ?? "quote");
+  const startsAt = lead.appointment?.startsAt;
+  const when = startsAt
+    ? `${appointmentText(startsAt, lead.appointment?.hours)}${lead.appointment?.move ? " (new time asked)" : ""}`
+    : whenText(lead, service?.booking ?? "quote");
   const label = [
     lead.title,
     lead.urgency === "emergency" ? "Emergency" : "",
@@ -123,7 +129,7 @@ export function LeadCard({ lead, service }: { lead: Lead; service?: Service }) {
         ) : null}
         <View style={{ gap: 4 }}>
           <IconLine icon={MapPin}>{areaText(lead)}</IconLine>
-          <IconLine icon={CalendarClock}>{when}</IconLine>
+          <IconLine icon={startsAt ? CalendarCheck : CalendarClock}>{when}</IconLine>
           <IconLine icon={Clock}>{`Posted ${formatDateTime(lead.createdAt)}`}</IconLine>
         </View>
         <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, gap: 2 }}>
