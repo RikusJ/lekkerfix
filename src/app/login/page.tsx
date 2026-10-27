@@ -6,6 +6,7 @@ import { SetupNotice } from "@/components/setup-notice";
 import { SignupChoice, type NoticeTone } from "@/components/ui";
 import { getAccount, homeFor, safeNext } from "@/lib/server/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { GoogleButton, OrDivider } from "@/components/google-button";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Log in" };
@@ -17,6 +18,7 @@ const notices: Record<string, { text: string; tone: NoticeTone }> = {
   },
   "reset-expired": { text: "That password link has expired. Ask for a new one below.", tone: "peach" },
   confirmed: { text: "Your email is confirmed. Log in to continue.", tone: "leaf" },
+  google: { text: "We couldn't open Google just now. Try again, or log in with your email.", tone: "peach" },
 };
 
 // One log in for everyone. Where it lands depends on the account (homeFor):
@@ -52,6 +54,10 @@ async function Login({ searchParams }: { searchParams: PageProps<"/login">["sear
   return (
     <>
       {!isSupabaseConfigured() && <SetupNotice className="mb-5" />}
+      <div className="mb-6 grid gap-5">
+        <GoogleButton next={next} />
+        <OrDivider />
+      </div>
       <LoginForm next={next} notice={notice} />
     </>
   );

@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 
 // Static cards have a 1px hairline edge and a soft shadow, and never a
 // chevron. Anything you can tap has a 2px control edge plus a chevron or a
-// text cue ("Get quotes ›"). Tinted cards (sand, peach, leaf) have no edge.
+// text cue ("See prices ›"). Tinted cards (sand, peach, leaf) have no edge.
 
 type Tone = "white" | "sand" | "peach" | "leaf";
 type Padding = "none" | "sm" | "md" | "lg";
@@ -64,7 +64,7 @@ export function Card({
   );
 }
 
-// A whole card that is one link. With `cue` ("Get quotes"), the cue and a
+// A whole card that is one link. With `cue` ("See prices"), the cue and a
 // chevron sit at the bottom; without it, a chevron sits on the right.
 export function CardLink({
   href,

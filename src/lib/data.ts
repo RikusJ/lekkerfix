@@ -59,6 +59,15 @@ export function listingsOf(catalog: Catalog, business: Business) {
   return catalog.listings.filter((l) => l.businessId === business.id);
 }
 
+// A business's prices for one service, the ones worth comparing first: set
+// and starting prices from low to high, then hourly rates, then the rest.
+export function pricesFor(catalog: Catalog, business: Business, service: string) {
+  const rank = (l: Listing) => (l.priceType === "fixed" || l.priceType === "from" ? 0 : l.priceType === "hourly" ? 1 : 2);
+  return catalog.listings
+    .filter((l) => l.businessId === business.id && l.service === service)
+    .sort((a, b) => rank(a) - rank(b) || (a.price ?? 0) - (b.price ?? 0));
+}
+
 export function businessOf(catalog: Catalog, listing: Listing) {
   return catalog.businesses.find((b) => b.id === listing.businessId);
 }

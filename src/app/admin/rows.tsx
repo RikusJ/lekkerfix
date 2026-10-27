@@ -81,7 +81,7 @@ export function RequestList({
   label: string;
 }) {
   return (
-    <RowList label={label} columns={["Request", "Status", "Quotes", "Sent"]} cols={requestCols}>
+    <RowList label={label} columns={["Request", "Status", "Business", "Sent"]} cols={requestCols}>
       {requests.map((job) => (
         <RequestRow key={job.id} job={job} services={services} />
       ))}
@@ -101,13 +101,13 @@ function RequestRow({ job, services }: { job: AdminJobRow; services: Map<string,
           <span aria-hidden>·</span>
           <span className="min-w-0 [overflow-wrap:anywhere]">{job.area}</span>
         </p>
-        {job.direct && <p className="text-ink-soft">Asked one business</p>}
       </div>
       <div>
         <JobStatusBadge status={job.status} />
       </div>
       <p className="text-ink-soft">
-        <span className="price">{job.quotes}</span> {job.quotes === 1 ? "quote" : "quotes"}
+        <span className="xl:sr-only">With </span>
+        {job.business ?? "Choosing a business"}
       </p>
       <p className="flex items-center gap-1.5 text-ink-soft">
         <CalendarDays className="size-5 shrink-0 xl:hidden" aria-hidden />

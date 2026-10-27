@@ -1,26 +1,27 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ExternalLink, FileText, LockKeyhole, XCircle } from "lucide-react";
+import { ExternalLink, LockKeyhole, MessageCircle, XCircle } from "lucide-react";
 import { Panel } from "@/components/dashboard-shell";
 import { ButtonLink, Notice } from "@/components/ui";
 import { appointmentText } from "@/lib/appointments";
 import { formatDateTime, whenText } from "@/lib/jobs";
-import { listingPrice, quotePrice, quoteTypeLabels } from "@/lib/prices";
+import { listingPrice } from "@/lib/prices";
+import { Stars } from "@/components/rating";
 import { getAllServices, getRequestDetail, type BusinessLink } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
-import { cancelRequest } from "../../actions";
-import { ConfirmForm } from "../../forms";
+import { cancelRequest, setReviewHidden } from "../../actions";
+import { ActionForm, ConfirmForm, FormButton } from "../../forms";
 import { ServiceName } from "../../rows";
 import {
   BackLink,
   BusinessStatusBadge,
+  ComplaintStatusBadge,
   Detail,
   JobStatusBadge,
   linkClass,
   Missing,
   PanelTitle,
-  QuoteStatusBadge,
 } from "../../ui";
 
 export const metadata: Metadata = { title: "Request · Admin" };
@@ -89,7 +90,7 @@ export default async function AdminRequestPage({ params }: { params: Promise<{ i
                 <ServiceName services={bySlug} slug={job.service} />
               </Detail>
               <Detail label="Problem">{job.problem || <Missing />}</Detail>
-              <Detail label="When">{whenText(job, service?.booking ?? "quote")}</Detail>
+              <Detail label="When">{whenText(job, service?.booking ?? "callout")}</Detail>
               <Detail label="Area">
                 {job.location.label}
                 {job.location.lat === undefined && (
@@ -130,46 +131,53 @@ export default async function AdminRequestPage({ params }: { params: Promise<{ i
 
           <Panel>
             <PanelTitle>
-              Quotes <span className="price font-semibold text-ink-soft">({job.quotes.length})</span>
+              Messages <span className="price font-semibold text-ink-soft">({job.messages.length})</span>
             </PanelTitle>
-            {job.quotes.length ? (
+            {job.messages.length ? (
               <ul className="divide-y divide-line">
-                {job.quotes.map((q) => (
-                  <li key={q.id} className="py-4 first:pt-0 last:pb-0">
-                    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                      <BusinessName business={q.business} />
-                      <QuoteStatusBadge status={q.status} />
-                    </div>
-                    <p className="mt-1">
-                      <span className="price text-lg font-bold">{quotePrice(q)}</span>
-                      <span className="text-ink-soft">
-                        {" "}
-                        · {quoteTypeLabels[q.priceType]} · <span className="price">{formatDateTime(q.createdAt)}</span>
+                {job.messages.map((m) => (
+                  <li key={m.id} className="py-3 first:pt-0 last:pb-0">
+                    <p className="flex flex-wrap items-center gap-x-2 text-ink-soft">
+                      <span className="font-bold text-ink">
+                        {m.from === "customer" ? job.customerName : (m.business?.name ?? "A deleted business")}
                       </span>
+                      <span aria-hidden>·</span>
+                      <span className="price">{formatDateTime(m.createdAt)}</span>
                     </p>
-                    {q.startsAt && <p className="mt-1 text-ink-soft">Offered: {appointmentText(q.startsAt, q.hours)}</p>}
-                    {q.available && <p className="mt-1 text-ink-soft">Available: {q.available}</p>}
-                    {q.message && (
-                      <p className="mt-2 rounded-input bg-sand px-4 py-3 whitespace-pre-line [overflow-wrap:anywhere]">
-                        {q.message}
-                      </p>
-                    )}
+                    <p className="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">{m.body}</p>
                   </li>
                 ))}
               </ul>
             ) : (
               <p className="flex items-center gap-2 text-ink-soft">
-                <FileText className="size-5 shrink-0" aria-hidden /> No quotes yet.
+                <MessageCircle className="size-5 shrink-0" aria-hidden /> No messages.
               </p>
             )}
           </Panel>
+
+          {job.review && (
+            <Panel>
+              <PanelTitle>Review</PanelTitle>
+              <Stars value={job.review.rating} />
+              {job.review.body && <p className="mt-2 whitespace-pre-line [overflow-wrap:anywhere]">&ldquo;{job.review.body}&rdquo;</p>}
+              <p className="mt-2 text-ink-soft">
+                By {job.review.author || "the customer"} · <span className="price">{formatDateTime(job.review.createdAt)}</span>
+                {job.review.hidden && " · Hidden from the site"}
+              </p>
+              <ActionForm action={setReviewHidden} className="mt-3">
+                <input type="hidden" name="id" value={job.review.id} />
+                <input type="hidden" name="hidden" value={job.review.hidden ? "0" : "1"} />
+                <FormButton pendingText="Saving…">{job.review.hidden ? "Show it again" : "Hide this review"}</FormButton>
+              </ActionForm>
+            </Panel>
+          )}
         </div>
 
         <div className="min-w-0 space-y-6">
           <Panel>
             <PanelTitle>Customer</PanelTitle>
             <Notice tone="peach" icon={<LockKeyhole />} className="mb-4">
-              Private. Only the business they book sees these.
+              Private. Only the business they chose sees these.
             </Notice>
             <dl className="space-y-4">
               <Detail label="Name">{job.customerName}</Detail>
@@ -179,6 +187,13 @@ export default async function AdminRequestPage({ params }: { params: Promise<{ i
                 </a>
               </Detail>
               <Detail label="Address">{job.address || <Missing />}</Detail>
+              {job.customerEmail && (
+                <Detail label="Email">
+                  <a href={`mailto:${job.customerEmail}`} className={linkClass}>
+                    {job.customerEmail}
+                  </a>
+                </Detail>
+              )}
               <Detail label="Access notes">
                 {job.accessNotes ? <span className="whitespace-pre-line">{job.accessNotes}</span> : <Missing />}
               </Detail>
@@ -194,15 +209,39 @@ export default async function AdminRequestPage({ params }: { params: Promise<{ i
             </ButtonLink>
           </Panel>
 
-          {job.requested && (
-            <Panel>
-              <PanelTitle>Asked for</PanelTitle>
-              <p className="mb-3 text-ink-soft">
-                The customer asked this business only. Others don&apos;t see the request unless the customer opens it up.
-              </p>
+          <Panel>
+            <PanelTitle>Business</PanelTitle>
+            {job.business ? (
               <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                <BusinessName business={job.requested} />
-                <BusinessStatusBadge status={job.requested.status} />
+                <BusinessName business={job.business} />
+                <BusinessStatusBadge status={job.business.status} />
+              </div>
+            ) : (
+              <p className="text-ink-soft">None yet: the customer is choosing one.</p>
+            )}
+            {job.declined.length > 0 && (
+              <>
+                <h3 className="mt-4 font-bold">Turned it down</h3>
+                <ul className="mt-1 space-y-2">
+                  {job.declined.map((d, i) => (
+                    <li key={i}>
+                      <BusinessName business={d.business} />
+                      {d.reason && <p className="text-ink-soft [overflow-wrap:anywhere]">&ldquo;{d.reason}&rdquo;</p>}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </Panel>
+
+          {job.complaint && (
+            <Panel>
+              <PanelTitle>Complaint</PanelTitle>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href={`/admin/complaints#complaint-${job.complaint.number}`} className={linkClass}>
+                  Complaint <span className="price">#{job.complaint.number}</span>
+                </Link>
+                <ComplaintStatusBadge status={job.complaint.status} />
               </div>
             </Panel>
           )}

@@ -12,7 +12,24 @@ const readable: Record<string, string> = {
   "bg-indigo-600": "bg-indigo-700",
 };
 
-export function Avatar({ name, color, size = "size-14 text-lg" }: { name: string; color: string; size?: string }) {
+// A business's logo when it has one, otherwise its initials on its colour.
+export function Avatar({
+  name,
+  color,
+  logo,
+  size = "size-14 text-lg",
+}: {
+  name: string;
+  color: string;
+  logo?: string | null;
+  size?: string;
+}) {
+  if (logo) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={logo} alt="" className={`shrink-0 rounded-full border border-line bg-white object-cover ${size}`} />
+    );
+  }
   const initials = name
     .split(" ")
     .map((p) => p[0])

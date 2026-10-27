@@ -44,7 +44,7 @@ export default async function ServicesPage({ searchParams }: Props) {
     <>
       <DashboardHeading
         title="Services"
-        subtitle="Your price list. Customers see these on your public page, and can book them or ask you for a quote."
+        subtitle="Your price list. Customers compare these when they choose a business, and see them on your public page."
         action={
           listings.length > 0 &&
           !full && (
@@ -203,7 +203,7 @@ function FirstService({ service }: { service?: Service }) {
         }
       >
         Services are what customers see on your page, with your prices. Fixed prices can be booked straight away.
-        Starting prices and hourly rates help customers compare. Choose quote only for work you need to see first.
+        Starting prices and hourly rates help customers compare. Choose No set price only for work you need to see first.
       </EmptyState>
 
       <section aria-labelledby="ideas-heading">

@@ -7,58 +7,87 @@ import {
   CalendarCheck,
   CalendarClock,
   CalendarPlus,
+  Camera,
   Check,
   CircleCheck,
   CircleX,
   Clock,
   Copy,
+  Flag,
   Link2,
   LoaderCircle,
   MapPin,
-  Phone,
   Siren,
-  Users,
+  Star,
+  X,
 } from "lucide-react";
 import { getService, proNoun, type Service } from "@/lib/data";
-import { formatDateTime, frequencyLabel, urgencyLabel, whenText } from "@/lib/jobs";
+import { MAX_COMPLAINT_PHOTOS, complaintReasonLabel, complaintReasons } from "@/lib/complaints";
+import { formatDate, formatDateTime, frequencyLabel, urgencyLabel, whenText } from "@/lib/jobs";
 import { distanceKm } from "@/lib/places";
-import { listingPrice, quotePrice, quoteTypeLabels } from "@/lib/prices";
+import { listingPrice } from "@/lib/prices";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 import { appointmentText, dayOptions, googleCalendarUrl, timeOptions } from "@/lib/appointments";
-import type { Appointment, CustomerJob, RequestSaveState } from "@/lib/types";
+import type { Appointment, CustomerJob, JobBusiness, RequestSaveState } from "@/lib/types";
 import { useCatalog } from "@/components/catalog-provider";
 import { Avatar } from "@/components/avatar";
+import { BusinessChoice } from "@/components/business-choice";
+import { ContactButtons, Conversation } from "@/components/conversation";
 import { formatKm } from "@/components/pro-card";
+import { Stars } from "@/components/rating";
 import { VerifiedBadges } from "@/components/verified-badges";
 import { Badge, Button, ButtonLink, JobStatusBadge, Notice, cardClass } from "@/components/ui";
 import {
-  acceptQuoteAction,
   answerNewTimeAction,
-  askEveryoneAction,
   askNewTimeAction,
   cancelBookingAction,
   cancelRequestAction,
+  chooseBusinessAction,
+  complaintAction,
+  markDoneAction,
+  reviewAction,
   saveToMyAccountAction,
+  sendMessageAction,
 } from "./actions";
 
-type JobQuote = CustomerJob["quotes"][number];
-
-// How often an open request checks for new quotes.
+// How often an open or booked request checks for news (a reply, a new time,
+// a message).
 const REFRESH_MS = 20_000;
 
 function firstName(name: string) {
   return name.trim().split(/\s+/)[0] ?? name;
 }
 
-// A customer's request: where it stands, what happens next, the quotes to
-// compare, and how to get back here. `saved` says how the link box offers
-// to keep it (see RequestSaveState).
+type Result = { error?: string; fields?: Record<string, string> };
+
+// Runs a server action in a transition and keeps its error, for buttons.
+function useAction() {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  function act(action: () => Promise<Result>, after?: (result: Result) => void) {
+    setError(null);
+    start(async () => {
+      const result = await action();
+      if (result.error) setError(result.error);
+      after?.(result);
+    });
+  }
+  return { pending, error, act };
+}
+
+const noSubscribe = () => () => {};
+
+// A customer's request: where it stands, the business it is with, the
+// messages between them, and afterwards a review or a complaint. `saved`
+// says how the link box offers to keep it (see RequestSaveState).
 export function JobView({ job, fresh, saved }: { job: CustomerJob; fresh: boolean; saved: RequestSaveState }) {
   const catalog = useCatalog();
   const router = useRouter();
   const service = getService(catalog, job.service);
-  const accepted = job.quotes.find((q) => q.status === "accepted");
+  const business = job.business;
 
-  // New quotes, and answers about the appointment, show up without reloading.
+  // Replies, messages and answers about the appointment show up without
+  // reloading.
   useEffect(() => {
     if (job.status !== "open" && job.status !== "booked") return;
     const timer = setInterval(() => {
@@ -68,41 +97,31 @@ export function JobView({ job, fresh, saved }: { job: CustomerJob; fresh: boolea
   }, [job.status, router]);
 
   const saveBox = <SaveLink jobId={job.id} number={job.number} fresh={fresh} saved={saved} />;
+  const talk = business && (
+    <Conversation
+      messages={job.messages}
+      me="customer"
+      otherName={business.name}
+      closed={job.status === "cancelled"}
+      intro={`Ask ${firstName(business.contactName)} anything, or agree the details. We email them when you write.`}
+      onSend={(body) => sendMessageAction(job.id, body)}
+    />
+  );
   return (
     <div className="space-y-8">
       {/* Just sent: say so first, with the way back. Later visits put the
           request's status first. */}
       {fresh && saveBox}
       <Header job={job} service={service} />
-      {job.status === "open" && <Offers job={job} service={service} />}
-      {(job.status === "booked" || job.status === "done") && accepted && (
-        <Booked job={job} service={service} quote={accepted} />
+      {job.status === "open" && business && <Waiting job={job} business={business} service={service} />}
+      {job.status === "open" && !business && <ChooseAnother job={job} service={service} />}
+      {(job.status === "booked" || job.status === "done") && business && (
+        <Booked job={job} service={service} business={business} />
       )}
-      {job.status === "cancelled" && (
-        <section className={cardClass({ padding: "lg", className: "flex flex-col items-center text-center" })}>
-          <span className="grid size-14 place-items-center rounded-full bg-oat text-ink-soft [&_svg]:size-7" aria-hidden>
-            <CircleX />
-          </span>
-          <h2 className="heading-3 mt-4">
-            {job.cancelledBy === "business"
-              ? `${accepted?.business.name ?? "The business"} cancelled the appointment`
-              : !accepted
-                ? "You cancelled this request"
-                : job.cancelledBy === "customer"
-                  ? "You cancelled the appointment"
-                  : "This appointment was cancelled"}
-          </h2>
-          {job.cancelReason && <p className="mt-1 break-words">Reason: &ldquo;{job.cancelReason}&rdquo;</p>}
-          <p className="mt-1 text-ink-soft">
-            {job.cancelledBy === "business"
-              ? "Sorry about that. Send a new request and other businesses can quote."
-              : "Businesses can no longer see it or send quotes."}
-          </p>
-          <ButtonLink href="/request" className="mt-6">
-            Ask for help
-          </ButtonLink>
-        </section>
-      )}
+      {job.status === "cancelled" && <Cancelled job={job} />}
+      {talk}
+      {job.status === "done" && business && <ReviewBox job={job} business={business} />}
+      {business && job.status !== "open" && <ComplaintBox job={job} business={business} />}
       {!fresh && saveBox}
       <Details job={job} service={service} />
     </div>
@@ -113,7 +132,6 @@ export function JobView({ job, fresh, saved }: { job: CustomerJob; fresh: boolea
 // the steps a request goes through.
 function Header({ job, service }: { job: CustomerJob; service?: Service }) {
   const when = job.visit ? frequencyLabel(job.visit.frequency) : job.urgency === "emergency" ? null : urgencyLabel(job.urgency);
-  const quotes = job.quotes.filter((q) => q.status === "sent").length;
   return (
     <header className="space-y-4">
       <div className="space-y-2">
@@ -124,25 +142,25 @@ function Header({ job, service }: { job: CustomerJob; service?: Service }) {
         <h1 className="heading-1 break-words">{job.title}</h1>
       </div>
       <div className="flex flex-wrap gap-2">
-        <JobStatusBadge status={job.status} quotes={quotes} />
+        <JobStatusBadge status={job.status} needsBusiness={job.status === "open" && !job.business} />
         {job.urgency === "emergency" && (
           <Badge tone="alarm" icon={<Siren aria-hidden />}>
             Emergency
           </Badge>
         )}
       </div>
-      {job.status !== "cancelled" && <Tracker job={job} quotes={quotes} />}
+      {job.status !== "cancelled" && <Tracker job={job} />}
     </header>
   );
 }
 
-// Sent, Quotes in, Booked, Done. Steps behind are ticked; the next one has
-// an outline, so a booked request doesn't look finished.
-function Tracker({ job, quotes }: { job: CustomerJob; quotes: number }) {
-  const stages = ["Sent", "Quotes in", "Confirmed", "Done"];
-  const reached = { open: quotes > 0 ? 2 : 1, booked: 3, done: 4, cancelled: 0 }[job.status];
+// Sent, Time agreed, Done. Steps behind are ticked; the next one has an
+// outline, so a booked request doesn't look finished.
+function Tracker({ job }: { job: CustomerJob }) {
+  const stages = ["Sent", "Time agreed", "Done"];
+  const reached = { open: 1, booked: 2, done: 3, cancelled: 0 }[job.status];
   return (
-    <ol aria-label="Progress" className="grid grid-cols-4 gap-1 pt-1">
+    <ol aria-label="Progress" className="grid grid-cols-3 gap-1 pt-1">
       {stages.map((s, i) => {
         const done = i < reached;
         const next = i === reached;
@@ -177,7 +195,6 @@ function Tracker({ job, quotes }: { job: CustomerJob; quotes: number }) {
   );
 }
 
-const noSubscribe = () => () => {};
 
 // The way back to this request. The id in the link is private, so having
 // the link is what opens it, with or without an account. A signed-in
@@ -230,7 +247,7 @@ function SaveLink({ jobId, number, fresh, saved }: { jobId: string; number: numb
     <p className="flex items-start gap-2.5">
       <Link2 className="mt-1 size-5 shrink-0 text-ink-soft" aria-hidden />
       <span>
-        Save this page&apos;s link. It&apos;s your private way back to see quotes and book, and anyone with it can see this
+        Save this page&apos;s link. It&apos;s your private way back to follow it and talk to the business, and anyone with it can see this
         request.
       </span>
     </p>
@@ -327,60 +344,89 @@ function SaveLink({ jobId, number, fresh, saved }: { jobId: string; number: numb
   );
 }
 
-function Offers({ job, service }: { job: CustomerJob; service?: Service }) {
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+function kmFrom(job: CustomerJob, business: JobBusiness) {
+  const { lat, lng } = job.location;
+  if (lat === undefined || lng === undefined || business.lat === null || business.lng === null) return undefined;
+  return distanceKm({ lat, lng }, { lat: business.lat, lng: business.lng });
+}
+
+// The business's name, checks and how to reach them.
+function BusinessCard({ job, business, service }: { job: CustomerJob; business: JobBusiness; service?: Service }) {
+  const km = kmFrom(job, business);
+  return (
+    <div className={cardClass({ padding: "md", className: "space-y-4" })} data-testid="job-business">
+      <div className="flex min-w-0 gap-4">
+        <Avatar name={business.name} color={business.color} logo={business.logo} />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <h3 className="heading-3 [overflow-wrap:anywhere]">
+            {business.listed ? (
+              <Link
+                href={`/pros/${business.slug}`}
+                className="underline decoration-control decoration-2 underline-offset-4 hover:decoration-ink"
+              >
+                {business.name}
+              </Link>
+            ) : (
+              business.name
+            )}
+          </h3>
+          <p className="text-body-sm text-ink-soft">
+            {business.contactName} · {service?.pro ?? "Pro"}
+            {business.yearsExperience ? ` · ${business.yearsExperience} years experience` : ""}
+          </p>
+          <p className="flex items-start gap-1.5 text-body-sm text-ink-soft">
+            <MapPin className="mt-0.5 size-5 shrink-0" aria-hidden />
+            {km !== undefined ? `${business.base}, ${formatKm(km)} away` : `Based in ${business.base}`}
+          </p>
+          <VerifiedBadges business={business} compact />
+        </div>
+      </div>
+      <ContactButtons
+        phone={business.phone}
+        name={firstName(business.contactName)}
+        whatsappText={`Hi ${firstName(business.contactName)}, it's about my LekkerFix request #${job.number}: ${job.title}`}
+      />
+    </div>
+  );
+}
+
+// Sent to one business, waiting for it to accept with a time.
+function Waiting({ job, business, service }: { job: CustomerJob; business: JobBusiness; service?: Service }) {
+  const { pending, error, act } = useAction();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const keepRef = useRef<HTMLButtonElement>(null);
-  const plural = proNoun(service, true);
-  const quotes = job.quotes.filter((q) => q.status === "sent");
-  const requested = job.requested;
+  const first = firstName(business.contactName);
 
   useEffect(() => {
     if (confirmCancel) keepRef.current?.focus();
   }, [confirmCancel]);
 
-  function act(action: () => Promise<{ error?: string }>) {
-    setError(null);
-    start(async () => {
-      const result = await action();
-      if (result.error) setError(result.error);
-    });
-  }
-
-  const waiting = requested
-    ? job.listing
-      ? `Waiting for ${requested.name} to confirm a day and time. You'll see it here, and then you confirm.`
-      : `Sent to ${requested.name} only. You'll see their reply here.`
-    : job.requestedGone
-      ? `The pro you asked is no longer on LekkerFix. Ask other ${plural} instead.`
-      : job.matching > 0
-        ? `Sent to ${job.matching} ${job.matching === 1 ? proNoun(service) : plural} near you. Quotes appear here as they come in.`
-        : `No ${plural} cover your area for this yet. Your request stays open, and new ${plural} who join will see it.`;
-
   return (
-    <section aria-labelledby="quotes-title" className="space-y-4">
-      {quotes.length > 0 ? (
-        <div>
-          <h2 id="quotes-title" className="heading-panel">
-            {requested && job.listing ? `Reply from ${requested.name}` : "Quotes to compare"}
-          </h2>
-          <p className="mt-1 text-ink-soft">
-            Each one says when they can come. Press Accept on the one you want: that time is then confirmed. Nothing is booked
-            until you do, and you pay the business directly.
-          </p>
-        </div>
-      ) : (
-        <h2 id="quotes-title" className="sr-only">
-          Quotes
-        </h2>
-      )}
+    <section aria-labelledby="waiting-title" className="space-y-4">
+      <Notice tone="sand" icon={<LoaderCircle className="animate-spin [animation-duration:2s]" />} title={`Sent to ${business.name}`}>
+        <p id="waiting-title">
+          Waiting for {first} to accept it with a day and time. You&apos;ll see it here
+          {job.email ? " and by email" : ""}. You can call, WhatsApp or message them in the meantime.
+        </p>
+        <p className="mt-1">This page updates by itself.</p>
+      </Notice>
 
-      {job.declinedBy.length > 0 && (
-        <Notice tone="sand" title={`${job.declinedBy.join(" and ")} can't take this job`}>
-          <p>We&apos;ve sent your request to other {plural} near you instead.</p>
-        </Notice>
-      )}
+      <BusinessCard job={job} business={business} service={service} />
+
+      <div className={cardClass({ padding: "md" })}>
+        <h3 className="heading-3">The price</h3>
+        <p className="mt-1">
+          {job.listing ? (
+            <>
+              {job.listing.name}: <span className="price font-bold">{listingPrice(job.listing)}</span>
+            </>
+          ) : (
+            `${first} agrees the price with you before any work starts.`
+          )}
+        </p>
+        <p className="mt-2 text-body-sm text-ink-soft">You pay {first} directly. LekkerFix doesn&apos;t take payments.</p>
+      </div>
 
       {error && (
         <Notice tone="alarm" role="alert">
@@ -388,29 +434,29 @@ function Offers({ job, service }: { job: CustomerJob; service?: Service }) {
         </Notice>
       )}
 
-      {quotes.map((q) => (
-        <QuoteCard
-          key={q.id}
-          job={job}
-          quote={q}
-          pending={pending}
-          onAccept={() => act(() => acceptQuoteAction(job.id, q.id))}
-        />
-      ))}
-
-      <Notice
-        tone="sand"
-        icon={<LoaderCircle className="animate-spin [animation-duration:2s]" />}
-        title={quotes.length ? "More quotes may come in" : "What happens next"}
-      >
-        <p>{waiting} This page updates by itself.</p>
-        {!quotes.length && <p className="mt-1">You choose the quote you like. Nothing is booked until you accept one.</p>}
-      </Notice>
+      {switching && service && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="heading-panel">Choose a different {proNoun(service)}</h2>
+            <Button variant="tertiary" iconStart={<X />} onClick={() => setSwitching(false)}>
+              Close
+            </Button>
+          </div>
+          <p className="text-ink-soft">Your request moves to the one you choose, and {business.name} won&apos;t see it any more.</p>
+          <BusinessChoice
+            service={service}
+            point={pointOf(job)}
+            exclude={[business.slug, ...job.declined.map((d) => d.slug)]}
+            chooseLabel="Send to"
+            onChoose={(c) => act(() => chooseBusinessAction(job.id, c.slug, c.listingId), (r) => !r.error && setSwitching(false))}
+          />
+        </div>
+      )}
 
       {confirmCancel ? (
         <div className="space-y-3 rounded-card border border-line bg-white p-5" role="group" aria-labelledby="cancel-question">
           <p id="cancel-question" className="font-semibold">
-            Cancel this request? Businesses won&apos;t see it or be able to send quotes any more.
+            Cancel this request? {business.name} won&apos;t see it any more.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button variant="danger" loading={pending} onClick={() => act(() => cancelRequestAction(job.id))} data-testid="confirm-cancel">
@@ -423,9 +469,9 @@ function Offers({ job, service }: { job: CustomerJob; service?: Service }) {
         </div>
       ) : (
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
-          {(requested || job.requestedGone) && (
-            <Button variant="secondary" loading={pending} iconStart={<Users />} onClick={() => act(() => askEveryoneAction(job.id))}>
-              Ask other {plural} too
+          {!switching && service && (
+            <Button variant="secondary" loading={pending} onClick={() => setSwitching(true)} data-testid="choose-different">
+              Choose a different business
             </Button>
           )}
           <Button variant="tertiary" onClick={() => setConfirmCancel(true)} className="self-start sm:ml-auto" data-testid="cancel-request">
@@ -437,127 +483,107 @@ function Offers({ job, service }: { job: CustomerJob; service?: Service }) {
   );
 }
 
-function kmFrom(job: CustomerJob, quote: JobQuote) {
+function pointOf(job: CustomerJob) {
   const { lat, lng } = job.location;
-  const b = quote.business;
-  if (lat === undefined || lng === undefined || b.lat === null || b.lng === null) return undefined;
-  return distanceKm({ lat, lng }, { lat: b.lat, lng: b.lng });
+  return lat !== undefined && lng !== undefined ? { lat, lng } : undefined;
 }
 
-function QuoteCard({
-  job,
-  quote,
-  pending,
-  onAccept,
-}: {
-  job: CustomerJob;
-  quote: JobQuote;
-  pending: boolean;
-  onAccept: () => void;
-}) {
-  const { business } = quote;
-  const [confirming, setConfirming] = useState(false);
-  const notYetRef = useRef<HTMLButtonElement>(null);
-  const km = kmFrom(job, quote);
-
-  useEffect(() => {
-    if (confirming) notYetRef.current?.focus();
-  }, [confirming]);
-
+// The business turned it down (or left): the customer chooses another.
+function ChooseAnother({ job, service }: { job: CustomerJob; service?: Service }) {
+  const { pending, error, act } = useAction();
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const latest = job.declined[0];
   return (
-    <article className={cardClass({ padding: "md" })}>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-        <div className="flex min-w-0 flex-1 gap-4">
-          <Avatar name={business.name} color={business.color} size="size-12 text-base" />
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <h3 className="heading-3">
-              {business.listed ? (
-                <Link href={`/pros/${business.slug}`} className="underline decoration-control decoration-2 underline-offset-4 hover:decoration-ink">
-                  {business.name}
-                </Link>
-              ) : (
-                business.name
-              )}
-            </h3>
-            <p className="text-body-sm text-ink-soft">
-              {business.contactName}
-              {business.yearsExperience ? ` · ${business.yearsExperience} years experience` : ""}
-            </p>
-            <p className="flex items-start gap-1.5 text-body-sm text-ink-soft">
-              <MapPin className="mt-0.5 size-5 shrink-0" aria-hidden />
-              {km !== undefined ? `${business.base}, ${formatKm(km)} away` : `Based in ${business.base}`}
-            </p>
-            <VerifiedBadges business={business} compact />
-          </div>
-        </div>
-        <div className="border-t border-line pt-3 sm:border-0 sm:pt-0 sm:text-right">
-          <p className="text-badge font-semibold text-ink-soft">{quoteTypeLabels[quote.priceType]}</p>
-          <p className="price text-[1.75rem] font-extrabold leading-tight">{quotePrice(quote)}</p>
-          {!quote.startsAt && quote.available && (
-            <p className="mt-1 inline-flex items-center gap-1.5 text-body-sm text-ink-soft">
-              <Clock className="size-5 shrink-0" aria-hidden /> {quote.available}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {quote.startsAt && (
-        <p className="mt-4 flex items-start gap-2.5 rounded-input bg-leaf-tint p-4 font-bold text-leaf-ink">
-          <CalendarClock className="mt-0.5 size-6 shrink-0" aria-hidden />
-          <span>
-            Can come {comeText(quote.startsAt, quote.hours)}
-          </span>
+    <section aria-labelledby="choose-title" className="space-y-4">
+      <div className="rounded-card bg-brand-100 p-5 sm:p-6">
+        <h2 id="choose-title" className="heading-panel">
+          {latest ? `${latest.name} can't take this job` : "Choose a business for your request"}
+        </h2>
+        {latest?.reason && <p className="mt-2 break-words">They said: &ldquo;{latest.reason}&rdquo;</p>}
+        <p className="mt-2">
+          Choose another {proNoun(service)} below and we&apos;ll send it straight to them. Your details stay the same.
         </p>
-      )}
-
-      {quote.message && (
-        <blockquote className="mt-4 whitespace-pre-line break-words rounded-input bg-sand p-4">&ldquo;{quote.message}&rdquo;</blockquote>
-      )}
-      {quote.priceType === "callout" && (
-        <p className="mt-3 text-body-sm text-ink-soft">This is the call-out fee. Labour and parts are quoted on site.</p>
-      )}
-      {quote.priceType === "estimate" && (
-        <p className="mt-3 text-body-sm text-ink-soft">An estimate. The final price is agreed with you before work starts.</p>
-      )}
-
-      {confirming ? (
-        <div className="mt-5 space-y-3 rounded-input bg-brand-100 p-4" role="group" aria-label={`Book ${business.name}`}>
-          <p>
-            Book <span className="font-bold">{business.name}</span> for <span className="price font-bold">{quotePrice(quote)}</span>
-            {quote.startsAt && <>, {comeText(quote.startsAt, quote.hours)}</>}? We&apos;ll share your name, number and address
-            with them, and close the other quotes.
+        {job.declined.length > 1 && (
+          <p className="mt-2 text-body-sm text-ink-soft">
+            Also couldn&apos;t take it: {job.declined.slice(1).map((d) => d.name).join(", ")}.
           </p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button size="lg" loading={pending} onClick={onAccept} iconStart={<Check />} className="sm:flex-1">
-              Yes, book {firstName(business.contactName)}
-            </Button>
-            <Button ref={notYetRef} size="lg" variant="secondary" onClick={() => setConfirming(false)}>
-              Not yet
-            </Button>
-          </div>
+        )}
+      </div>
+      {error && (
+        <Notice tone="alarm" role="alert">
+          {error}
+        </Notice>
+      )}
+      {service && (
+        <BusinessChoice
+          service={service}
+          point={pointOf(job)}
+          exclude={job.declined.map((d) => d.slug)}
+          chooseLabel="Send to"
+          onChoose={(c) => act(() => chooseBusinessAction(job.id, c.slug, c.listingId))}
+        />
+      )}
+      {confirmCancel ? (
+        <div className="flex flex-col gap-2 rounded-card border border-line bg-white p-5 sm:flex-row sm:items-center">
+          <p className="font-semibold sm:flex-1">Cancel this request?</p>
+          <Button variant="danger" loading={pending} onClick={() => act(() => cancelRequestAction(job.id))} data-testid="confirm-cancel">
+            Yes, cancel it
+          </Button>
+          <Button variant="secondary" onClick={() => setConfirmCancel(false)}>
+            Keep it
+          </Button>
         </div>
       ) : (
-        <Button size="lg" block onClick={() => setConfirming(true)} className="mt-5">
-          {quote.startsAt ? "Accept this time and book" : "Accept and book"}
+        <Button variant="tertiary" onClick={() => setConfirmCancel(true)} className="self-start" data-testid="cancel-request">
+          Cancel request
         </Button>
       )}
-    </article>
+    </section>
   );
 }
 
-// "tomorrow at 09:00 to 11:00", or "on Thu 6 Nov at 09:00".
-function comeText(iso: string, hours: number | null) {
-  const text = appointmentText(iso, hours);
-  return /^(Today|Tomorrow)/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : `on ${text}`;
+function Cancelled({ job }: { job: CustomerJob }) {
+  const name = job.business?.name ?? "The business";
+  return (
+    <section className={cardClass({ padding: "lg", className: "flex flex-col items-center text-center" })}>
+      <span className="grid size-14 place-items-center rounded-full bg-oat text-ink-soft [&_svg]:size-7" aria-hidden>
+        <CircleX />
+      </span>
+      <h2 className="heading-3 mt-4">
+        {job.cancelledBy === "business"
+          ? `${name} cancelled the appointment`
+          : !job.appointment
+            ? "You cancelled this request"
+            : job.cancelledBy === "customer"
+              ? "You cancelled the appointment"
+              : "This appointment was cancelled"}
+      </h2>
+      {job.cancelReason && <p className="mt-1 break-words">Reason: &ldquo;{job.cancelReason}&rdquo;</p>}
+      <p className="mt-1 text-ink-soft">
+        {job.cancelledBy === "business"
+          ? "Sorry about that. Send a new request and choose another business."
+          : "Businesses can no longer see it."}
+      </p>
+      <ButtonLink href={`/request?service=${job.service}`} className="mt-6">
+        Ask for help again
+      </ButtonLink>
+    </section>
+  );
 }
 
-function Booked({ job, service, quote }: { job: CustomerJob; service?: Service; quote: JobQuote }) {
-  const { business } = quote;
+function Booked({ job, service, business }: { job: CustomerJob; service?: Service; business: JobBusiness }) {
   const first = firstName(business.contactName);
   const done = job.status === "done";
   const appointment = job.appointment;
   const startsAt = appointment?.startsAt ?? null;
   const when = startsAt ? appointmentText(startsAt, appointment?.hours) : null;
+  const { pending, error, act } = useAction();
+  // Once the appointment has started, the customer can say it's finished.
+  const started = useSyncExternalStore(
+    noSubscribe,
+    () => !startsAt || Date.parse(startsAt) <= Date.now(),
+    () => false,
+  );
   return (
     <section className="space-y-4">
       <div className="rounded-card bg-leaf-tint p-5 text-leaf-ink sm:p-7">
@@ -565,11 +591,11 @@ function Booked({ job, service, quote }: { job: CustomerJob; service?: Service; 
           {done ? <CircleCheck /> : <CalendarCheck />}
         </span>
         <h2 className="heading-panel mt-4">
-          {done ? `${business.name} marked this job as done` : when ? `Confirmed: ${when}` : `You're booked with ${business.name}`}
+          {done ? "This job is done" : when ? `Confirmed: ${when}` : `You're booked with ${business.name}`}
         </h2>
         <p className="mt-2">
           {done ? (
-            `Something not right? Call ${first} on the number below.`
+            `How did ${first} do? Leave a review below to help others choose.`
           ) : when ? (
             <>
               {business.name} is coming then. {first} has your number (
@@ -593,7 +619,7 @@ function Booked({ job, service, quote }: { job: CustomerJob; service?: Service; 
                 title: `${business.name}: ${job.title}`,
                 startsAt,
                 hours: appointment?.hours ?? null,
-                details: `${business.contactName}${quote.phone ? `, ${quote.phone}` : ""}. LekkerFix request #${job.number}.`,
+                details: `${business.contactName}${business.phone ? `, ${business.phone}` : ""}. LekkerFix request #${job.number}.`,
                 location: [job.address, job.location.label].filter(Boolean).join(", "),
               })}
               target="_blank"
@@ -608,40 +634,41 @@ function Booked({ job, service, quote }: { job: CustomerJob; service?: Service; 
 
       {!done && appointment?.move && <MoveNotice job={job} move={appointment.move} business={business.name} />}
 
-      <div className={cardClass({ padding: "md", className: "flex flex-col gap-4 sm:flex-row sm:items-center" })}>
-        <div className="flex min-w-0 flex-1 items-center gap-4">
-          <Avatar name={business.name} color={business.color} />
-          <div className="min-w-0">
-            <p className="heading-3">{business.name}</p>
-            <p className="text-body-sm text-ink-soft">
-              {business.contactName} · {service?.pro ?? "Pro"}
-            </p>
-          </div>
-        </div>
-        {quote.phone && (
-          <ButtonLink href={`tel:${quote.phone.replace(/[^\d+]/g, "")}`} size="lg" iconStart={<Phone />} className="price">
-            Call {quote.phone}
-          </ButtonLink>
-        )}
-      </div>
+      <BusinessCard job={job} business={business} service={service} />
 
       <div className={cardClass({ padding: "md" })}>
         <h3 className="heading-3">What you agreed</h3>
         <dl className="mt-3 space-y-2">
           <div className="flex justify-between gap-4">
-            <dt className="text-ink-soft">{quoteTypeLabels[quote.priceType]}</dt>
-            <dd className="price shrink-0 text-right font-bold">{quotePrice(quote)}</dd>
+            <dt className="text-ink-soft">{job.listing ? job.listing.name : "Price"}</dt>
+            <dd className="price shrink-0 text-right font-bold">
+              {job.listing ? listingPrice(job.listing) : "Agreed with you"}
+            </dd>
           </div>
-          {(when || quote.available) && (
+          {when && (
             <div className="flex justify-between gap-4">
               <dt className="text-ink-soft">When</dt>
-              <dd className="min-w-0 text-right font-bold">{when ?? quote.available}</dd>
+              <dd className="min-w-0 text-right font-bold">{when}</dd>
             </div>
           )}
         </dl>
-        {quote.message && <p className="mt-3 whitespace-pre-line break-words text-ink-soft">&ldquo;{quote.message}&rdquo;</p>}
-        <p className="mt-4 text-body-sm text-ink-soft">You pay {first} directly. LekkerFix doesn&apos;t take payments yet.</p>
+        <p className="mt-4 text-body-sm text-ink-soft">You pay {first} directly. LekkerFix doesn&apos;t take payments.</p>
       </div>
+
+      {!done && started && (
+        <div className={cardClass({ padding: "md", className: "space-y-3" })}>
+          <h3 className="heading-3">Is the job finished?</h3>
+          <p className="text-ink-soft">Let us know, and you can leave {first} a review.</p>
+          {error && (
+            <Notice tone="alarm" role="alert">
+              {error}
+            </Notice>
+          )}
+          <Button loading={pending} iconStart={<Check />} onClick={() => act(() => markDoneAction(job.id))} data-testid="mark-done">
+            Yes, it&apos;s done
+          </Button>
+        </div>
+      )}
 
       {!done && <BookingControls job={job} business={business.name} moving={appointment?.move?.by === "customer"} />}
     </section>
@@ -833,7 +860,270 @@ function BookingControls({ job, business, moving }: { job: CustomerJob; business
   );
 }
 
-// What was asked for, for reference, under the status and quotes.
+// Stars and a few words about the finished job. Shown with the
+// business's profile, with the customer's first name.
+function ReviewBox({ job, business }: { job: CustomerJob; business: JobBusiness }) {
+  const [editing, setEditing] = useState(!job.review);
+  const [rating, setRating] = useState(job.review?.rating ?? 0);
+  const [body, setBody] = useState(job.review?.body ?? "");
+  const { pending, error, act } = useAction();
+  const words = ["", "Poor", "Not great", "OK", "Good", "Excellent"];
+
+  if (!editing && job.review) {
+    return (
+      <section aria-labelledby="review-title" className={cardClass({ padding: "md", className: "space-y-3" })}>
+        <h2 id="review-title" className="heading-3">
+          Your review of {business.name}
+        </h2>
+        <Stars value={job.review.rating} className="size-7" />
+        {job.review.body && <p className="whitespace-pre-line break-words">&ldquo;{job.review.body}&rdquo;</p>}
+        <p className="text-body-sm text-ink-soft">Thank you. It shows on their profile with your first name.</p>
+        <Button variant="tertiary" className="-ml-3" onClick={() => setEditing(true)}>
+          Change my review
+        </Button>
+      </section>
+    );
+  }
+
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        act(() => reviewAction(job.id, rating, body), (r) => !r.error && setEditing(false));
+      }}
+      aria-labelledby="review-title"
+      className={cardClass({ padding: "md", className: "space-y-4" })}
+      data-testid="review-form"
+    >
+      <div>
+        <h2 id="review-title" className="heading-3">
+          How did {business.name} do?
+        </h2>
+        <p className="mt-1 text-ink-soft">Your review helps others choose. It shows on their profile with your first name.</p>
+      </div>
+      <fieldset>
+        <legend className="label">Your rating</legend>
+        <div className="flex flex-wrap items-center gap-1">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <label
+              key={n}
+              className="grid size-14 cursor-pointer place-items-center rounded-input has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ink"
+            >
+              <input type="radio" name="rating" value={n} checked={rating === n} onChange={() => setRating(n)} className="sr-only" />
+              <Star
+                className={`size-10 ${n <= rating ? "fill-amber-500 text-amber-600" : "fill-none text-control"}`}
+                strokeWidth={1.75}
+                aria-hidden
+              />
+              <span className="sr-only">
+                {n} {n === 1 ? "star" : "stars"}, {words[n]}
+              </span>
+            </label>
+          ))}
+          {rating > 0 && <span className="ml-2 font-bold">{words[rating]}</span>}
+        </div>
+      </fieldset>
+      <label className="block">
+        <span className="label">
+          A few words <span className="font-normal text-ink-soft">(optional)</span>
+        </span>
+        <textarea
+          rows={3}
+          maxLength={1000}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          className="input"
+          placeholder="For example: Arrived on time, fixed it quickly and cleaned up."
+        />
+      </label>
+      {error && (
+        <Notice tone="alarm" role="alert">
+          {error}
+        </Notice>
+      )}
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button type="submit" loading={pending} loadingText="Saving…" icon={<Star />}>
+          {job.review ? "Save my review" : "Post my review"}
+        </Button>
+        {job.review && (
+          <Button variant="secondary" onClick={() => setEditing(false)}>
+            Never mind
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+const MAX_COMPLAINT_PHOTO_CHARS = 380_000;
+
+// Tell the LekkerFix team the business didn't do what it should. One per
+// request; the team answers within 2 working days.
+function ComplaintBox({ job, business }: { job: CustomerJob; business: JobBusiness }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [details, setDetails] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const { pending, error, act } = useAction();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const complaint = job.complaint;
+
+  if (complaint) {
+    const resolved = complaint.status === "resolved";
+    return (
+      <section aria-labelledby="complaint-title" className={cardClass({ padding: "md", className: "space-y-2" })} data-testid="complaint-status">
+        <h2 id="complaint-title" className="heading-3 flex items-center gap-2">
+          <Flag className="size-6 text-brand-700" aria-hidden />
+          Complaint #{complaint.number}: {resolved ? "resolved" : "with our team"}
+        </h2>
+        <p className="text-ink-soft">
+          {complaintReasonLabel(complaint.reason)}. Logged {formatDate(complaint.createdAt)}.
+        </p>
+        {resolved ? (
+          <Notice tone="leaf" title="What we did">
+            <p className="whitespace-pre-line break-words">{complaint.note || "Our team has dealt with it."}</p>
+          </Notice>
+        ) : (
+          <p>We&apos;ll contact you within 2 working days on {job.phone}{job.email ? ` or ${job.email}` : ""}.</p>
+        )}
+      </section>
+    );
+  }
+
+  if (!open) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-2 text-body-sm text-ink-soft">
+        <span>Did {business.name} not do what they should?</span>
+        <Button variant="tertiary" iconStart={<Flag />} onClick={() => setOpen(true)} className="-ml-2" data-testid="complaint-open">
+          Log a complaint
+        </Button>
+      </div>
+    );
+  }
+
+  async function addPhotos(files: File[]) {
+    const room = MAX_COMPLAINT_PHOTOS - photos.length;
+    const results = await Promise.allSettled(files.slice(0, room).map((f) => shrinkPhoto(f, MAX_COMPLAINT_PHOTO_CHARS)));
+    const added = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    setPhotoError(added.length < results.length ? "We couldn't read that photo. Try a JPG or PNG." : null);
+    setPhotos((p) => [...p, ...added].slice(0, MAX_COMPLAINT_PHOTOS));
+  }
+
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        act(() => complaintAction(job.id, { reason, details, photos }), (r) => setFields(r.fields ?? {}));
+      }}
+      aria-labelledby="complaint-title"
+      className="space-y-5 rounded-card border-2 border-brand-600 bg-white p-5 sm:p-6"
+      data-testid="complaint-form"
+    >
+      <div>
+        <h2 id="complaint-title" className="heading-3 flex items-center gap-2">
+          <Flag className="size-6 text-brand-700" aria-hidden />
+          Log a complaint about {business.name}
+        </h2>
+        <p className="mt-1 text-ink-soft">
+          It goes to the LekkerFix team, not to {business.name}. We look into every complaint and contact you within 2
+          working days.
+        </p>
+      </div>
+      <fieldset>
+        <legend className="label">What went wrong?</legend>
+        <div className="grid gap-2">
+          {complaintReasons.map((r) => (
+            <label
+              key={r.value}
+              className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-input border-2 px-4 py-2.5 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ink ${
+                reason === r.value ? "border-brand-600 bg-brand-100" : "border-control bg-white hover:border-ink"
+              }`}
+            >
+              <input type="radio" name="reason" value={r.value} checked={reason === r.value} onChange={() => setReason(r.value)} className="size-5 accent-brand-600" />
+              <span className="font-semibold">{r.label}</span>
+            </label>
+          ))}
+        </div>
+        {fields.reason && <p className="field-error mt-2">{fields.reason}</p>}
+      </fieldset>
+      <label className="block">
+        <span className="label">Tell us what happened</span>
+        <textarea
+          rows={4}
+          maxLength={2000}
+          value={details}
+          onChange={(e) => setDetails(e.target.value)}
+          className="input"
+          aria-invalid={fields.details ? true : undefined}
+          placeholder="For example: We agreed on Tuesday at 9:00. Nobody came and they don't answer the phone."
+        />
+        {fields.details && <span className="field-error mt-2">{fields.details}</span>}
+      </label>
+      <div>
+        <p className="label">
+          Photos <span className="font-normal text-ink-soft">(optional, up to {MAX_COMPLAINT_PHOTOS})</span>
+        </p>
+        {photos.length > 0 && (
+          <ul className="mb-3 flex flex-wrap gap-2">
+            {photos.map((src, i) => (
+              <li key={i} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={src} alt={`Photo ${i + 1}`} className="size-24 rounded-input border border-line object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))}
+                  className="absolute -right-2 -top-2 grid size-9 place-items-center rounded-full border border-line bg-white shadow"
+                  aria-label={`Remove photo ${i + 1}`}
+                >
+                  <X className="size-5" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {photos.length < MAX_COMPLAINT_PHOTOS && (
+          <Button variant="secondary" iconStart={<Camera />} onClick={() => inputRef.current?.click()}>
+            Add photos
+          </Button>
+        )}
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          tabIndex={-1}
+          aria-hidden
+          className="sr-only"
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])];
+            e.target.value = "";
+            if (files.length) addPhotos(files);
+          }}
+        />
+        {(photoError || fields.photos) && <p className="field-error mt-2">{photoError ?? fields.photos}</p>}
+      </div>
+      {error && (
+        <Notice tone="alarm" role="alert">
+          {error}
+        </Notice>
+      )}
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button type="submit" loading={pending} loadingText="Sending…" data-testid="complaint-submit">
+          Send to the LekkerFix team
+        </Button>
+        <Button variant="secondary" onClick={() => setOpen(false)}>
+          Never mind
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+// What was asked for, for reference, under everything else.
 function Details({ job, service }: { job: CustomerJob; service?: Service }) {
   const booking = service?.booking ?? "callout";
   return (
@@ -845,7 +1135,6 @@ function Details({ job, service }: { job: CustomerJob; service?: Service }) {
         <p className="mt-2">
           Booking <span className="font-bold">{job.listing.name}</span> at{" "}
           <span className="price font-bold">{listingPrice(job.listing)}</span>
-          {job.requested && <> with {job.requested.name}</>}
         </p>
       )}
       {job.description && <p className="mt-2 whitespace-pre-line break-words">{job.description}</p>}
@@ -857,10 +1146,7 @@ function Details({ job, service }: { job: CustomerJob; service?: Service }) {
         {job.urgency !== "emergency" && (
           <li className="flex items-start gap-2">
             <CalendarClock className="mt-0.5 size-5 shrink-0" aria-hidden />
-            <span>
-              {whenText(job, booking)}
-              {booking === "quote" && !job.listing && ". Final price confirmed on site"}
-            </span>
+            <span>{whenText(job, booking)}</span>
           </li>
         )}
         <li className="flex items-start gap-2">

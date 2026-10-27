@@ -32,12 +32,12 @@ const steps = [
     text: "Search for anything, from a leaking tap to a weekly clean. Add your suburb, and photos if you like.",
   },
   {
-    title: "Get quotes, or book at a set price",
-    text: "Checked local businesses send you their prices. Some services can be booked at a listed price.",
+    title: "Choose your business",
+    text: "Compare checked local businesses by their prices, photos and reviews, and choose the one you like.",
   },
   {
-    title: "Choose, and get it done",
-    text: "Compare prices and checks, and accept the quote you like. You pay the business directly once the work is done.",
+    title: "Talk directly, and get it done",
+    text: "They accept with a day and time. Call, WhatsApp or message them, and pay them directly once the work is done.",
   },
 ];
 
@@ -45,7 +45,7 @@ const checks = [
   { icon: IdCard, title: "Approved by a person", text: `Each business is looked at by the ${site.name} team before it appears.` },
   { icon: BadgeCheck, title: "Licences and insurance", text: "Trade registrations and liability cover are confirmed wherever the work needs them." },
   { icon: UserCheck, title: "Checks you can see", text: "Every profile shows which checks we've confirmed, and nothing we haven't." },
-  { icon: Lock, title: "Your details stay private", text: "Your number and address only go to the business whose quote you accept." },
+  { icon: Lock, title: "Your details stay private", text: "Your number and address only go to the business you choose." },
 ];
 
 export default async function Home() {
@@ -95,7 +95,7 @@ export default async function Home() {
           <SectionHeader
             id="set-price-title"
             title="Book at a set price"
-            intro="No quote needed. Pick a time and the business confirms."
+            intro="Pick a service at its listed price, and the business confirms a time."
             action={
               <ButtonLink href="/request" variant="tertiary">
                 Something else? Ask for help
@@ -188,7 +188,7 @@ export default async function Home() {
             </h2>
             <p className="mt-3 text-lg md:text-xl">
               Plumbers, electricians, cleaners, domestic workers, gardeners and more: list your services, get requests
-              from people nearby and send quotes from your phone. Free to join.
+              from people nearby and talk to customers directly. Free to join.
             </p>
             <p className="mt-4 flex items-start gap-2.5 font-semibold">
               <CircleCheck className="mt-1 size-[1.375rem] shrink-0" aria-hidden />
@@ -232,8 +232,8 @@ function Hero() {
             Help for your home, from people <span className="text-brand-600">we&apos;ve checked.</span>
           </h1>
           <p className="lead mt-4 max-w-[34em] text-ink-soft">
-            Plumbers, electricians, domestic workers, gardeners and more in {site.city}. Tell us what you need and get
-            quotes. Asking is free.
+            Plumbers, electricians, domestic workers, gardeners and more in {site.city}. Tell us what you need and choose
+            who does it. Asking is free.
           </p>
           <HeroSearch className="mt-7" />
           <div className="mt-5 flex flex-col items-start gap-1">
@@ -260,7 +260,7 @@ function Services({ catalog }: { catalog: Catalog }) {
       <SectionHeader
         id="services-title"
         title="What can we help with?"
-        intro="Our most-asked services. Choose one to ask for quotes."
+        intro="Our most-asked services. Choose one to compare businesses."
       />
       {!catalog.configured && <SetupNotice className="mb-6" />}
       {popular.length > 0 && (
@@ -268,7 +268,7 @@ function Services({ catalog }: { catalog: Catalog }) {
           <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {popular.map((s) => (
               <li key={s.slug} className="flex min-w-0">
-                <CardLink href={prosHref({ service: s.slug })} cue="Get quotes" padding="sm" className="w-full">
+                <CardLink href={prosHref({ service: s.slug })} cue="See prices" padding="sm" className="w-full">
                   <ServiceIconDisc icon={s.icon} className="size-11 rounded-[14px] sm:size-12 sm:rounded-2xl" />
                   <span className="heading-tile mt-2 block [overflow-wrap:anywhere]">{s.name}</span>
                   <span className="block text-body-sm text-ink-soft max-sm:hidden">{s.blurb}</span>

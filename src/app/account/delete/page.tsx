@@ -47,7 +47,7 @@ function CustomerCopy() {
       </Removes>
       <p className="mt-5 font-bold">What happens to your requests:</p>
       <Removes>
-        <li>Requests that aren&apos;t booked yet are cancelled, so businesses stop sending quotes.</li>
+        <li>Requests that aren&apos;t booked yet are cancelled, so businesses stop seeing them.</li>
         <li>
           Booked and finished requests stay, without your account, so the business you booked still has what it needs. They still
           open with their links.
@@ -68,7 +68,7 @@ function BusinessCopy() {
         <li>your login, so you can no longer log in with this email</li>
         <li>your business profile and its page on LekkerFix</li>
         <li>your services and prices</li>
-        <li>the quotes you&apos;ve sent, including ones customers accepted</li>
+        <li>your photos and the messages you&apos;ve sent</li>
       </Removes>
       <p className="mt-4 text-ink-soft">
         Customers keep the requests they made. Sent requests without an account? Email <SupportEmail /> with the request&apos;s

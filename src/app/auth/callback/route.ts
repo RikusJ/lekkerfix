@@ -2,10 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isCustomer, safeNext } from "@/lib/server/auth";
 import { claimPendingRequests } from "@/lib/server/pending-claim";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { createUserClient } from "@/lib/supabase/server";
+import { createSecretClient, createUserClient } from "@/lib/supabase/server";
 
-// Links in Supabase's sign-up and password emails land here with a one-time
-// code, which becomes a signed-in session. A customer who signed up in this
+// Links in Supabase's sign-up and password emails, and "Continue with
+// Google", land here with a one-time code, which becomes a signed-in
+// session. A new Google login that came from a sign-up page (?kind=)
+// becomes that kind of account; one that didn't is asked on /welcome (via
+// /dashboard). A customer who signed up in this
 // browser with a request to save (/signup/customer?job=<id>) gets it saved
 // now (src/lib/server/pending-claim.ts).
 export async function GET(request: NextRequest) {
@@ -17,6 +20,16 @@ export async function GET(request: NextRequest) {
     const supabase = await createUserClient();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      const kind = url.searchParams.get("kind");
+      if (kind === "customer" || kind === "business") {
+        // Only a login that hasn't chosen yet: a new one made with Google.
+        const { error: kindError } = await createSecretClient()
+          .from("profiles")
+          .update({ account_type: kind, kind_chosen: true })
+          .eq("id", data.user.id)
+          .eq("kind_chosen", false);
+        if (kindError) console.error(`Couldn't set the kind of account: ${kindError.message}`);
+      }
       await claimPendingRequests(data.user.id, async () => {
         const { data: profile } = await supabase.from("profiles").select("role, account_type").eq("id", data.user.id).maybeSingle();
         return isCustomer({ role: profile?.role === "admin" ? "admin" : "user", kind: profile?.account_type === "customer" ? "customer" : "business" });

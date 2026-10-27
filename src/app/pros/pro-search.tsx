@@ -29,23 +29,29 @@ import type { LocationValue } from "@/lib/types";
 const sorts = {
   recommended: "Recommended",
   nearest: "Nearest",
+  rating: "Top rated",
   price: "Lowest price",
   newest: "Newest",
 } as const;
 type Sort = keyof typeof sorts;
 
-// No reviews yet, so: the checks we've confirmed and whether they list
-// prices, and once we know where the job is, distance: a business 3 km
-// away beats an equal one 15 km away.
+// Customers' ratings, the checks we've confirmed, and whether they list
+// prices and show photos; once we know where the job is, distance too: a
+// business 3 km away beats an equal one 15 km away.
 function recommendScore({ business, km }: BusinessWithDistance) {
   const checks = Object.values(business.checks).filter(Boolean).length;
   const priced = business.priceFrom ? 0.5 : 0;
-  return (1 + checks * 0.25 + priced) / (1 + (km ?? 0) / 10);
+  const photos = business.cover || business.photos.length ? 0.5 : 0;
+  const rating = business.rating ? (business.rating.average - 3) * 0.5 * Math.min(1, business.rating.count / 5) : 0;
+  return (1 + checks * 0.25 + priced + photos + rating) / (1 + (km ?? 0) / 10);
 }
+
+const ratingOf = (r: BusinessWithDistance) => r.business.rating?.average ?? 0;
 
 const compare: Record<Sort, (a: BusinessWithDistance, b: BusinessWithDistance) => number> = {
   recommended: (a, b) => recommendScore(b) - recommendScore(a),
   nearest: (a, b) => (a.km ?? 0) - (b.km ?? 0),
+  rating: (a, b) => ratingOf(b) - ratingOf(a) || (b.business.rating?.count ?? 0) - (a.business.rating?.count ?? 0),
   price: (a, b) => (a.business.priceFrom?.amount ?? Infinity) - (b.business.priceFrom?.amount ?? Infinity),
   newest: (a, b) => b.business.joined.localeCompare(a.business.joined),
 };

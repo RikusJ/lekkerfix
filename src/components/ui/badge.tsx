@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CalendarCheck, CircleCheck, CircleX, Clock, FileText } from "lucide-react";
+import { CalendarCheck, CircleCheck, CircleX, Clock, Store } from "lucide-react";
 import { jobStatusLabels } from "@/lib/jobs";
 import type { JobStatus } from "@/lib/types";
 
@@ -10,7 +10,7 @@ export type BadgeTone = "leaf" | "peach" | "sand" | "alarm" | "outline" | "oat" 
 
 const tones: Record<BadgeTone, string> = {
   leaf: "bg-leaf-tint text-leaf-ink", // checks: Licence checked, Insured, Booked
-  peach: "bg-brand-100 text-brand-700", // quotes to compare, counts
+  peach: "bg-brand-100 text-brand-700", // something to do, counts
   sand: "bg-sand text-ink-soft", // waiting
   alarm: "bg-alarm-tint text-alarm-ink", // emergency
   outline: "bg-white text-ink shadow-[inset_0_0_0_1.5px_var(--color-control)]", // done
@@ -39,21 +39,21 @@ export function Badge({
   );
 }
 
-// A request's status in words, the same everywhere. An open request with
-// quotes in says how many there are to compare.
+// A request's status in words, the same everywhere. An open request that
+// isn't with a business (it turned it down) asks the customer to choose one.
 export function JobStatusBadge({
   status,
-  quotes = 0,
+  needsBusiness = false,
   className,
 }: {
   status: JobStatus;
-  quotes?: number;
+  needsBusiness?: boolean;
   className?: string;
 }) {
-  if (status === "open" && quotes > 0) {
+  if (status === "open" && needsBusiness) {
     return (
-      <Badge tone="peach" icon={<FileText aria-hidden />} className={className}>
-        {quotes} {quotes === 1 ? "quote" : "quotes"} to compare
+      <Badge tone="peach" icon={<Store aria-hidden />} className={className}>
+        Choose a business
       </Badge>
     );
   }

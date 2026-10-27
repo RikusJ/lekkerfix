@@ -7,7 +7,7 @@ import { Avatar } from "@/components/avatar";
 import { Panel } from "@/components/dashboard-shell";
 import { ButtonLink, Notice } from "@/components/ui";
 import { formatDate } from "@/lib/jobs";
-import { listingPrice, quotePrice } from "@/lib/prices";
+import { listingPrice } from "@/lib/prices";
 import { getAllServices, getBusinessDetail } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
 import type { BusinessStatus } from "@/lib/types";
@@ -22,15 +22,15 @@ import {
   linkClass,
   Missing,
   PanelTitle,
-  QuoteStatusBadge,
+  JobStatusBadge,
 } from "../../ui";
 
 export const metadata: Metadata = { title: "Business · Admin" };
 
 const statusText: Record<BusinessStatus, string> = {
-  pending: "Waiting for approval. Not on the site yet, and can't send quotes.",
+  pending: "Waiting for approval. Not on the site yet, so customers can't choose it.",
   approved: "On the site and receiving requests.",
-  suspended: "Suspended. Hidden from the site and can't send quotes.",
+  suspended: "Suspended. Hidden from the site, so customers can't choose it.",
 };
 
 export default async function AdminBusinessPage({ params }: { params: Promise<{ id: string }> }) {
@@ -38,7 +38,7 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
   await requireAdmin(`/admin/businesses/${id}`);
   const [detail, services] = await Promise.all([getBusinessDetail(id), getAllServices()]);
   if (!detail) notFound();
-  const { business: b, owner, listings, counts, quotes } = detail;
+  const { business: b, owner, listings, counts, jobs } = detail;
   const bySlug = new Map(services.map((s) => [s.slug, s]));
   const main = bySlug.get(b.service);
 
@@ -186,30 +186,27 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
 
           <Panel>
             <PanelTitle>Activity</PanelTitle>
-            <ul className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-3">
-              <Count label="Quotes sent" value={counts.quotes} />
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Count label="Requests" value={counts.requests} />
               <Count label="Jobs booked" value={counts.booked} />
-              <Count label="Asked for directly" value={counts.direct} />
+              <Count label="Rating" value={counts.rating === null ? "None yet" : `${counts.rating.toFixed(1)} (${counts.reviews})`} />
+              <Count label="Complaints" value={counts.complaints} />
             </ul>
-            {quotes.length > 0 && (
+            {jobs.length > 0 && (
               <>
-                <h3 className="mt-6 font-bold">Latest quotes</h3>
+                <h3 className="mt-6 font-bold">Latest requests</h3>
                 <ul className="mt-2 divide-y divide-line">
-                  {quotes.map((q) => (
-                    <li key={q.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 py-3">
+                  {jobs.map((j) => (
+                    <li key={j.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 py-3">
                       <div className="min-w-0 flex-1">
-                        {q.job ? (
-                          <Link href={`/admin/requests/${q.job.id}`} className={linkClass}>
-                            #{q.job.number} {q.job.title}
-                          </Link>
-                        ) : (
-                          <span className="text-ink-soft">Request removed</span>
-                        )}
+                        <Link href={`/admin/requests/${j.id}`} className={linkClass}>
+                          #{j.number} {j.title}
+                        </Link>
                         <p className="text-ink-soft">
-                          <span className="price">{quotePrice(q)}</span> · <span className="price">{formatDate(q.createdAt)}</span>
+                          Sent <span className="price">{formatDate(j.createdAt)}</span>
                         </p>
                       </div>
-                      <QuoteStatusBadge status={q.status} />
+                      <JobStatusBadge status={j.status} />
                     </li>
                   ))}
                 </ul>
@@ -232,7 +229,7 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
           <Panel>
             <PanelTitle>Delete business</PanelTitle>
             <p className="mb-4 text-ink-soft">
-              Removes the business with its services and quotes. Suspending is usually enough.
+              Removes the business with its services and photos. Suspending is usually enough.
             </p>
             <ConfirmForm
               action={deleteBusiness}
@@ -244,7 +241,7 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
               pendingText="Deleting…"
               warning={
                 <p>
-                  Its services and quotes go too. Requests it was booked for stay, without the quote. The owner&apos;s
+                  Its services, photos and reviews go too. Requests it was booked for stay, without the business. The owner&apos;s
                   account stays; delete it under Accounts to remove that as well. This can&apos;t be undone.
                 </p>
               }

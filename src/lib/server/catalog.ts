@@ -3,7 +3,8 @@ import { cacheLife, cacheTag } from "next/cache";
 import { emptyCatalog } from "@/lib/data";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSecretClient } from "@/lib/supabase/server";
-import { serviceIcons, type Business, type Catalog, type Listing, type PriceType, type Service } from "@/lib/types";
+import { serviceIcons, type Business, type Catalog, type Listing, type PriceType, type Rating, type Service } from "@/lib/types";
+import { photoAddresses } from "./photos";
 
 // Every page that shows categories, businesses or listings depends on this
 // tag. Changing any of them calls updateTag(CATALOG_TAG) so the site shows
@@ -109,7 +110,12 @@ function lowestPrice(listings: Listing[]): Business["priceFrom"] {
   return { amount: best.price, type: best.priceType };
 }
 
-function toBusiness(row: BusinessRow, listings: Listing[], active: Set<string>): Business {
+type Extras = {
+  photos?: { logo: string | null; cover: string | null; photos: string[] };
+  rating?: Rating;
+};
+
+function toBusiness(row: BusinessRow, listings: Listing[], active: Set<string>, extras: Extras = {}): Business {
   const services = [row.category, ...listings.map((l) => l.service)].filter(
     (slug, i, all) => active.has(slug) && all.indexOf(slug) === i,
   );
@@ -139,7 +145,26 @@ function toBusiness(row: BusinessRow, listings: Listing[], active: Set<string>):
     color: row.color,
     joined: row.approved_at ?? row.created_at,
     priceFrom: lowestPrice(listings),
+    logo: extras.photos?.logo ?? null,
+    cover: extras.photos?.cover ?? null,
+    photos: extras.photos?.photos ?? [],
+    rating: extras.rating ?? null,
   };
+}
+
+// Each business's average rating and number of reviews, from reviews that
+// aren't hidden.
+function ratings(rows: { business_id: string; rating: number }[]) {
+  const sums = new Map<string, { total: number; count: number }>();
+  for (const r of rows) {
+    const s = sums.get(r.business_id) ?? { total: 0, count: 0 };
+    s.total += r.rating;
+    s.count += 1;
+    sums.set(r.business_id, s);
+  }
+  return new Map(
+    [...sums].map(([id, s]) => [id, { average: Math.round((s.total / s.count) * 10) / 10, count: s.count } satisfies Rating]),
+  );
 }
 
 // Every row a query finds. Supabase answers a limited number of rows at a
@@ -171,7 +196,7 @@ export async function getCatalog(): Promise<Catalog> {
   cacheLife("hours");
 
   const db = createSecretClient();
-  const [categories, businesses, listings] = await Promise.all([
+  const [categories, businesses, listings, reviews] = await Promise.all([
     db.from("categories").select(CATEGORY_COLUMNS).eq("active", true).order("position").order("name"),
     allRows<BusinessRow>((from, to) =>
       db
@@ -192,8 +217,11 @@ export async function getCatalog(): Promise<Catalog> {
         .order("id")
         .range(from, to),
     ),
+    allRows<{ business_id: string; rating: number }>((from, to) =>
+      db.from("reviews").select("business_id, rating").eq("hidden", false).order("id").range(from, to),
+    ),
   ]);
-  const error = categories.error ?? businesses.error ?? listings.error;
+  const error = categories.error ?? businesses.error ?? listings.error ?? reviews.error;
   if (error) throw new Error(`Couldn't load services from Supabase: ${error.message}`);
 
   const services = (categories.data as CategoryRow[]).map(toService);
@@ -203,6 +231,7 @@ export async function getCatalog(): Promise<Catalog> {
   const listed = (listings.data ?? [])
     .filter((l) => approved.has(l.business_id) && active.has(l.category))
     .map(toListing);
+  const [photos, rated] = [await photoAddresses([...approved]), ratings(reviews.data ?? [])];
 
   return {
     configured: true,
@@ -212,6 +241,7 @@ export async function getCatalog(): Promise<Catalog> {
         row,
         listed.filter((l) => l.businessId === row.id),
         active,
+        { photos: photos.get(row.id), rating: rated.get(row.id) },
       ),
     ),
     listings: listed,

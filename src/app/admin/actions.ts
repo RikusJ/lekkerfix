@@ -6,6 +6,7 @@ import { groups } from "@/lib/data";
 import { requireAdmin } from "@/lib/server/auth";
 import { CATALOG_TAG } from "@/lib/server/catalog";
 import { checked, int, slugify, text, typedValues, type FormState } from "@/lib/server/form";
+import { resolveComplaint } from "@/lib/server/complaints";
 import { isUuid } from "@/lib/server/jobs";
 import { createSecretClient, createUserClient } from "@/lib/supabase/server";
 import { serviceIcons, type BookingType, type BusinessStatus } from "@/lib/types";
@@ -317,4 +318,36 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
   if (error) return failed("Couldn't delete the account", error);
   updateTag(CATALOG_TAG);
   redirect("/admin/accounts?notice=deleted");
+}
+
+// --- Reviews and complaints -------------------------------------------------------
+
+// Hides a review that breaks the rules from the business's page, or shows
+// it again.
+export async function setReviewHidden(_: FormState, form: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = text(form, "id", 40);
+  const hidden = text(form, "hidden", 5) === "1";
+  if (!isUuid(id)) return { error: "That review no longer exists." };
+  const { data, error } = await createSecretClient().from("reviews").update({ hidden }).eq("id", id).select("id");
+  if (error) return failed("Couldn't change the review", error);
+  if (!data?.length) return { error: "That review no longer exists." };
+  updateTag(CATALOG_TAG);
+  refresh();
+  return { ok: hidden ? "Hidden from the business's page." : "Shown on the business's page again." };
+}
+
+// Closes a complaint with what the team did. The customer sees the note,
+// and is emailed.
+export async function resolveComplaintAction(_: FormState, form: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = text(form, "id", 40);
+  const note = text(form, "note", 2000);
+  const values = typedValues(form);
+  if (note.length < 3) {
+    return { error: "Say what you did, for the customer.", fields: { note: "Say what you did, for the customer." }, values };
+  }
+  if (!(await resolveComplaint(id, note))) return { error: "That complaint is already resolved, or no longer exists.", values };
+  refresh();
+  return { ok: "Resolved. The customer sees your note." };
 }

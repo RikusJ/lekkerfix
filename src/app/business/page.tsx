@@ -9,9 +9,10 @@ import { requireBusinessAccount } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
 import { leadsFor } from "@/lib/server/jobs";
 import { ownListings } from "@/lib/server/listings";
+import { ownPhotos } from "@/lib/server/photos";
 import { createUserClient } from "@/lib/supabase/server";
 import type { OwnBusiness, OwnListing } from "@/lib/types";
-import { LeadList } from "./lead-card";
+import { LeadList, hasNewMessage } from "./lead-card";
 import { SetupBusiness } from "./setup-business";
 import { ForgetParam } from "./ui";
 
@@ -24,12 +25,14 @@ export default async function BusinessOverviewPage({ searchParams }: Props) {
   const business = account.business;
   if (!business) return <SetupBusiness account={account} />;
 
-  const [params, catalog, listings, leads] = await Promise.all([
+  const [params, catalog, listings, leads, photos] = await Promise.all([
     searchParams,
     getCatalog(),
     ownListings(await createUserClient(), business.id),
     business.status === "approved" ? leadsFor(business) : null,
+    ownPhotos(business.id),
   ]);
+  const photoCount = (photos.cover ? 1 : 0) + photos.work.length;
   const service = getService(catalog, business.service);
   const services = new Map(catalog.services.map((s) => [s.slug, s]));
   const firstName = business.contactName.split(" ")[0];
@@ -54,7 +57,7 @@ export default async function BusinessOverviewPage({ searchParams }: Props) {
         <StatusCard business={business} listings={listings} />
       </div>
 
-      <Checklist business={business} listings={listings} />
+      <Checklist business={business} listings={listings} photoCount={photoCount} />
 
       {leads && (
         <>
@@ -67,13 +70,13 @@ export default async function BusinessOverviewPage({ searchParams }: Props) {
                 href="/business/requests"
                 value={leads.open.length}
                 label="New requests"
-                detail="Waiting for your quote"
+                detail="Waiting for your answer"
               />
               <Count
-                href="/business/requests?tab=quoted"
-                value={leads.quoted.length}
-                label="Quotes sent"
-                detail="Waiting for the customer"
+                href="/business/requests"
+                value={[...leads.open, ...leads.booked].filter(hasNewMessage).length}
+                label="New messages"
+                detail="From your customers"
               />
               <Count
                 href="/business/schedule"
@@ -128,8 +131,8 @@ function StatusCard({ business, listings }: { business: OwnBusiness; listings: O
       <Card tone="leaf" className="text-leaf-ink">
         <StatusTitle icon={<CircleCheck />}>Your business is live on LekkerFix</StatusTitle>
         <p className="mt-2">
-          Customers can find you, book your services and ask you for quotes. New requests near you show up under
-          Requests.
+          Customers near you can compare your prices, photos and reviews, and choose you. Their requests show up under
+          Requests, and we email you.
         </p>
         <ButtonLink
           href={`/pros/${business.slug}`}
@@ -205,7 +208,7 @@ function TeamNote({ note }: { note: string }) {
 type Step = { label: string; detail: string; href: string; done: boolean; optional?: boolean };
 
 // What's left to make the public page useful. Hidden once the essentials are done.
-function Checklist({ business, listings }: { business: OwnBusiness; listings: OwnListing[] }) {
+function Checklist({ business, listings, photoCount }: { business: OwnBusiness; listings: OwnListing[]; photoCount: number }) {
   const shown = listings.filter((l) => l.active).length;
   const steps: Step[] = [
     {
@@ -216,9 +219,15 @@ function Checklist({ business, listings }: { business: OwnBusiness; listings: Ow
     },
     {
       label: "Add at least one service",
-      detail: "With a fixed price, a starting price, an hourly rate or quote only.",
+      detail: "With a fixed price, a starting price, an hourly rate or no set price. Customers choose by price.",
       href: shown > 0 ? "/business/services" : "/business/services/new",
       done: shown > 0,
+    },
+    {
+      label: "Add photos of your work",
+      detail: "A cover photo and a few jobs you're proud of. Businesses with photos get chosen more.",
+      href: "/business/photos",
+      done: photoCount >= 2,
     },
     {
       label: "Add your experience and languages",

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowRight, BadgeCheck, FileText, IdCard, Inbox, Link2, ListChecks, Phone, ShieldCheck, Tags, UserCheck } from "lucide-react";
+import { ArrowRight, BadgeCheck, IdCard, Images, Inbox, Link2, ListChecks, Phone, ShieldCheck, Tags, UserCheck } from "lucide-react";
 import { site } from "@/lib/config";
 import { groups, servicesInGroup } from "@/lib/data";
 import { getCatalog } from "@/lib/server/catalog";
@@ -8,23 +8,23 @@ import { Badge, ButtonLink, Card, Section, SectionHeader, TrustLine, containerCl
 
 export const metadata: Metadata = {
   title: "For businesses",
-  description: `List your services and prices, get requests from customers nearby and send quotes. For tradespeople, cleaners, domestic workers, gardeners and every home-service business in ${site.city}.`,
+  description: `List your services and prices, add photos of your work, and get chosen by customers nearby. For tradespeople, cleaners, domestic workers, gardeners and every home-service business in ${site.city}.`,
 };
 
 const features = [
-  { icon: Inbox, title: "Requests near you", text: "See requests with photos and details from customers inside the distance you travel, for the services you offer." },
-  { icon: Tags, title: "Your services, your prices", text: "List what you do with a fixed price, a starting price, an hourly rate or quote only. Customers can book a listed service straight away." },
-  { icon: FileText, title: "Quotes from your phone", text: "Send a fixed price, an estimate, a call-out fee or a rate per visit, with a note and when you can come." },
-  { icon: Phone, title: "Customer details once booked", text: "When a customer accepts your quote you get their name, number, address and access notes." },
+  { icon: Inbox, title: "Customers choose you", text: "Customers nearby compare businesses by price, photos and reviews. When they choose you, their request comes straight to you." },
+  { icon: Tags, title: "Your services, your prices", text: "List what you do with a fixed price, a starting price, an hourly rate or no set price. Clear prices help customers choose you." },
+  { icon: Images, title: "Photos that sell your work", text: "Add your logo, a cover photo and up to 12 photos of jobs you're proud of. They show on every card customers compare." },
+  { icon: Phone, title: "Talk to customers directly", text: "You get their name, number and address with the request. Call, WhatsApp or message them, then accept with a day and time." },
   { icon: Link2, title: "Your own profile page", text: "A page with your services, prices, areas and the checks we've confirmed, to share on WhatsApp or your van." },
-  { icon: ListChecks, title: "Everything in one list", text: "New requests, quotes you've sent and jobs you're booked for, in one place. Mark jobs done when you finish." },
+  { icon: ListChecks, title: "Everything in one list", text: "New requests, messages and jobs you're booked for, in one place. Mark jobs done when you finish." },
 ];
 
 const joining = [
   "Sign up with your business, main service and how far you travel",
   "Add your services and prices while we review your business",
   "We get in touch to confirm your checks, then approve you",
-  "Start receiving requests and sending quotes",
+  "Customers nearby can now choose you",
 ];
 
 const questions = [
@@ -57,8 +57,8 @@ export default async function ForProsPage() {
               Spend your day on the work, not on admin.
             </h1>
             <p className="lead mt-4 max-w-[34em] text-ink-soft">
-              List your services and prices, get requests from {site.city} homeowners near you, and send quotes from
-              your phone. For tradespeople, cleaners, domestic workers, gardeners and every other home-service business.
+              List your services and prices, get requests from {site.city} homeowners near you, and talk to them
+              directly. For tradespeople, cleaners, domestic workers, gardeners and every other home-service business.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <ButtonLink href={signupPaths.business.href} size="lg" icon={<ArrowRight aria-hidden />} data-testid="for-pros-signup">
@@ -119,8 +119,8 @@ export default async function ForProsPage() {
             </h2>
             <p className="mt-4 text-lg text-ink-soft md:text-xl">
               Our team looks at every business before it goes live, and confirms your ID, plus your trade registration
-              and insurance where your work needs them. Each check we confirm shows on your profile and on every quote
-              you send.
+              and insurance where your work needs them. Each check we confirm shows on your profile and on every card
+              customers compare.
             </p>
           </div>
           <Card panel padding="lg">

@@ -13,10 +13,13 @@ const LIMITS = {
   phone: { max: 10, seconds: 24 * 60 * 60 },
   // Signing up, per address.
   signup: { max: 10, seconds: 60 * 60 },
+  // Messages, reviews and complaints, per address.
+  message: { max: 120, seconds: 60 * 60 },
 };
 
 export const TOO_MANY_REQUESTS = "You've sent a lot of requests in a short time. Please try again later.";
 export const TOO_MANY_SIGNUPS = "Too many sign-ups from your connection. Please try again in an hour.";
+export const TOO_MANY_MESSAGES = "You've sent a lot of messages in a short time. Please wait a while and try again.";
 
 // The caller's address, as the host sets it (Vercel overwrites these
 // headers, so callers can't fake them there).

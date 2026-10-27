@@ -4,7 +4,17 @@ import { refresh, updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { site } from "@/lib/config";
-import { ADMIN_NOT_DELETABLE, deleteOwnAccount, getAccount, homeFor, isCustomer, requireCustomer, safeNext } from "@/lib/server/auth";
+import {
+  ADMIN_NOT_DELETABLE,
+  chooseAccountKind,
+  deleteOwnAccount,
+  getAccount,
+  homeFor,
+  isAccountKind,
+  isCustomer,
+  requireCustomer,
+  safeNext,
+} from "@/lib/server/auth";
 import { CATALOG_TAG } from "@/lib/server/catalog";
 import { readCustomerDetails, saveCustomerDetails } from "@/lib/server/customers";
 import { EMAIL, text, typedValues, type FormState } from "@/lib/server/form";
@@ -171,4 +181,33 @@ export async function deleteMyAccount(_: FormState, form: FormData): Promise<For
   // The login is gone, so this only clears the session cookies.
   await (await createUserClient()).auth.signOut();
   redirect("/?notice=account-deleted");
+}
+
+// "Continue with Google": sends the browser to Google, which comes back to
+// /auth/callback. `kind` (customer or business, from the sign-up pages)
+// sets a new login's kind of account; without it, a new login is asked on
+// /welcome. Google gives Supabase the name and email.
+export async function signInWithGoogle(form: FormData) {
+  if (!isSupabaseConfigured()) redirect("/login");
+  const kind = text(form, "kind", 10);
+  const back = new URLSearchParams({ next: safeNext(form.get("next"), "/dashboard") });
+  if (isAccountKind(kind)) back.set("kind", kind);
+  const supabase = await createUserClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${await origin()}/auth/callback?${back}`, queryParams: { prompt: "select_account" } },
+  });
+  if (error || !data.url) redirect("/login?notice=google");
+  redirect(data.url);
+}
+
+// A new Google login says, once, whether it's a customer or a business.
+export async function chooseKind(form: FormData) {
+  const account = await getAccount();
+  if (!account) redirect("/login?next=/welcome");
+  const kind = text(form, "kind", 10);
+  if (!isAccountKind(kind)) redirect("/welcome");
+  await chooseAccountKind(account, kind);
+  refresh();
+  redirect(kind === "customer" ? "/my-requests?welcome=1" : "/business");
 }

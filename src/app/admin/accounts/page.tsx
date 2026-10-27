@@ -117,7 +117,7 @@ export default async function AdminAccountsPage({ searchParams }: { searchParams
 // What deleting does to each kind of account.
 function deleteWarning(a: AdminAccount) {
   if (a.kind === "customer") return "They can no longer log in. Their open requests are cancelled; the rest stay, without an account.";
-  if (a.business) return `They can no longer log in, and ${a.business.name} goes too, with its services and quotes.`;
+  if (a.business) return `They can no longer log in, and ${a.business.name} goes too, with its services and photos.`;
   return "They can no longer log in.";
 }
 

@@ -6,7 +6,7 @@ export type ButtonVariant = "primary" | "secondary" | "tertiary" | "danger" | "o
 export type ButtonSize = "md" | "lg";
 
 const variants: Record<ButtonVariant, string> = {
-  // One per view: Ask for help, Get quotes, Create my account, Sign up.
+  // One per view: Ask for help, Choose a business, Create my account, Sign up.
   primary: "border-transparent bg-brand-600 text-white shadow-primary hover:bg-brand-700 active:bg-brand-800",
   secondary: "border-control bg-white text-ink hover:border-ink hover:bg-brand-50 active:bg-brand-100",
   // Text button: always underlined, still 48px tall.

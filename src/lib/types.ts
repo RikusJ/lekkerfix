@@ -27,8 +27,8 @@ export type Service = {
   problems: string[]; // common problems or requests; the last one is "Something else"
 };
 
-// fixed: bookable at a set price; from: a starting price; hourly: per hour;
-// quote: priced per job.
+// fixed: a set price; from: a starting price; hourly: per hour; quote: no
+// set price, agreed with each customer (shown as "Price on request").
 export type PriceType = "fixed" | "from" | "hourly" | "quote";
 
 // One of a business's own services, with its price.
@@ -72,9 +72,18 @@ export type Business = {
   checks: BusinessChecks;
   color: string; // Tailwind bg-* class for the avatar
   joined: string; // ISO date
-  // Lowest listed price, for cards. Missing when every listing is a quote.
+  // Lowest listed price, for cards. Missing when no listing has a price.
   priceFrom?: { amount: number; type: Exclude<PriceType, "quote"> };
+  // Photo addresses on the website (/photos/<id>): logo, cover and up to
+  // 12 photos of their work. Null or empty when they haven't added any.
+  logo: string | null;
+  cover: string | null;
+  photos: string[];
+  // From customers' reviews of finished jobs. Null until the first review.
+  rating: Rating | null;
 };
+
+export type Rating = { average: number; count: number };
 
 // Everything public, loaded once and shared by the whole site.
 export type Catalog = {
@@ -196,13 +205,16 @@ export type Account = {
   kind: AccountKind;
   business: OwnBusiness | null;
   customer: CustomerDetails | null; // customer accounts only
+  // A login made with Google that hasn't said yet whether it's a customer
+  // or a business. Ask, then set it (once).
+  chooseKind: boolean;
 };
 
 // What the request form fills in for a signed-in customer. Every value can
 // still be changed for one request, such as one for a parent.
 export type CustomerPrefill = CustomerDetails & { name: string };
 
-// --- Requests and quotes -----------------------------------------------------
+// --- Requests ------------------------------------------------------------------
 
 // Callout services use emergency/today/week/flexible; quote services use
 // asap/week/month/flexible. Visit services pick a date instead.
@@ -212,19 +224,16 @@ export type VisitFrequency = "once" | "weekly" | "fortnightly" | "monthly";
 
 export type Visit = { frequency: VisitFrequency; date: string; hours: number };
 
+// open: sent to the business the customer chose, waiting for it to accept
+// (or, with no business, for the customer to choose one); booked: accepted
+// with a day and time; done; cancelled.
 export type JobStatus = "open" | "booked" | "done" | "cancelled";
-
-// fixed: the full price; estimate: price to priceMax, confirmed on site;
-// callout: call-out fee, labour and parts on top; per_visit; hourly.
-export type QuoteType = "fixed" | "estimate" | "callout" | "per_visit" | "hourly";
-
-export type QuoteStatus = "sent" | "accepted" | "declined" | "withdrawn";
 
 // The two sides of a booking.
 export type Party = "customer" | "business";
 
 // A booked job's confirmed time. startsAt is null only for jobs booked
-// before quotes carried a time. `move` is a new time one side has asked
+// before bookings carried a time. `move` is a new time one side has asked
 // for, waiting for the other side to accept or turn it down.
 export type Appointment = {
   startsAt: string | null;
@@ -255,7 +264,7 @@ export type JobSummary = {
   visit: Visit | null;
   location: LocationValue; // suburb or area, never the street address
   status: JobStatus;
-  // Booked and done jobs only, and for a business only when it's theirs.
+  // Booked and done jobs only.
   appointment: Appointment | null;
   // Cancelled jobs: who cancelled, and the reason given for a booked one.
   cancelledBy: Party | null;
@@ -264,13 +273,31 @@ export type JobSummary = {
   createdAt: string;
 };
 
-// A business as shown on a quote: public details only.
-export type QuoteBusiness = {
+// A message between the customer and the business. `from` says who wrote it.
+export type Message = { id: string; from: Party; body: string; createdAt: string };
+
+export type Review = { rating: number; body: string; author: string; createdAt: string };
+
+export type ComplaintReason = "no_show" | "not_finished" | "overcharged" | "poor_work" | "rude_unsafe" | "other";
+
+export type Complaint = {
+  number: number;
+  reason: ComplaintReason;
+  details: string;
+  status: "open" | "resolved";
+  note: string; // what the LekkerFix team did, once resolved
+  createdAt: string;
+};
+
+// The business a request is with, as its customer sees it: public details,
+// plus its phone number for calling or WhatsApp.
+export type JobBusiness = {
   id: string;
   slug: string;
   name: string;
   contactName: string;
   color: string;
+  logo: string | null;
   base: string;
   lat: number | null;
   lng: number | null;
@@ -279,21 +306,7 @@ export type QuoteBusiness = {
   insuredFor: string;
   checks: BusinessChecks;
   listed: boolean; // approved and on the site
-};
-
-export type Quote = {
-  id: string;
-  status: QuoteStatus;
-  priceType: QuoteType;
-  price: number;
-  priceMax: number | null;
-  message: string;
-  available: string;
-  // The day and time the business offers to come, and roughly how long it
-  // takes. Null on quotes sent before quotes carried a time.
-  startsAt: string | null;
-  hours: number | null;
-  createdAt: string;
+  phone: string;
 };
 
 // What the customer sees on their request's page.
@@ -302,11 +315,15 @@ export type CustomerJob = JobSummary & {
   accessNotes: string;
   name: string;
   phone: string;
-  requested: { slug: string; name: string } | null; // the business they asked for
-  requestedGone?: boolean; // the business they asked has left LekkerFix; ask-everyone sends it to others
-  matching: number; // businesses the request was sent to
-  declinedBy: string[]; // businesses asked directly that turned it down
-  quotes: (Quote & { business: QuoteBusiness; phone?: string })[]; // phone once booked
+  email: string; // optional, for news by email
+  // The business it was sent to, or is booked with. Null while the customer
+  // needs to choose one (the one they chose turned it down or left).
+  business: JobBusiness | null;
+  // Businesses that turned it down, newest first, with the reason they gave.
+  declined: { slug: string; name: string; reason: string }[];
+  messages: Message[]; // with the current business, oldest first
+  review: Review | null; // the customer's own, once the job is done
+  complaint: Complaint | null;
 };
 
 // One of a customer's requests, for the list of requests in their account.
@@ -317,8 +334,7 @@ export type RequestListItem = {
   title: string;
   status: JobStatus;
   createdAt: string;
-  quotes: number; // quotes to compare: sent, from businesses still listed
-  bookedWith: string | null; // the booked business's name
+  business: string | null; // the name of the business it's with
   startsAt: string | null; // the booked appointment's time
 };
 
@@ -330,15 +346,15 @@ export type RequestListItem = {
 //   admin is signed in).
 export type RequestSaveState = "yours" | "can-save" | "guest" | null;
 
-// What a business sees of a request. Its id is the lead's own, never the
-// customer's private link, and its location has no lat/lng until the
-// customer books this business (km says how far it is).
+// What a business sees of a request sent to it. Its id is the lead's own,
+// never the customer's private link.
 export type Lead = JobSummary & {
   km?: number;
   customerFirstName: string;
-  direct: boolean; // the customer asked for this business
-  myQuote: Quote | null;
-  quoteCount: number;
-  // Shared once the customer books this business.
+  // The customer's details, for calling, WhatsApp and finding the place.
+  // Null once the request is cancelled.
   contact: { name: string; phone: string; address: string; accessNotes: string } | null;
+  messages: Message[]; // oldest first; empty in lists
+  lastMessage: { from: Party; at: string } | null; // for "New message" in lists
+  review: Pick<Review, "rating" | "body"> | null;
 };

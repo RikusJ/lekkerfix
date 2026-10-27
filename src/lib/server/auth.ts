@@ -8,13 +8,14 @@ import { createSecretClient, createTokenClient, createUserClient } from "@/lib/s
 import type { Account, AccountKind, Role } from "@/lib/types";
 import { OWN_BUSINESS_COLUMNS, toOwnBusiness, type OwnBusinessRow } from "./businesses";
 
-const PROFILE_COLUMNS = "email, full_name, role, account_type, phone, address, location_label, lat, lng";
+const PROFILE_COLUMNS = "email, full_name, role, account_type, kind_chosen, phone, address, location_label, lat, lng";
 
 type ProfileRow = {
   email: string;
   full_name: string;
   role: Role;
   account_type: AccountKind;
+  kind_chosen: boolean;
   phone: string;
   address: string;
   location_label: string;
@@ -48,6 +49,8 @@ async function readAccount(supabase: SupabaseClient, id: string, claimedEmail: u
                 : { label: row.location_label },
           }
         : null,
+    // Only a plain login with no business yet can still choose.
+    chooseKind: Boolean(row && row.kind_chosen === false && row.role !== "admin" && !business.data),
   };
   return { account, profile: row, error: profile.error ?? business.error };
 }
@@ -90,7 +93,7 @@ export async function getAccountFromToken(token: string) {
 export const ADMIN_NOT_DELETABLE = "Admin accounts can't be deleted here. Ask another admin to remove your admin role first.";
 
 // Deletes a person's own login, and with it their profile, business,
-// services and quotes. A customer's requests stay, without an account; the
+// services and photos. A customer's requests stay, without an account; the
 // database cancels the ones not booked yet (supabase/migrations, part 4).
 // Admins can't: another admin removes their role first. Returns false for an
 // admin.
@@ -104,6 +107,8 @@ export async function deleteOwnAccount(account: Account) {
 export async function requireAccount(next: string) {
   const account = await getAccount();
   if (!account) redirect(`/login?next=${encodeURIComponent(next)}`);
+  // A new Google login chooses its kind of account first.
+  if (account.chooseKind) redirect("/welcome");
   return account;
 }
 
@@ -139,8 +144,28 @@ export async function requireBusinessAccount(next: string) {
   return account;
 }
 
-// Where someone lands after signing in: admin, then customer, then business.
-export function homeFor(account: Pick<Account, "role" | "kind">) {
+// A login made with Google says once whether it's a customer or a
+// business. False when it has already chosen (or can't any more).
+export async function chooseAccountKind(account: Account, kind: AccountKind) {
+  if (!account.chooseKind) return false;
+  const { data, error } = await createSecretClient()
+    .from("profiles")
+    .update({ account_type: kind, kind_chosen: true })
+    .eq("id", account.id)
+    .eq("kind_chosen", false)
+    .select("id");
+  if (error) throw new Error(`Couldn't save the kind of account: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
+export function isAccountKind(value: unknown): value is AccountKind {
+  return value === "customer" || value === "business";
+}
+
+// Where someone lands after signing in: choosing their kind of account (a
+// new Google login), then admin, then customer, then business.
+export function homeFor(account: Pick<Account, "role" | "kind"> & { chooseKind?: boolean }) {
+  if (account.chooseKind) return "/welcome";
   if (account.role === "admin") return "/admin";
   return account.kind === "customer" ? "/my-requests" : "/business";
 }

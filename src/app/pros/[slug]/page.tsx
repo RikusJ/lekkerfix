@@ -4,11 +4,14 @@ import { notFound } from "next/navigation";
 import { ArrowRight, Briefcase, CalendarCheck, ChevronRight, Languages, MapPin, Route, Siren } from "lucide-react";
 import { getBusiness, getService, listingsOf, type Business, type Service } from "@/lib/data";
 import { formatDate } from "@/lib/jobs";
+import type { Review } from "@/lib/types";
 import { placesWithin } from "@/lib/places";
 import { businessPrice, listingPrice } from "@/lib/prices";
 import { getCatalog } from "@/lib/server/catalog";
+import { publicReviews } from "@/lib/server/reviews";
 import { prosHref, requestHref } from "@/lib/urls";
 import { Avatar } from "@/components/avatar";
+import { RatingLine, Stars } from "@/components/rating";
 import { ServiceIcon } from "@/components/service-icon";
 import { VerifiedBadges } from "@/components/verified-badges";
 import { Badge, ButtonLink, Card, EmergencyLink, PageContainer, buttonClass } from "@/components/ui";
@@ -49,6 +52,7 @@ export async function generateMetadata(props: PageProps<"/pros/[slug]">): Promis
 export default async function ProPage(props: PageProps<"/pros/[slug]">) {
   const { catalog, business, service } = await load((await props.params).slug);
   if (!business || !service) notFound();
+  const reviews = await publicReviews(business.id);
 
   const offered = business.services.map((slug) => getService(catalog, slug)).filter((s): s is Service => Boolean(s));
   const listings = listingsOf(catalog, business);
@@ -90,10 +94,17 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
         </ol>
       </nav>
 
+      <Gallery business={business} />
+
       <div className="mt-4 grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
         <div className="min-w-0 space-y-10">
           <header className="flex flex-col gap-5 sm:flex-row sm:items-start">
-            <Avatar name={business.name} color={business.color} size="size-20 text-2xl" />
+            <Avatar
+              name={business.name}
+              color={business.color}
+              logo={business.logo}
+              size={`size-24 text-2xl ${business.cover || business.photos.length ? "-mt-14 ring-4 ring-canvas sm:-mt-16" : ""}`}
+            />
             <div className="min-w-0 space-y-3">
               <div>
                 <p className="text-body-sm font-bold text-brand-700">{service.pro}</p>
@@ -105,6 +116,7 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
                   {business.contactName} · Based in {business.base}
                 </span>
               </p>
+              <RatingLine rating={business.rating} />
               <VerifiedBadges business={business} />
               {business.emergency && (
                 <Badge tone="alarm" icon={<Siren aria-hidden />}>
@@ -156,7 +168,7 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
             </h2>
             {listings.length ? (
               <>
-                <p className="mt-1 text-ink-soft">Book one of these, or ask for a quote for anything else.</p>
+                <p className="mt-1 text-ink-soft">Choose one of these, or ask them for anything else.</p>
                 <ul className="mt-4 divide-y divide-line overflow-hidden rounded-card border border-line bg-white shadow-card">
                   {listings.map((l) => {
                     const listingService = getService(catalog, l.service);
@@ -175,7 +187,7 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
                             variant="secondary"
                             className="shrink-0"
                           >
-                            {l.priceType === "quote" ? "Get a quote" : "Book"}
+                            Choose
                             <span className="sr-only">: {l.name}</span>
                           </ButtonLink>
                         </div>
@@ -186,10 +198,12 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
               </>
             ) : (
               <Card tone="sand" className="mt-3">
-                {business.name} hasn&apos;t listed prices yet. Ask for a quote and they&apos;ll send you one.
+                {business.name} hasn&apos;t listed prices yet. Send them your request and agree the price directly.
               </Card>
             )}
           </section>
+
+          <Reviews business={business} reviews={reviews} />
 
           <section aria-labelledby="areas-title">
             <h2 id="areas-title" className="heading-3">
@@ -235,7 +249,7 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
               {price.note && <p className="text-badge text-ink-soft">{price.note}</p>}
             </div>
             <ButtonLink href={requestHref({ service: service.slug, pro: business.slug })} className="shrink-0" data-testid="profile-cta-bar">
-              {ctaLabel(business, service)}
+              {ctaLabel(business)}
             </ButtonLink>
           </div>
         </div>
@@ -248,8 +262,89 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
   );
 }
 
-function ctaLabel(business: Business, service: Service) {
-  return service.booking === "visit" ? `Book ${business.contactName.split(" ")[0]}` : "Get a quote";
+function ctaLabel(business: Business) {
+  return `Choose ${business.contactName.split(" ")[0]}`;
+}
+
+// The cover photo and photos of their work, as a grid: the cover large, the
+// next four beside it, and the rest behind "See all".
+function Gallery({ business }: { business: Business }) {
+  const all = [business.cover, ...business.photos].filter((p): p is string => Boolean(p));
+  if (!all.length) return null;
+  const [first, ...rest] = all;
+  const side = rest.slice(0, 4);
+  const more = rest.slice(4);
+  return (
+    <section aria-label={`Photos from ${business.name}`} className="mt-4">
+      {/* eslint-disable @next/next/no-img-element -- photos come from /photos/<id>, already sized */}
+      <div className={`grid gap-2 overflow-hidden rounded-card ${side.length ? "sm:grid-cols-[3fr_2fr]" : ""}`}>
+        <a href={first} target="_blank" rel="noreferrer" className="block">
+          <img src={first} alt={`Photo 1 from ${business.name}`} className="aspect-[16/9] w-full object-cover sm:aspect-auto sm:h-full sm:max-h-[26rem]" />
+        </a>
+        {side.length > 0 && (
+          <ul className={`grid gap-2 ${side.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+            {side.map((src, i) => (
+              <li key={src}>
+                <a href={src} target="_blank" rel="noreferrer" className="block h-full">
+                  <img src={src} alt={`Photo ${i + 2} from ${business.name}`} className="aspect-[4/3] size-full object-cover" loading="lazy" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {more.length > 0 && (
+        <details className="group mt-2">
+          <summary className={buttonClass({ variant: "tertiary", className: "-ml-3 list-none [&::-webkit-details-marker]:hidden" })}>
+            <span className="group-open:hidden">See all {all.length} photos</span>
+            <span className="hidden group-open:inline">Show fewer photos</span>
+          </summary>
+          <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {more.map((src, i) => (
+              <li key={src}>
+                <a href={src} target="_blank" rel="noreferrer" className="block">
+                  <img src={src} alt={`Photo ${i + 6} from ${business.name}`} className="aspect-square w-full rounded-input object-cover" loading="lazy" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {/* eslint-enable @next/next/no-img-element */}
+    </section>
+  );
+}
+
+function Reviews({ business, reviews }: { business: Business; reviews: Review[] }) {
+  return (
+    <section aria-labelledby="reviews-title">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="reviews-title" className="heading-3">
+          Reviews
+        </h2>
+        <RatingLine rating={business.rating} />
+      </div>
+      {reviews.length ? (
+        <ul className="mt-4 space-y-3">
+          {reviews.map((r, i) => (
+            <li key={i} className="rounded-card border border-line bg-white p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Stars value={r.rating} />
+                <span className="text-body-sm text-ink-soft">
+                  {r.author || "A customer"} · {formatDate(r.createdAt)}
+                </span>
+              </div>
+              {r.body && <p className="mt-2 whitespace-pre-line [overflow-wrap:anywhere]">{r.body}</p>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Card tone="sand" className="mt-3">
+          No reviews yet. Customers can review {business.name} once a job is done.
+        </Card>
+      )}
+    </section>
+  );
 }
 
 function BookingCard({ business, service, firstName }: { business: Business; service: Service; firstName: string }) {
@@ -266,7 +361,7 @@ function BookingCard({ business, service, firstName }: { business: Business; ser
         className="mt-5"
         data-testid="profile-cta"
       >
-        {ctaLabel(business, service)}
+        {ctaLabel(business)}
       </ButtonLink>
       {business.emergency && (
         <EmergencyLink href={requestHref({ service: service.slug, pro: business.slug, urgency: "emergency" })} className="-ml-3 mt-3">
@@ -274,7 +369,8 @@ function BookingCard({ business, service, firstName }: { business: Business; ser
         </EmergencyLink>
       )}
       <p className="mt-4 text-body-sm text-ink-soft">
-        Asking is free. You agree on the price before any work starts, and pay {firstName} directly.
+        Asking is free. Only {firstName} gets your request. They accept it with a day and time, you can call, WhatsApp or
+        message them, and you pay {firstName} directly.
       </p>
     </Card>
   );
