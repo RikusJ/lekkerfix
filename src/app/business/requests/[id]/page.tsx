@@ -1,22 +1,33 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ComponentType, ReactNode } from "react";
-import { CalendarClock, Clock, FileText, MapPin, MessageCircle, Phone, UserRound } from "lucide-react";
+import { CalendarClock, CalendarPlus, Clock, FileText, MapPin, MessageCircle, Navigation, Phone, UserRound } from "lucide-react";
 import { DashboardHeading, Panel } from "@/components/dashboard-shell";
 import { ServiceIcon } from "@/components/service-icon";
-import { Badge, ButtonLink, Card, cardClass } from "@/components/ui";
+import { SubmitButton } from "@/components/form";
+import { Badge, ButtonLink, Card, Notice, cardClass } from "@/components/ui";
 import { getService } from "@/lib/data";
+import {
+  appointmentText,
+  directionsUrl,
+  googleCalendarUrl,
+  hourOptions,
+  localDay,
+  localTime,
+  wazeUrl,
+} from "@/lib/appointments";
 import { formatDateTime, whenText } from "@/lib/jobs";
 import { defaultQuoteType, listingPrice } from "@/lib/prices";
 import { requireBusinessAccount } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
 import { leadFor } from "@/lib/server/jobs";
-import type { BookingType, Lead, QuoteType } from "@/lib/types";
-import { markJobDone } from "../../actions";
+import type { Appointment, BookingType, Lead, QuoteType } from "@/lib/types";
+import { answerNewTime, markJobDone } from "../../actions";
 import { BackLink } from "../../back-link";
 import { kmText, LeadBadges, leadState, quoteLine, quotesSoFar } from "../../lead-card";
 import { SetupBusiness } from "../../setup-business";
 import { ConfirmAction } from "../../ui";
+import { BookingActions } from "./booking-actions";
 import { QuotePanel } from "./quote-panel";
 
 export const metadata: Metadata = { title: "Request" };
@@ -131,6 +142,7 @@ export default async function RequestPage({ params }: Props) {
             quote={lead.myQuote}
             customer={customer}
             initial={quoteDefaults(lead, booking)}
+            direct={lead.direct}
             note={
               lead.listing && lead.listing.price !== null
                 ? `${capitalise(customer)} chose "${lead.listing.name}" at ${listingPrice(lead.listing)}. Quote a different price if the job needs it.`
@@ -160,6 +172,8 @@ function quoteDefaults(lead: Lead, booking: BookingType): Record<string, string>
       priceMax: quote.priceMax === null ? "" : String(quote.priceMax),
       message: quote.message,
       available: quote.available,
+      ...(quote.startsAt ? { date: localDay(quote.startsAt), time: localTime(quote.startsAt) } : {}),
+      hours: quote.hours === null ? "" : String(quote.hours),
     };
   }
   const listing = lead.listing;
@@ -170,6 +184,10 @@ function quoteDefaults(lead: Lead, booking: BookingType): Record<string, string>
     priceMax: "",
     message: "",
     available: "",
+    // The day the customer asked for, when they picked one.
+    date: lead.visit?.date ?? "",
+    time: "",
+    hours: lead.visit && hourOptions.includes(lead.visit.hours) ? String(lead.visit.hours) : "",
   };
 }
 
@@ -179,6 +197,11 @@ function Booked({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["cont
   const whatsapp = whatsappNumber(contact.phone);
   const first = contact.name.split(" ")[0] || "the customer";
   const state = leadState(lead);
+  const appointment = lead.appointment;
+  const startsAt = appointment?.startsAt ?? null;
+  const move = appointment?.move ?? null;
+  const address = [contact.address, lead.location.label].filter(Boolean).join(", ");
+  const at = "lat" in lead.location ? lead.location : undefined;
   return (
     <section className={cardClass({ className: "border-2 border-leaf" })} aria-labelledby="booked-heading">
       {state && (
@@ -187,13 +210,15 @@ function Booked({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["cont
         </Badge>
       )}
       <h2 id="booked-heading" className="heading-3 mt-3">
-        {done ? "This job is done" : `Phone ${first} to agree on a time`}
+        {done ? "This job is done" : startsAt ? `Confirmed: ${appointmentText(startsAt, appointment?.hours)}` : `Phone ${first} to agree on a time`}
       </h2>
       <p className="mt-1 text-ink-soft">
         {done
           ? "You marked this job as done. Thanks for using LekkerFix."
-          : `${first} accepted your quote. Only you can see these details.`}
+          : `${first} accepted your quote${startsAt ? " and this time" : ""}. Only you can see these details.`}
       </p>
+
+      {move && !done && <MoveNotice lead={lead} move={move} customer={first} />}
 
       <div className="mt-5 flex flex-wrap gap-3">
         <ButtonLink href={`tel:${tel}`} variant={done ? "secondary" : "primary"} icon={<Phone aria-hidden />}>
@@ -212,10 +237,23 @@ function Booked({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["cont
         )}
       </div>
 
+      {!done && (
+        <div className="mt-3 flex flex-wrap gap-3">
+          <ButtonLink href={directionsUrl(address, at)} target="_blank" rel="noreferrer" variant="secondary" icon={<Navigation aria-hidden />}>
+            Directions
+          </ButtonLink>
+          <ButtonLink href={wazeUrl(address, at)} target="_blank" rel="noreferrer" variant="secondary">
+            Waze
+          </ButtonLink>
+          {startsAt && <CalendarLinks lead={lead} address={address} customer={contact.name} />}
+        </div>
+      )}
+
       <dl className="mt-6 divide-y divide-line border-y border-line">
+        {startsAt && <ContactRow label="When">{appointmentText(startsAt, appointment?.hours)}</ContactRow>}
         <ContactRow label="Name">{contact.name}</ContactRow>
         <ContactRow label="Mobile number">{contact.phone}</ContactRow>
-        <ContactRow label="Address">{[contact.address, lead.location.label].filter(Boolean).join(", ")}</ContactRow>
+        <ContactRow label="Address">{address}</ContactRow>
         {contact.accessNotes && (
           <ContactRow label="Getting in">
             <span className="whitespace-pre-line">{contact.accessNotes}</span>
@@ -229,7 +267,7 @@ function Booked({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["cont
       </dl>
 
       {!done && (
-        <div className="mt-6">
+        <div className="mt-6 space-y-5">
           <ConfirmAction
             action={markJobDone}
             fields={{ leadId: lead.id }}
@@ -240,9 +278,80 @@ function Booked({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["cont
             cancelLabel="Not yet"
             tone="sand"
           />
+          <BookingActions leadId={lead.id} customer={first} moving={move?.by === "business"} />
         </div>
       )}
     </section>
+  );
+}
+
+// A new time one side asked for. The customer's: accept it or keep the
+// time agreed. The business's own: waiting, with a way to take it back.
+function MoveNotice({ lead, move, customer }: { lead: Lead; move: NonNullable<Appointment["move"]>; customer: string }) {
+  const newTime = appointmentText(move.startsAt, lead.appointment?.hours);
+  const fields = (accept: boolean) => (
+    <>
+      <input type="hidden" name="leadId" value={lead.id} />
+      <input type="hidden" name="startsAt" value={move.startsAt} />
+      <input type="hidden" name="accept" value={accept ? "true" : "false"} />
+    </>
+  );
+  if (move.by === "business") {
+    return (
+      <Notice tone="sand" className="mt-5" title={`You asked to move it to ${newTime}`}>
+        <p>Waiting for {customer} to accept. Until then, the time above stays.</p>
+        <form action={answerNewTime} className="mt-3">
+          {fields(false)}
+          <SubmitButton variant="secondary" size="md" pendingText="Saving…">
+            Take back my request
+          </SubmitButton>
+        </form>
+      </Notice>
+    );
+  }
+  return (
+    <Notice tone="peach" className="mt-5" title={`${customer} asked to move it to ${newTime}`}>
+      {move.note && <p className="[overflow-wrap:anywhere]">&ldquo;{move.note}&rdquo;</p>}
+      <div className="mt-3 flex flex-wrap gap-3">
+        <form action={answerNewTime}>
+          {fields(true)}
+          <SubmitButton size="md" pendingText="Saving…">
+            Accept the new time
+          </SubmitButton>
+        </form>
+        <form action={answerNewTime}>
+          {fields(false)}
+          <SubmitButton variant="secondary" size="md" pendingText="Saving…">
+            Keep the time we agreed
+          </SubmitButton>
+        </form>
+      </div>
+    </Notice>
+  );
+}
+
+// Add to calendar: an .ics file (Apple, Outlook and most phones) and Google
+// Calendar.
+function CalendarLinks({ lead, address, customer }: { lead: Lead; address: string; customer: string }) {
+  const startsAt = lead.appointment?.startsAt;
+  if (!startsAt) return null;
+  const google = googleCalendarUrl({
+    uid: lead.id,
+    title: `LekkerFix: ${lead.title}`,
+    startsAt,
+    hours: lead.appointment?.hours ?? null,
+    details: `${customer}, ${lead.contact?.phone ?? ""}. Request #${lead.number}.`,
+    location: address,
+  });
+  return (
+    <>
+      <ButtonLink href={`/business/requests/${lead.id}/calendar`} variant="secondary" icon={<CalendarPlus aria-hidden />}>
+        Add to calendar
+      </ButtonLink>
+      <ButtonLink href={google} target="_blank" rel="noreferrer" variant="tertiary">
+        Google Calendar
+      </ButtonLink>
+    </>
   );
 }
 
@@ -255,8 +364,19 @@ function Closed({ lead }: { lead: Lead }) {
           {state.label}
         </Badge>
       )}
-      <h2 className="heading-3 mt-3">This request is closed</h2>
-      <p className="mt-1 text-ink-soft">It&apos;s no longer open for quotes, so there&apos;s nothing more to do here.</p>
+      {lead.cancelledBy ? (
+        <>
+          <h2 className="heading-3 mt-3">
+            {lead.cancelledBy === "business" ? "You cancelled this appointment" : `${capitalise(lead.customerFirstName || "The customer")} cancelled this appointment`}
+          </h2>
+          {lead.cancelReason && <p className="mt-1 [overflow-wrap:anywhere]">Reason: &ldquo;{lead.cancelReason}&rdquo;</p>}
+        </>
+      ) : (
+        <>
+          <h2 className="heading-3 mt-3">This request is closed</h2>
+          <p className="mt-1 text-ink-soft">It&apos;s no longer open for quotes, so there&apos;s nothing more to do here.</p>
+        </>
+      )}
       {lead.myQuote && (
         <p className="mt-3">
           You quoted <span className="font-bold tabular-nums">{quoteLine(lead.myQuote)}</span>.

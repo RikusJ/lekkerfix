@@ -136,7 +136,7 @@ export function whenText(job: Pick<JobSummary, "visit" | "urgency" | "timeWindow
 
 export const jobStatusLabels = {
   open: "Waiting for quotes",
-  booked: "Booked",
+  booked: "Confirmed",
   done: "Done",
   cancelled: "Cancelled",
 } as const;

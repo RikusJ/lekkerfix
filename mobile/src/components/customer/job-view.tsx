@@ -8,13 +8,16 @@ import { Image, Linking, Modal, Platform, Pressable, ScrollView, Share, View } f
 import { router } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CalendarClock, CalendarCheck, Check, Clock, Copy, MapPin, MessageCircle, Phone, Share2, Users, X } from "lucide-react-native";
+import { CalendarClock, CalendarCheck, CalendarPlus, Check, Clock, Copy, MapPin, MessageCircle, Phone, Share2, Users, X } from "lucide-react-native";
+import { appointmentText, googleCalendarUrl } from "@shared/appointments";
 import { proNoun } from "@shared/data";
 import { formatDate, formatDateTime, frequencyLabel, urgencyLabel, whenText } from "@shared/jobs";
 import { distanceKm } from "@shared/places";
 import { listingPrice, quotePrice, quoteTypeLabels } from "@shared/prices";
 import type { CustomerJob, Service } from "@shared/types";
+import { BookingChanges, MoveNotice } from "@/components/appointments/booking-changes";
 import { Avatar, Badge, Button, Card, Heading, JobStatusBadge, Notice, Text, VerifiedBadges, showMessage } from "@/components/ui";
+import { api } from "@/lib/api";
 import { siteUrl } from "@/lib/env";
 import { customerHref, jobHref, proHref, requestHref } from "@/lib/routes";
 import { colors, radii } from "@/lib/theme";
@@ -188,7 +191,9 @@ export function Offers({
   const requested = job.requested;
 
   const waiting = requested
-    ? `Sent to ${requested.name} only. You'll see their reply here.`
+    ? job.listing
+      ? `Waiting for ${requested.name} to confirm a day and time. You'll see it here, and then you confirm.`
+      : `Sent to ${requested.name} only. You'll see their reply here.`
     : job.requestedGone
       ? `The pro you asked is no longer on LekkerFix. Ask other ${plural} instead.`
       : job.matching > 0
@@ -208,8 +213,16 @@ export function Offers({
     <View style={{ gap: 16 }} testID="job-offers">
       <View style={{ gap: 4 }}>
         <Heading size="xl">{heading}</Heading>
-        {quotes.length > 0 ? <Text color="inkSoft">Accept one to book. You pay the business directly.</Text> : null}
+        {quotes.length > 0 ? (
+          <Text color="inkSoft">Each one says when they can come. Accept one to book that time. You pay the business directly.</Text>
+        ) : null}
       </View>
+
+      {job.declinedBy.length > 0 ? (
+        <Notice tone="sand" title={`${job.declinedBy.join(" and ")} can't take this job`}>
+          {`We've sent your request to other ${plural} near you instead.`}
+        </Notice>
+      ) : null}
 
       {error ? <Notice tone="error">{error}</Notice> : null}
 
@@ -283,7 +296,7 @@ function QuoteCard({
         </Text>
         {quote.priceType === "callout" ? <Text color="inkSoft">The call-out fee. Labour and parts are quoted on site.</Text> : null}
         {quote.priceType === "estimate" ? <Text color="inkSoft">An estimate. The final price is agreed with you before work starts.</Text> : null}
-        {quote.available ? (
+        {!quote.startsAt && quote.available ? (
           <View style={{ marginTop: 6 }}>
             <IconLine icon={Clock} color="ink">
               {quote.available}
@@ -291,6 +304,17 @@ function QuoteCard({
           </View>
         ) : null}
       </View>
+
+      {quote.startsAt ? (
+        <Card tone="leaf" style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }} testID={`quote-${quote.id}-time`}>
+          <View style={{ paddingTop: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <CalendarClock size={22} color={colors.success} />
+          </View>
+          <Text weight="bold" color="successInk" style={{ flex: 1 }}>
+            Can come {appointmentText(quote.startsAt, quote.hours)}
+          </Text>
+        </Card>
+      ) : null}
 
       {quote.message ? (
         <Card tone="canvas" style={{ borderWidth: 0 }}>
@@ -300,7 +324,7 @@ function QuoteCard({
 
       <View style={{ gap: 8 }}>
         <Button size="lg" onPress={onAccept} loading={busy} disabled={pending && !busy} loadingText="Booking…" fullWidth testID={`quote-${quote.id}-accept`}>
-          Accept and book
+          {quote.startsAt ? "Accept this time and book" : "Accept and book"}
         </Button>
         {business.listed ? (
           <Button variant="ghost" size="sm" fullWidth onPress={() => router.push(proHref(business.slug))} testID={`quote-${quote.id}-profile`}>
@@ -312,11 +336,25 @@ function QuoteCard({
   );
 }
 
-export function Booked({ job, service, quote }: { job: CustomerJob; service?: Service; quote: JobQuote }) {
+export function Booked({
+  job,
+  service,
+  quote,
+  onJob,
+}: {
+  job: CustomerJob;
+  service?: Service;
+  quote: JobQuote;
+  // Shows the request as a change left it.
+  onJob: (job: CustomerJob) => void;
+}) {
   const { business } = quote;
   const first = firstName(business.contactName);
   const done = job.status === "done";
-  const stages = ["Asked", "Booked", "Done"];
+  const appointment = job.appointment;
+  const startsAt = appointment?.startsAt ?? null;
+  const when = startsAt ? appointmentText(startsAt, appointment?.hours) : null;
+  const stages = ["Asked", "Confirmed", "Done"];
   const current = done ? 3 : 2;
   return (
     <View style={{ gap: 16 }} testID="job-booked">
@@ -327,12 +365,14 @@ export function Booked({ job, service, quote }: { job: CustomerJob; service?: Se
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             <Text size="xl" weight="bold" color="successInk" accessibilityRole="header">
-              {done ? `${business.name} marked this job as done` : `You're booked with ${business.name}`}
+              {done ? `${business.name} marked this job as done` : when ? `Confirmed: ${when}` : `You're booked with ${business.name}`}
             </Text>
             <Text color="successInk">
               {done
                 ? `Something not right? Call ${first} on the number below.`
-                : `${first} has your number and address, and will call you on ${job.phone} to confirm the time.`}
+                : when
+                  ? `${business.name} is coming then. ${first} has your number and address.`
+                  : `${first} has your number and address, and will call you on ${job.phone} to confirm the time.`}
             </Text>
           </View>
         </View>
@@ -360,7 +400,40 @@ export function Booked({ job, service, quote }: { job: CustomerJob; service?: Se
             </Button>
           </View>
         ) : null}
+        {!done && startsAt ? (
+          <Button
+            variant="secondary"
+            icon={CalendarPlus}
+            fullWidth
+            onPress={() =>
+              open(
+                googleCalendarUrl({
+                  uid: job.id,
+                  title: `${business.name}: ${job.title}`,
+                  startsAt,
+                  hours: appointment?.hours ?? null,
+                  details: `${business.contactName}${quote.phone ? `, ${quote.phone}` : ""}. LekkerFix request #${job.number}.`,
+                  location: [job.address, job.location.label].filter(Boolean).join(", "),
+                }),
+                "Add it to your calendar by hand.",
+              )
+            }
+            testID="job-add-to-calendar"
+          >
+            Add to calendar
+          </Button>
+        ) : null}
       </Card>
+
+      {!done && appointment?.move ? (
+        <MoveNotice
+          move={appointment.move}
+          hours={appointment.hours}
+          me="customer"
+          other={business.name}
+          onAnswer={async (accept) => onJob(await api.answerNewTime(job.id, { accept, startsAt: appointment.move?.startsAt }))}
+        />
+      ) : null}
 
       <Card style={{ flexDirection: "row", paddingVertical: 16 }} accessibilityLabel={`Step ${Math.min(current, 3)} of 3: ${done ? "done" : "booked"}`}>
         {stages.map((s, i) => {
@@ -410,11 +483,20 @@ export function Booked({ job, service, quote }: { job: CustomerJob; service?: Se
         <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12, gap: 8 }}>
           <Text weight="bold">What you agreed</Text>
           <Row label={quoteTypeLabels[quote.priceType]} value={quotePrice(quote)} tabular />
-          {quote.available ? <Row label="When" value={quote.available} /> : null}
+          {when || quote.available ? <Row label="When" value={when ?? quote.available} /> : null}
           {quote.message ? <Text color="inkSoft">“{quote.message}”</Text> : null}
           <Text color="inkSoft">You pay {first} directly. LekkerFix doesn&apos;t take payments.</Text>
         </View>
       </Card>
+
+      {!done ? (
+        <BookingChanges
+          other={business.name}
+          moving={appointment?.move?.by === "customer"}
+          onMove={async (input) => onJob(await api.askNewTime(job.id, input))}
+          onCancel={async (reason) => onJob(await api.cancelBooking(job.id, reason))}
+        />
+      ) : null}
     </View>
   );
 }
@@ -430,14 +512,24 @@ function Row({ label, value, tabular }: { label: string; value: string; tabular?
   );
 }
 
-export function Cancelled() {
+export function Cancelled({ job }: { job: CustomerJob }) {
+  const booked = job.quotes.find((q) => q.status === "accepted");
   return (
     <Card style={{ alignItems: "center", gap: 8, padding: 24 }} testID="job-cancelled">
       <Text size="xl" weight="bold" align="center" accessibilityRole="header">
-        You cancelled this request
+        {job.cancelledBy === "business"
+          ? `${booked?.business.name ?? "The business"} cancelled the appointment`
+          : !booked
+            ? "You cancelled this request"
+            : job.cancelledBy === "customer"
+              ? "You cancelled the appointment"
+              : "This appointment was cancelled"}
       </Text>
+      {job.cancelReason ? <Text align="center">Reason: “{job.cancelReason}”</Text> : null}
       <Text color="inkSoft" align="center">
-        Businesses can no longer see it or send quotes.
+        {job.cancelledBy === "business"
+          ? "Sorry about that. Send a new request and other businesses can quote."
+          : "Businesses can no longer see it or send quotes."}
       </Text>
       <Button size="lg" onPress={() => router.push(requestHref())} style={{ alignSelf: "center", marginTop: 8 }} testID="job-ask-again">
         Ask for help again

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, View } from "react-native";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SearchX } from "lucide-react-native";
+import { appointmentText } from "@shared/appointments";
 import { getService } from "@shared/data";
 import { quotePrice } from "@shared/prices";
 import type { CustomerJob } from "@shared/types";
@@ -185,7 +186,7 @@ export default function JobScreen() {
   async function accept(quote: JobQuote) {
     const { business } = quote;
     const ok = await confirm({
-      title: `Book ${business.name} for ${quotePrice(quote)}?`,
+      title: `Book ${business.name} for ${quotePrice(quote)}${quote.startsAt ? `, ${appointmentText(quote.startsAt, quote.hours)}` : ""}?`,
       message: "We'll share your name, number and address with them, and close the other quotes.",
       confirmText: `Yes, book ${firstName(business.contactName)}`,
       cancelText: "Not yet",
@@ -292,8 +293,10 @@ export default function JobScreen() {
         />
       ) : null}
       {job.status !== "open" && actionError ? <Notice tone="error">{actionError}</Notice> : null}
-      {(job.status === "booked" || job.status === "done") && acceptedQuote ? <Booked job={job} service={service} quote={acceptedQuote} /> : null}
-      {job.status === "cancelled" ? <Cancelled /> : null}
+      {(job.status === "booked" || job.status === "done") && acceptedQuote ? (
+        <Booked job={job} service={service} quote={acceptedQuote} onJob={(next) => show(next, ++started.current)} />
+      ) : null}
+      {job.status === "cancelled" ? <Cancelled job={job} /> : null}
       <Summary job={job} service={service} />
       <KeepRequest
         job={job}

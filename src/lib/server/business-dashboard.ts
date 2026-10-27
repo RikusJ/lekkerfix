@@ -1,7 +1,9 @@
 import "server-only";
+import { isHours } from "@/lib/appointments";
 import { getService } from "@/lib/data";
 import { isPriceType, isQuoteType } from "@/lib/prices";
 import type { Catalog, OwnBusiness, OwnListing, PriceType, QuoteType } from "@/lib/types";
+import { readAppointment } from "./appointment-form";
 import { checked, int, text, type Fields } from "./form";
 import type { QuoteInput } from "./jobs";
 
@@ -96,12 +98,17 @@ export function readQuoteInput(form: Fields) {
     else if (priceMax === price) priceMax = null;
   }
 
+  const time = readAppointment(form, errors);
+  const hours = Number(text(form, "hours", 4));
+
   const input: QuoteInput = {
     priceType,
     price: price ?? 0,
     priceMax,
     message: text(form, "message", 2000),
     available: text(form, "available", 120),
+    startsAt: time ?? "",
+    hours: isHours(hours) ? hours : null,
   };
   return { input, errors };
 }

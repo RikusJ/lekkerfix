@@ -220,6 +220,18 @@ export type QuoteType = "fixed" | "estimate" | "callout" | "per_visit" | "hourly
 
 export type QuoteStatus = "sent" | "accepted" | "declined" | "withdrawn";
 
+// The two sides of a booking.
+export type Party = "customer" | "business";
+
+// A booked job's confirmed time. startsAt is null only for jobs booked
+// before quotes carried a time. `move` is a new time one side has asked
+// for, waiting for the other side to accept or turn it down.
+export type Appointment = {
+  startsAt: string | null;
+  hours: number | null;
+  move: { startsAt: string; by: Party; note: string } | null;
+};
+
 // A listing as booked, copied onto the request.
 export type BookedListing = {
   id: string | null; // null once the business deletes the listing
@@ -243,6 +255,11 @@ export type JobSummary = {
   visit: Visit | null;
   location: LocationValue; // suburb or area, never the street address
   status: JobStatus;
+  // Booked and done jobs only, and for a business only when it's theirs.
+  appointment: Appointment | null;
+  // Cancelled jobs: who cancelled, and the reason given for a booked one.
+  cancelledBy: Party | null;
+  cancelReason: string;
   photos: string[];
   createdAt: string;
 };
@@ -272,6 +289,10 @@ export type Quote = {
   priceMax: number | null;
   message: string;
   available: string;
+  // The day and time the business offers to come, and roughly how long it
+  // takes. Null on quotes sent before quotes carried a time.
+  startsAt: string | null;
+  hours: number | null;
   createdAt: string;
 };
 
@@ -284,6 +305,7 @@ export type CustomerJob = JobSummary & {
   requested: { slug: string; name: string } | null; // the business they asked for
   requestedGone?: boolean; // the business they asked has left LekkerFix; ask-everyone sends it to others
   matching: number; // businesses the request was sent to
+  declinedBy: string[]; // businesses asked directly that turned it down
   quotes: (Quote & { business: QuoteBusiness; phone?: string })[]; // phone once booked
 };
 
@@ -297,6 +319,7 @@ export type RequestListItem = {
   createdAt: string;
   quotes: number; // quotes to compare: sent, from businesses still listed
   bookedWith: string | null; // the booked business's name
+  startsAt: string | null; // the booked appointment's time
 };
 
 // How a request's page offers to save it to an account:

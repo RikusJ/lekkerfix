@@ -19,6 +19,7 @@ import type {
   ApiError as ApiErrorBody,
   BusinessInput,
   BusinessResponse,
+  CancelBookingInput,
   CatalogResponse,
   ClaimRequestsInput,
   ClaimRequestsResponse,
@@ -33,6 +34,8 @@ import type {
   ListingResponse,
   ListingsResponse,
   MeResponse,
+  MoveAnswerInput,
+  MoveInput,
   MoveListingInput,
   MyRequestsResponse,
   Ok,
@@ -213,6 +216,17 @@ export const api = {
   // Sends a request made to one business to every matching business. 409 when no longer open.
   askEveryone: (requestId: string) =>
     request<CustomerJobResponse>(`/requests/${id(requestId)}/ask-everyone`, { method: "POST" }),
+  // A booked appointment: ask the business for a new time, answer theirs
+  // (or take back your own with accept: false), or cancel with a reason.
+  askNewTime: (requestId: string, input: MoveInput) =>
+    request<CustomerJobResponse>(`/requests/${id(requestId)}/move`, { method: "POST", body: input }),
+  answerNewTime: (requestId: string, input: MoveAnswerInput) =>
+    request<CustomerJobResponse>(`/requests/${id(requestId)}/move/answer`, { method: "POST", body: input }),
+  cancelBooking: (requestId: string, reason: string) =>
+    request<CustomerJobResponse>(`/requests/${id(requestId)}/cancel-booking`, {
+      method: "POST",
+      body: { reason } satisfies CancelBookingInput,
+    }),
 
   // --- Accounts ------------------------------------------------------------------
 
@@ -287,4 +301,18 @@ export const api = {
   // Only for the booked business.
   markLeadDone: (leadId: string) =>
     request<LeadResponse>(`/business/leads/${id(leadId)}/done`, { method: "POST", auth: true }),
+  // Turns down a request asked of this business directly; it goes to others.
+  declineLead: (leadId: string) => request<Ok>(`/business/leads/${id(leadId)}/decline`, { method: "POST", auth: true }),
+  // Only for the booked business: ask for a new time, answer the customer's
+  // (or take back your own with accept: false), or cancel with a reason.
+  askLeadNewTime: (leadId: string, input: MoveInput) =>
+    request<LeadResponse>(`/business/leads/${id(leadId)}/move`, { method: "POST", body: input, auth: true }),
+  answerLeadNewTime: (leadId: string, input: MoveAnswerInput) =>
+    request<LeadResponse>(`/business/leads/${id(leadId)}/move/answer`, { method: "POST", body: input, auth: true }),
+  cancelLeadBooking: (leadId: string, reason: string) =>
+    request<LeadResponse>(`/business/leads/${id(leadId)}/cancel`, {
+      method: "POST",
+      body: { reason } satisfies CancelBookingInput,
+      auth: true,
+    }),
 };

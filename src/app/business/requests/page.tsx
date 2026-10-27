@@ -6,7 +6,9 @@ import { requireBusinessAccount } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
 import { leadsFor } from "@/lib/server/jobs";
 import type { OwnBusiness } from "@/lib/types";
+import { FormMessage } from "@/components/form";
 import { LeadList } from "../lead-card";
+import { ForgetParam } from "../ui";
 import { SetupBusiness } from "../setup-business";
 import { LeadTabs } from "./lead-tabs";
 
@@ -32,6 +34,12 @@ export default async function RequestsPage({ searchParams }: Props) {
         title="Requests"
         subtitle={`Jobs from customers ${area}. Open a request to read it and send your quote.`}
       />
+      {params.done === "declined" && (
+        <div className="mb-6">
+          <FormMessage ok="Done. The customer is told you can't take it, and the request has gone to other businesses near them." />
+          <ForgetParam name="done" />
+        </div>
+      )}
       <LeadTabs
         initial={typeof params.tab === "string" ? params.tab : "new"}
         tabs={[
@@ -74,7 +82,7 @@ export default async function RequestsPage({ searchParams }: Props) {
             id: "booked",
             label: "Booked",
             count: toDo.length,
-            intro: "Customers who accepted your quote. Open a job to see their phone number and address.",
+            intro: "Customers who accepted your quote and time. Your Schedule shows them day by day.",
             content: leads.booked.length ? (
               <div className="space-y-8">
                 {toDo.length > 0 && <LeadList leads={toDo} services={services} />}

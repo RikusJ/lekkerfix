@@ -6,7 +6,7 @@
 // you've already quoted on, so your quote is the first thing you see.
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { View, type ScrollViewInstance } from "react-native";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, router, useLocalSearchParams } from "expo-router";
 import { CalendarClock, Clock, MapPin, MessageSquare, UserRound, type LucideIcon } from "lucide-react-native";
 import { getService } from "@shared/data";
 import { formatDateTime, whenText } from "@shared/jobs";
@@ -18,7 +18,7 @@ import { Photos } from "@/components/business/photos";
 import { QuotePanel } from "@/components/business/quote-panel";
 import { RequireBusiness } from "@/components/business/require-business";
 import { useResource } from "@/components/business/use-resource";
-import { Badge, Card, ErrorView, Heading, LoadingView, Notice, Screen, ServiceIcon, Text } from "@/components/ui";
+import { Badge, Card, ErrorView, Heading, LoadingView, Notice, Screen, ServiceIcon, Text, showMessage } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useCatalog } from "@/lib/catalog";
 import { param } from "@/lib/routes";
@@ -88,7 +88,18 @@ function Lead({ id }: { id: string }) {
     (!lead.myQuote || lead.myQuote.status === "sent" || lead.myQuote.status === "withdrawn");
   const details = <RequestCard key="details" lead={lead} service={service} booking={booking} customer={customer} />;
   const quotePanel = (
-    <QuotePanel key="quote" lead={lead} booking={booking} customer={customer} onLead={setLead} scrollRef={scrollRef} />
+    <QuotePanel
+      key="quote"
+      lead={lead}
+      booking={booking}
+      customer={customer}
+      onLead={setLead}
+      onDeclined={() => {
+        showMessage("Request turned down", `${customer} is told, and the request has gone to other businesses near them.`);
+        router.back();
+      }}
+      scrollRef={scrollRef}
+    />
   );
 
   return (
@@ -188,8 +199,19 @@ function Closed({ lead }: { lead: LeadData }) {
       <Badge tone={state.tone} icon={state.icon}>
         {state.label}
       </Badge>
-      <Heading size="xl">This request is closed</Heading>
-      <Text color="inkSoft">It no longer takes quotes. There's nothing more you need to do.</Text>
+      {lead.cancelledBy ? (
+        <>
+          <Heading size="xl">
+            {lead.cancelledBy === "business" ? "You cancelled this appointment" : `${lead.customerFirstName || "The customer"} cancelled this appointment`}
+          </Heading>
+          {lead.cancelReason ? <Text>Reason: “{lead.cancelReason}”</Text> : null}
+        </>
+      ) : (
+        <>
+          <Heading size="xl">This request is closed</Heading>
+          <Text color="inkSoft">It no longer takes quotes. There's nothing more you need to do.</Text>
+        </>
+      )}
       {lead.myQuote ? (
         <Text>
           You quoted{" "}

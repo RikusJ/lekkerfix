@@ -257,7 +257,15 @@ export async function cancelRequest(_: FormState, form: FormData): Promise<FormS
   const db = createSecretClient();
   const { data, error } = await db
     .from("jobs")
-    .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+    .update({
+      status: "cancelled",
+      cancelled_at: new Date().toISOString(),
+      cancelled_by: null,
+      cancel_reason: "Cancelled by the LekkerFix team.",
+      move_starts_at: null,
+      move_by: null,
+      move_note: "",
+    })
     .eq("id", id)
     .in("status", ["open", "booked"])
     .select("id");
