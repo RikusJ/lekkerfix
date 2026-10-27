@@ -17,6 +17,7 @@ export { HeaderBack } from "./header-back";
 export { LocationField } from "./location-field";
 export { Logo } from "./logo";
 export { Notice, type NoticeTone } from "./notice";
+export { RatingLine, Stars } from "./rating";
 export { Screen } from "./screen";
 export { Select, type SelectOption } from "./select";
 export { ServiceDisc, ServiceIcon } from "./service-icon";

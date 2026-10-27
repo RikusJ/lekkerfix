@@ -152,7 +152,7 @@ function bestMatchNote(q: string, service: Service) {
 }
 
 function catchAllNote(q: string) {
-  return `“${q}” isn't one of our listed services, so we'll send it to pros who take on odd jobs. Prefer a specific service? Pick one below.`;
+  return `“${q}” isn't one of our listed services, so you can choose from pros who take on odd jobs. Prefer a specific service? Pick one below.`;
 }
 
 // The chosen business's own listings for a service, to book one of them.
@@ -549,7 +549,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     >
       {emergency && (
         <Notice tone="alarm" icon={<Siren />} title="Emergency request" className="mb-6">
-          Businesses nearby see it marked as urgent. Emergency rates apply.
+          The business you choose sees it marked as urgent. Emergency rates apply.
         </Notice>
       )}
 

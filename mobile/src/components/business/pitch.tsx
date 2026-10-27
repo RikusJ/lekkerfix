@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
-import { ArrowRight, BadgeCheck, FileText, Inbox, Link2, Phone, Tags, type LucideIcon } from "lucide-react-native";
+import { ArrowRight, BadgeCheck, Images, Inbox, Link2, Phone, Tags, type LucideIcon } from "lucide-react-native";
 import { site } from "@shared/config";
 import { openPrivacyPolicy } from "@/components/privacy-link";
 import { Button, Card, Heading, Notice, Screen, Text } from "@/components/ui";
@@ -13,10 +13,10 @@ import { colors, radii } from "@/lib/theme";
 import type { Flash } from "./flash";
 
 const features: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: Inbox, title: "Requests near you", text: "See requests with photos and details from customers inside the distance you travel, for the services you offer." },
-  { icon: Tags, title: "Your services, your prices", text: "List what you do with a fixed price, a starting price, an hourly rate or quote only." },
-  { icon: FileText, title: "Quotes from your phone", text: "Send a fixed price, an estimate, a call-out fee or a rate per visit, with a note and when you can come." },
-  { icon: Phone, title: "Customer details once booked", text: "When a customer accepts your quote you get their name, number, address and access notes." },
+  { icon: Inbox, title: "Customers choose you", text: "Customers nearby compare businesses by price, photos and reviews. When they choose you, their request comes straight to you." },
+  { icon: Tags, title: "Your services, your prices", text: "List what you do with a fixed price, a starting price, an hourly rate or no set price. Clear prices help customers choose you." },
+  { icon: Images, title: "Photos that sell your work", text: "Add your logo, a cover photo and up to 12 photos of jobs you're proud of. They show on every card customers compare." },
+  { icon: Phone, title: "Talk to customers directly", text: "You get their name, number and address with the request. Call, WhatsApp or message them, then accept with a day and time." },
   { icon: Link2, title: "Your own profile page", text: "A page with your services, prices, areas and the checks we've confirmed, to share on WhatsApp or your van." },
 ];
 
@@ -24,7 +24,7 @@ const steps = [
   "Sign up with your business, main service and how far you travel",
   "Add your services and prices while we review your business",
   "We get in touch to confirm your checks, then approve you",
-  "Start receiving requests and sending quotes",
+  "Customers choose you, and you accept their requests with a day and time",
 ];
 
 const signUp = () => router.push(businessHref.signup);
@@ -66,7 +66,7 @@ export function Pitch({ flash = null }: { flash?: Flash | null }) {
           Spend your day on the work, not on admin.
         </Text>
         <Text style={{ color: colors.onDark }}>
-          List your services and prices, get requests from {site.city} homeowners near you, and send quotes from your phone. Free to
+          List your services and prices, get requests from {site.city} homeowners near you, and talk to them directly from your phone. Free to
           join.
         </Text>
         <View style={{ gap: 12, marginTop: 6 }}>

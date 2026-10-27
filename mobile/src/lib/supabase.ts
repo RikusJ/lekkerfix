@@ -1,5 +1,5 @@
-// The app's Supabase client, used only to sign businesses in and out and to
-// keep their session fresh. Everything else goes through the website's API
+// The app's Supabase client, used only to sign people in and out (with a
+// password or with Google) and to keep their session fresh. Everything else goes through the website's API
 // (src/lib/api.ts), which decides who sees what. It uses the publishable
 // key; the secret key never goes in the app.
 import { AppState, Platform } from "react-native";
@@ -23,6 +23,9 @@ export const supabase = createClient(
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      // Signing in with Google comes back with a one-time code, swapped for
+      // the session with a secret kept in storage (useAuth().signInWithGoogle).
+      flowType: "pkce",
     },
   },
 );

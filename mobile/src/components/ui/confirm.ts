@@ -3,7 +3,7 @@ import { Alert, Platform } from "react-native";
 // Asks before something that can't be undone. Resolves to true when they
 // confirm. A native dialog on the phone, the browser's on the web.
 //
-//   if (await confirm({ title: "Cancel this request?", message: "Pros won't be able to quote any more.", confirmText: "Cancel request", destructive: true })) { ... }
+//   if (await confirm({ title: "Cancel this request?", message: "The business can no longer see it.", confirmText: "Cancel request", destructive: true })) { ... }
 export function confirm({
   title,
   message,

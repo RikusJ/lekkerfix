@@ -137,7 +137,7 @@ function Profile({ business }: { business: OwnBusiness }) {
 
       <View style={{ gap: 8 }}>
         <Heading size="xl">Delete my account</Heading>
-        <Text color="inkSoft">Removes your login, this business, its services and your quotes. It can't be undone.</Text>
+        <Text color="inkSoft">Removes your login, this business, its services and photos. It can't be undone.</Text>
         <Button variant="secondary" icon={Trash2} onPress={() => router.push(businessHref.account)} testID="to-delete">
           Delete my account
         </Button>

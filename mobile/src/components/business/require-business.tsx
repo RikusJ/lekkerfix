@@ -61,7 +61,7 @@ export function RequireBusiness({ children }: { children: (business: OwnBusiness
             <EmptyState
               icon={ClipboardList}
               title="This is a customer account"
-              message="Business screens are for businesses on LekkerFix. Your requests and quotes are under My requests."
+              message="Business screens are for businesses on LekkerFix. Your requests and messages are under My requests."
               action={
                 <Button size="lg" onPress={() => router.dismissTo("/requests")} testID="customer-to-requests">
                   Go to my requests
@@ -75,7 +75,7 @@ export function RequireBusiness({ children }: { children: (business: OwnBusiness
             <EmptyState
               icon={Store}
               title="Set up your business first"
-              message="Tell us the basics about your business, then you can add services and quote on requests."
+              message="Tell us the basics about your business, then you can add your services, prices and photos."
               action={
                 <Button size="lg" onPress={showBusinessTab}>
                   Set up your business

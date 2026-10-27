@@ -17,11 +17,11 @@ const backgrounds: Record<CardTone, string> = {
 // A box for a group of things: white with a hairline edge and a soft
 // shadow (radius 20, padding 16). Tinted tones (sand, peach, leaf) have no
 // edge. `panel` is the bigger box for a screen's main block (radius 28,
-// padding 20, a deeper shadow), such as the Ask card or a quote form.
+// padding 20, a deeper shadow), such as the Ask card or the accept form.
 //
 // With onPress the whole card is one button and looks it: a 2dp
 // lineStrong edge and a chevron (unless `chevron` is false, when the card
-// must show its own cue, like "Get quotes ›"). A card without onPress
+// must show its own cue, like "See their profile ›"). A card without onPress
 // never gets a chevron.
 export function Card({
   children,

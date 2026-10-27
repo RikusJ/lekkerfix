@@ -93,7 +93,7 @@ function AccountHub({ flash }: { flash: Flash | null }) {
         </Notice>
       ) : null}
 
-      <Title subtitle="Free for everyone. Customers keep their requests and quotes in one place, on any device.">
+      <Title subtitle="Free for everyone. Customers keep their requests and messages in one place, on any device.">
         Sign up or log in
       </Title>
 

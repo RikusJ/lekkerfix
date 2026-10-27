@@ -1,24 +1,24 @@
 // One request, as the business sees it (the website's
 // /business/requests/[id]): what the customer needs, photos, the area and
-// distance (the street address only once booked), when; then the quote
-// form, the customer's details once booked, or why it's closed. Booked and
-// closed requests lead with that, so Call is at the top; so does a request
-// you've already quoted on, so your quote is the first thing you see.
-import { useCallback, useEffect, useRef, type ReactNode } from "react";
+// distance, when; who chose you with Call and WhatsApp, and the form to
+// accept it with a time or turn it down. Booked and closed requests lead
+// with that, so Call is at the top. Then the messages with the customer,
+// and their review once the job is done.
+import { useCallback, useRef, type ReactNode } from "react";
 import { View, type ScrollViewInstance } from "react-native";
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { CalendarClock, Clock, MapPin, MessageSquare, UserRound, type LucideIcon } from "lucide-react-native";
+import { CalendarClock, Clock, MapPin, UserRound, type LucideIcon } from "lucide-react-native";
 import { getService } from "@shared/data";
 import { formatDateTime, whenText } from "@shared/jobs";
 import { listingPrice } from "@shared/prices";
 import type { Lead as LeadData, Service } from "@shared/types";
+import { AcceptPanel, LeadConversation, ReviewCard, capitalise } from "@/components/business/accept-panel";
 import { BookedPanel } from "@/components/business/booked-panel";
-import { LeadBadges, areaText, leadState, quoteLine, quotesSoFar } from "@/components/business/lead-card";
+import { LeadBadges, areaText, leadState } from "@/components/business/lead-card";
 import { Photos } from "@/components/business/photos";
-import { QuotePanel } from "@/components/business/quote-panel";
 import { RequireBusiness } from "@/components/business/require-business";
 import { useResource } from "@/components/business/use-resource";
-import { Badge, Card, ErrorView, Heading, LoadingView, Notice, Screen, ServiceIcon, Text, showMessage } from "@/components/ui";
+import { Badge, Button, Card, ErrorView, Heading, LoadingView, Notice, Screen, ServiceIcon, Text, showMessage } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useCatalog } from "@/lib/catalog";
 import { param } from "@/lib/routes";
@@ -51,15 +51,6 @@ function Lead({ id }: { id: string }) {
   const res = useResource(load);
   const scrollRef = useRef<ScrollViewInstance>(null);
 
-  // Once a quote is sent it moves to the top of the screen, so take the
-  // business there to see it (and the "Your quote is sent." note).
-  const hasQuote = !!res.data?.lead.myQuote;
-  const hadQuote = useRef(hasQuote);
-  useEffect(() => {
-    if (hasQuote && !hadQuote.current) scrollRef.current?.scrollTo({ y: 0, animated: true });
-    hadQuote.current = hasQuote;
-  }, [hasQuote]);
-
   if (res.loading) {
     return (
       <Screen scroll={false}>
@@ -82,25 +73,7 @@ function Lead({ id }: { id: string }) {
   const service = getService(catalog, lead.service);
   const booking = service?.booking ?? "quote";
   const customer = lead.customerFirstName || "the customer";
-  const canQuote =
-    !lead.contact &&
-    lead.status === "open" &&
-    (!lead.myQuote || lead.myQuote.status === "sent" || lead.myQuote.status === "withdrawn");
-  const details = <RequestCard key="details" lead={lead} service={service} booking={booking} customer={customer} />;
-  const quotePanel = (
-    <QuotePanel
-      key="quote"
-      lead={lead}
-      booking={booking}
-      customer={customer}
-      onLead={setLead}
-      onDeclined={() => {
-        showMessage("Request turned down", `${customer} is told, and the request has gone to other businesses near them.`);
-        router.back();
-      }}
-      scrollRef={scrollRef}
-    />
-  );
+  const details = <RequestCard lead={lead} service={service} booking={booking} customer={customer} />;
 
   return (
     <Screen refreshing={res.refreshing} onRefresh={res.refresh} gap={24} scrollRef={scrollRef} testID="lead">
@@ -108,24 +81,32 @@ function Lead({ id }: { id: string }) {
 
       {res.refreshError && !res.refreshing ? <Notice tone="error">{res.refreshError}</Notice> : null}
 
-      {lead.contact ? (
+      {lead.status === "open" ? (
         <>
-          <BookedPanel lead={lead} contact={lead.contact} onLead={setLead} />
           {details}
+          <AcceptPanel
+            lead={lead}
+            customer={customer}
+            onLead={(next) => {
+              setLead(next);
+              // Booked: the top of the screen now shows the appointment.
+              scrollRef.current?.scrollTo({ y: 0, animated: true });
+            }}
+            onDeclined={() => {
+              showMessage("Request turned down", `${capitalise(customer)} is told, and can choose another business.`);
+              router.back();
+            }}
+            scrollRef={scrollRef}
+          />
         </>
-      ) : canQuote ? (
-        // Keyed, so the quote panel keeps its state when it moves up.
-        lead.myQuote ? (
-          [quotePanel, details]
-        ) : (
-          [details, quotePanel]
-        )
       ) : (
         <>
-          <Closed lead={lead} />
+          {lead.status === "cancelled" || !lead.contact ? <Closed lead={lead} /> : <BookedPanel lead={lead} contact={lead.contact} onLead={setLead} />}
           {details}
         </>
       )}
+      {lead.review ? <ReviewCard review={lead.review} customer={customer} /> : null}
+      <LeadConversation lead={lead} customer={customer} onLead={setLead} />
     </Screen>
   );
 }
@@ -156,7 +137,7 @@ function RequestCard({ lead, service, booking, customer }: { lead: LeadData; ser
       {lead.listing ? (
         <Card tone="peach" style={{ gap: 2 }}>
           <Text weight="bold" color="brand700">
-            {lead.direct ? "Booked from your services" : "First booked with another business"}
+            Chosen from your services
           </Text>
           <Text size="lg" weight="bold">
             {lead.listing.name}
@@ -181,9 +162,6 @@ function RequestCard({ lead, service, booking, customer }: { lead: LeadData; ser
         <Detail icon={Clock} label="Posted">
           {formatDateTime(lead.createdAt)}
         </Detail>
-        <Detail icon={MessageSquare} label="Quotes">
-          {quotesSoFar(lead.quoteCount)}
-        </Detail>
       </View>
 
       <Photos photos={lead.photos} from={customer} />
@@ -191,7 +169,7 @@ function RequestCard({ lead, service, booking, customer }: { lead: LeadData; ser
   );
 }
 
-// Why the request no longer takes quotes.
+// Why the request is closed.
 function Closed({ lead }: { lead: LeadData }) {
   const state = leadState(lead);
   return (
@@ -209,18 +187,12 @@ function Closed({ lead }: { lead: LeadData }) {
       ) : (
         <>
           <Heading size="xl">This request is closed</Heading>
-          <Text color="inkSoft">It no longer takes quotes. There's nothing more you need to do.</Text>
+          <Text color="inkSoft">There&apos;s nothing more to do here.</Text>
         </>
       )}
-      {lead.myQuote ? (
-        <Text>
-          You quoted{" "}
-          <Text weight="bold" tabular>
-            {quoteLine(lead.myQuote)}
-          </Text>
-          .
-        </Text>
-      ) : null}
+      <Button variant="secondary" onPress={() => router.back()} style={{ marginTop: 6 }}>
+        See your other requests
+      </Button>
     </Card>
   );
 }

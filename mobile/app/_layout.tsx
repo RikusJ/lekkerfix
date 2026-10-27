@@ -77,6 +77,9 @@ export default function RootLayout() {
               <Stack.Screen name="business/services/[id]" options={{ title: "Service" }} />
               <Stack.Screen name="business/profile" options={{ title: "Business profile" }} />
               <Stack.Screen name="business/account" options={{ title: "Account" }} />
+              <Stack.Screen name="business/photos" options={{ title: "Photos" }} />
+              <Stack.Screen name="welcome" options={{ title: "", headerBackVisible: false, gestureEnabled: false }} />
+              <Stack.Screen name="auth-callback" options={{ headerShown: false, animation: "none" }} />
               <Stack.Screen name="+not-found" options={{ title: "Not found" }} />
             </Stack>
           </ThemeProvider>

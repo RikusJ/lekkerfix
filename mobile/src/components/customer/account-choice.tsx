@@ -98,10 +98,10 @@ function CustomerBar({ account }: { account: Account }) {
     syncAccountRequests().catch(() => {});
   }, [account.id]);
 
-  const toCompare = (requests ?? []).filter((r) => r.status === "open").reduce((n, r) => n + r.quotes, 0);
+  const toChoose = (requests ?? []).filter((r) => r.status === "open" && !r.business).length;
   const detail =
-    toCompare > 0
-      ? `${toCompare} ${toCompare === 1 ? "quote" : "quotes"} to compare`
+    toChoose > 0
+      ? `${toChoose === 1 ? "1 request needs" : `${toChoose} requests need`} a new business`
       : "Your requests are saved in your account.";
   return (
     <Bar

@@ -1,6 +1,6 @@
-// Photos for a request: taken with the camera or chosen from the gallery,
-// then shrunk to a JPEG data URL small enough to send, like the website's
-// request form (src/app/request/request-wizard.tsx).
+// Photos for a request (or a business's page): taken with the camera or
+// chosen from the gallery, then shrunk to a JPEG data URL small enough to
+// send, like the website's request form (src/app/request/request-wizard.tsx).
 import { Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
@@ -22,21 +22,25 @@ export const PHOTO_ERROR = "We couldn't read that photo. Try a JPG or PNG.";
 
 type Picked = { uri: string; width: number; height: number };
 
+// How big a photo may be: its encoded length and its longest side.
+export type PhotoLimits = { maxChars?: number; largest?: number };
+
 // Shrinks one photo to a JPEG data URL under the limit.
-async function toPhoto({ uri, width, height }: Picked): Promise<string> {
+async function toPhoto({ uri, width, height }: Picked, { maxChars = MAX_PHOTO_CHARS, largest = SIZES[0][0] }: PhotoLimits): Promise<string> {
   if (!width || !height) {
     // Some galleries don't say how big a photo is.
     const probe = await ImageManipulator.manipulate(uri).renderAsync();
     width = probe.width;
     height = probe.height;
   }
-  for (const [side, quality] of SIZES) {
+  for (const [most, quality] of SIZES) {
+    const side = Math.min(most, largest);
     const context = ImageManipulator.manipulate(uri);
     if (Math.max(width, height) > side) context.resize(width >= height ? { width: side } : { height: side });
     const image = await context.renderAsync();
     const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: quality, base64: true });
     const url = saved.base64 ? `data:image/jpeg;base64,${saved.base64}` : saved.uri;
-    if (url.startsWith("data:image/jpeg;base64,") && url.length <= MAX_PHOTO_CHARS) return url;
+    if (url.startsWith("data:image/jpeg;base64,") && url.length <= maxChars) return url;
   }
   throw new Error("Photo too large");
 }
@@ -45,7 +49,7 @@ export type AddedPhotos = { photos: string[]; error?: string };
 
 // Opens the camera or the gallery and returns up to `room` shrunk photos,
 // with a message when some couldn't be used. Nothing when they cancel.
-export async function addPhotos(source: "camera" | "library", room: number): Promise<AddedPhotos> {
+export async function addPhotos(source: "camera" | "library", room: number, limits: PhotoLimits = {}): Promise<AddedPhotos> {
   if (room <= 0) return { photos: [] };
   let result: ImagePicker.ImagePickerResult;
   try {
@@ -76,7 +80,7 @@ export async function addPhotos(source: "camera" | "library", room: number): Pro
   // One at a time, so big photos don't all sit in memory together.
   for (const asset of result.assets.slice(0, room)) {
     try {
-      photos.push(await toPhoto(asset));
+      photos.push(await toPhoto(asset, limits));
     } catch {
       failed++;
     }

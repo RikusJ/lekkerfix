@@ -5,12 +5,12 @@ import { useState, type ReactNode } from "react";
 import { Linking, Platform, View } from "react-native";
 import { CalendarPlus, CircleCheck, MapPin, MessageCircle, Navigation, Phone } from "lucide-react-native";
 import { appointmentText, directionsUrl, googleCalendarUrl, wazeUrl } from "@shared/appointments";
+import { listingPrice } from "@shared/prices";
 import type { Lead } from "@shared/types";
 import { BookingChanges, MoveNotice } from "@/components/appointments/booking-changes";
 import { Badge, Button, Card, Heading, Notice, Text, confirm, showMessage, useLargeText } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { colors } from "@/lib/theme";
-import { quoteLine } from "./lead-card";
 
 // "082 123 4567" -> "27821234567" for a wa.me link; other formats get none.
 function whatsappNumber(phone: string) {
@@ -101,7 +101,7 @@ export function BookedPanel({
           {done
             ? "You marked this job as done. Thanks for using LekkerFix."
             : startsAt
-              ? `${first} accepted your quote and this time. Only you can see these details.`
+              ? `You accepted ${first}'s request for this time. Only you can see these details.`
               : "Contact them to confirm the time. Only you can see these details."}
         </Text>
       </View>
@@ -216,13 +216,7 @@ export function BookedPanel({
 
       {contact.accessNotes ? <Row label="Access notes">{contact.accessNotes}</Row> : null}
 
-      {lead.myQuote ? (
-        <Row label="Your quote">
-          <Text size="lg" weight="bold" tabular>
-            {quoteLine(lead.myQuote)}
-          </Text>
-        </Row>
-      ) : null}
+      {lead.listing ? <Row label="Service">{`${lead.listing.name}, ${listingPrice(lead.listing)}`}</Row> : null}
 
       {!done ? (
         <View style={{ gap: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.line }}>
