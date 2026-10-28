@@ -41,8 +41,8 @@ const notices: Record<string, string> = {
 };
 
 const steps = [
-  { title: "Tell us what you need", text: "Add your suburb, and photos if you like." },
-  { title: "Choose your business", text: "Compare checked local businesses by their prices, photos and reviews." },
+  { title: "Tell us what you need", text: "And your suburb. That's all to start." },
+  { title: "Choose your business", text: "Compare checked local businesses by their prices, photos and reviews. Then send them the details." },
   { title: "Talk directly, and get it done", text: "They accept with a day and time. Call, WhatsApp or message them, and pay them directly." },
 ];
 

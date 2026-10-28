@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Camera, Check, ChevronRight, CircleAlert, Info, MapPin, Send, Siren, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, ChevronRight, CircleAlert, Info, Send, Siren, X } from "lucide-react";
 import type { RequestInput } from "@/lib/api/contract";
 import {
   businessOf,
@@ -29,7 +29,6 @@ import {
   timeWindows,
   urgencyOptions,
   visitHourOptions,
-  whenText,
 } from "@/lib/jobs";
 import { formatMoney, site } from "@/lib/config";
 import { normalize } from "@/lib/fuzzy";
@@ -49,10 +48,11 @@ import { Button, Chip, Notice, TrustLine } from "@/components/ui";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import { submitRequest } from "./actions";
 
-// One question per step. Each step's Continue button names the next one.
-const steps = ["Service", "Details", "When", "Where", "Choose", "Check"] as const;
-const CHOOSE = 4;
-const CHECK = steps.length - 1;
+// Three short steps: what and where, the business, then the details that
+// go to it.
+const steps = ["What and where", "Choose", "Your details"] as const;
+const CHOOSE = 1;
+const DETAILS = 2;
 
 type Draft = {
   service: string;
@@ -78,9 +78,9 @@ type Draft = {
 // order is the order on screen, so focus goes to the first problem.
 const fieldIds = {
   service: "request-what",
+  where: "request-where",
   details: "request-details",
   date: "request-date",
-  where: "request-where",
   address: "request-address",
   name: "request-name",
   phone: "request-phone",
@@ -212,7 +212,9 @@ function initialState(params: URLSearchParams, catalog: Catalog, customer: Custo
     preferredPro: pro && service && offers(pro, service.slug) ? pro.slug : undefined,
   };
   const search: ServiceSearchValue = service && q ? { q, service: service.slug } : { q };
-  return { draft, note, search, step: fromUrl ? 1 : 0 };
+  // A link that already says the service and where goes straight to the
+  // businesses.
+  return { draft, note, search, step: fromUrl && draft.location.label.trim() ? 1 : 0 };
 }
 
 const noSubscribe = () => () => {};
@@ -232,8 +234,6 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
   const [search, setSearch] = useState(init.search);
   const [searchNote, setSearchNote] = useState(init.note);
   const [problems, setProblems] = useState<Problems>({});
-  // Changing one answer from the Check step comes straight back to it.
-  const [editing, setEditing] = useState(false);
   const [submitting, startSubmit] = useTransition();
   const [submitError, setSubmitError] = useState<string | null>(null);
   // Today's date for the date picker, read in the browser only, and the
@@ -264,8 +264,8 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
   const emergency = draft.urgency === "emergency" && booking === "callout" && (!service || service.emergency);
   const preferredPro = getBusiness(catalog, draft.preferredPro);
   const plural = proNoun(service, true);
-  // The price the Check step shows: the listing booked, or the chosen
-  // business's first price for this service.
+  // The price shown with the chosen business: the listing booked, or its
+  // first price for this service.
   const chosenPrice = listing ?? (preferredPro && service ? pricesFor(catalog, preferredPro, service.slug)[0] : undefined);
 
   const label = draft.location.label.trim();
@@ -282,23 +282,26 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
   // What stops a step from going on, in words to show under the field.
   function check(at: number): Problems {
     const found: Problems = {};
-    if (at === 0 && !service && !search.q.trim()) {
-      found.service = "Type what you need, or choose a service from the list below.";
-    }
-    if (at === 1 && !listing && !draft.problem && draft.description.trim().length < 3) {
-      found.details = draft.description.trim()
-        ? "Tell us a little more, in a few words."
-        : booking === "callout"
-          ? "Pick the closest problem above, or tell us in a few words what's wrong."
-          : "Pick one of the options above, or tell us in a few words what you need.";
-    }
-    if (at === 2 && booking === "visit") {
-      if (!draft.date) found.date = "Choose the day you'd like them to come.";
-      else if (today && draft.date < today) found.date = "Pick a date from today onwards.";
-      else if (lastDay && draft.date > lastDay) found.date = "Pick a date within the next year.";
-    }
-    if (at === 3) {
+    if (at === 0) {
+      if (!service && !search.q.trim()) found.service = "Type what you need, or choose a service from the list below.";
       if (!label) found.where = "Add your suburb, for example Rondebosch.";
+    }
+    if (at === CHOOSE && !(preferredPro && service && offers(preferredPro, service.slug))) {
+      found.business = `Choose the ${service ? proNoun(service) : "business"} to send your request to.`;
+    }
+    if (at === DETAILS) {
+      if (!listing && !draft.problem && draft.description.trim().length < 3) {
+        found.details = draft.description.trim()
+          ? "Tell us a little more, in a few words."
+          : booking === "callout"
+            ? "Pick the closest problem above, or tell us in a few words what's wrong."
+            : "Pick one of the options above, or tell us in a few words what you need.";
+      }
+      if (booking === "visit") {
+        if (!draft.date) found.date = "Choose the day you'd like them to come.";
+        else if (today && draft.date < today) found.date = "Pick a date from today onwards.";
+        else if (lastDay && draft.date > lastDay) found.date = "Pick a date within the next year.";
+      }
       if (!draft.address.trim()) found.address = "Add your street address. Only the business you choose sees it.";
       if (!draft.name.trim()) found.name = "Add your name.";
       const digits = draft.phone.replace(/\D/g, "").length;
@@ -306,9 +309,6 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
       else if (digits < 9) found.phone = "Add the whole number, like 082 123 4567.";
       const email = draft.email.trim();
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) found.email = "Check your email address, or leave it empty.";
-    }
-    if (at === CHOOSE && !(preferredPro && service && offers(preferredPro, service.slug))) {
-      found.business = `Choose the ${service ? proNoun(service) : "business"} to send your request to.`;
     }
     return found;
   }
@@ -328,7 +328,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
   }
 
   function chooseService(s: Service, pick: { listingId?: string; problem?: string; preferredPro?: string } = {}) {
-    setProblems({});
+    setProblems((p) => ({ ...p, service: undefined }));
     setDraft((d) => {
       const same = d.service === s.slug;
       const keepListing = pick.problem === undefined && same ? d.listingId : undefined;
@@ -353,10 +353,10 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     });
   }
 
-  // A business (and maybe one of its prices) from the Choose step.
+  // A business (and maybe one of its prices) from the Choose step, which
+  // then goes straight on to the details.
   function chooseBusiness(choice: ChosenBusiness) {
     if (!service) return;
-    setProblems((p) => ({ ...p, business: undefined }));
     const picked = getListing(catalog, choice.listingId);
     const own = picked && businessOf(catalog, picked)?.slug === choice.slug ? picked : undefined;
     // Keep a listing booked earlier when it is this business's own.
@@ -369,12 +369,13 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
       problem: booked ? "" : d.problem,
       hours: (booked && hoursFromDuration(booked.duration)) || d.hours,
     }));
+    goTo(DETAILS);
   }
 
   function changeSearch(value: ServiceSearchValue) {
     setSearch(value);
     setSearchNote(null);
-    if (problems.service) setProblems({});
+    if (problems.service) setProblems((p) => ({ ...p, service: undefined }));
     const s = getService(catalog, value.service);
     if (!s) return;
     const problem = s.problems.includes(value.q) ? value.q : undefined;
@@ -396,52 +397,52 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     return best;
   }
 
+  // Enter in the search box, or a pick from its list: on to the suburb.
   function submitSearch(value: ServiceSearchValue) {
-    if (value.service && getService(catalog, value.service)) goTo(1);
-    else matchTyped(value);
+    if (!(value.service && getService(catalog, value.service))) matchTyped(value);
+    document.getElementById(fieldIds.where)?.focus();
   }
 
   function pickTile(s: Service) {
     setSearchNote(null);
     setSearch({ q: s.name, service: s.slug });
     chooseService(s);
+    const box = document.getElementById(fieldIds.where);
+    box?.scrollIntoView({ block: "center", behavior: "smooth" });
+    focusQuietly(box, { preventScroll: true });
   }
 
   function goTo(next: number) {
     stepChanged.current = true;
     setProblems({});
     setSubmitError(null);
-    if (next === CHECK) setEditing(false);
     setStep(next);
   }
 
-  // From the Check step: change one answer, then come straight back. A new
-  // service changes the questions after it, so that one goes step by step.
-  function edit(at: number) {
-    setEditing(at > 0);
-    goTo(at);
-  }
-
-  function next() {
-    // Text typed but not picked from the list (even after picking a service
-    // earlier) decides the service.
-    if (step === 0 && search.q.trim() && !search.service) {
-      if (matchTyped(search)) goTo(1);
-      return;
-    }
-    if (report(check(step))) return;
-    if (step === 1 && booking === "visit" && (!draft.date || draft.date < isoDay(new Date()))) {
+  // The day a visit is for starts as tomorrow, ready to change.
+  function enterDetails() {
+    if (booking === "visit" && (!draft.date || draft.date < isoDay(new Date()))) {
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
       update({ date: isoDay(tomorrow) });
     }
-    if (step === 3 && !hasCoords && typedPlace) update({ location: locationFromText(label) ?? draft.location });
-    if (editing) {
-      const stuck = [1, 2, 3, CHOOSE].find((s) => s !== step && Object.keys(check(s)).length);
-      goTo(stuck ?? CHECK);
-    } else {
-      goTo(step + 1);
+    goTo(DETAILS);
+  }
+
+  function next() {
+    if (step === 0) {
+      // Text typed but not picked from the list (even after picking a
+      // service earlier) decides the service.
+      if (search.q.trim() && !search.service && !matchTyped(search)) return;
+      const found = check(0);
+      if (search.q.trim()) delete found.service;
+      if (report(found)) return;
+      if (!hasCoords && typedPlace) update({ location: locationFromText(label) ?? draft.location });
+      goTo(CHOOSE);
+      return;
     }
+    if (report(check(step))) return;
+    if (step === CHOOSE) enterDetails();
   }
 
   async function addPhotos(files: File[]) {
@@ -464,7 +465,6 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     const picked = location.lat !== undefined && location.label.includes(",") && !getPlace(location.label);
     const street = location.label.split(",")[0].trim();
     update(picked && !draft.address.trim() ? { location, address: street } : { location }, "where");
-    if (picked && problems.address) setProblems((p) => ({ ...p, address: undefined }));
   }
 
   function buildRequest(): RequestInput {
@@ -488,30 +488,12 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     };
   }
 
-  // The "When" line for the summary, worded the way the request page shows it.
-  function whenPreview() {
-    const request = buildRequest();
-    return whenText(
-      {
-        visit: request.visit ? { ...request.visit, frequency: request.visit.frequency as VisitFrequency } : null,
-        urgency: (request.urgency as Urgency | undefined) ?? null,
-        timeWindow: request.timeWindow ?? "",
-        listing: listing ? { ...listing, id: listing.id } : null,
-      },
-      booking,
-    );
-  }
-
   function submit() {
     if (!service) return goTo(0);
-    // Answers can go stale (a date that is now in the past), so check them
-    // all once more before sending.
-    const stuck = [1, 2, 3, CHOOSE].find((s) => Object.keys(check(s)).length);
-    if (stuck !== undefined) {
-      setEditing(true);
-      goTo(stuck);
-      return;
-    }
+    // The earlier steps can't be skipped, but check them once more.
+    const stuck = [0, CHOOSE].find((s) => Object.keys(check(s)).length);
+    if (stuck !== undefined) return goTo(stuck);
+    if (report(check(DETAILS))) return;
     setSubmitError(null);
     startSubmit(async () => {
       // On success this navigates to the new request's page.
@@ -526,9 +508,12 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
   const serviceTag = service && (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <ServiceIconDisc icon={service.icon} className="size-10 rounded-xl" />
-      <span className="font-bold">{service.name}</span>
-      <Button variant="tertiary" onClick={() => edit(0)} className="-ml-1">
-        Change <span className="sr-only">service</span>
+      <span className="font-bold">
+        {service.name}
+        {placeName && <span className="font-medium text-ink-soft"> near {placeName}</span>}
+      </span>
+      <Button variant="tertiary" onClick={() => goTo(0)} className="-ml-1">
+        Change <span className="sr-only">service or area</span>
       </Button>
     </div>
   );
@@ -556,12 +541,12 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
       <Progress step={step} />
 
       {step === 0 && (
-        <Step headingRef={headingRef} title={emergency ? "What's the emergency?" : "What do you need help with?"}>
+        <Step headingRef={headingRef} title={emergency ? "What's the emergency?" : "What do you need, and where?"}>
           {!customer && <TrustLine />}
           <div>
             <ServiceSearch
               id={fieldIds.service}
-              label="Type what you need"
+              label="What do you need help with?"
               showLabel
               value={search}
               onChange={changeSearch}
@@ -574,19 +559,42 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
             {searchNote && <p className="mt-2 text-body-sm text-ink-soft [overflow-wrap:anywhere]">{searchNote}</p>}
           </div>
 
+          <div>
+            <LocationInput
+              id={fieldIds.where}
+              label="Your suburb"
+              showLabel
+              hint={`We show you the ${service ? plural : "businesses"} that work there.`}
+              value={draft.location}
+              onChange={changeLocation}
+              invalid={Boolean(problems.where)}
+              describedBy={problems.where ? `${fieldIds.where}-error` : undefined}
+            />
+            <FieldError id={`${fieldIds.where}-error`} message={problems.where} />
+            {label && !placeName && (
+              <p className="mt-2 flex items-start gap-2 text-body-sm text-ink-soft [overflow-wrap:anywhere]">
+                <Info className="mt-0.5 size-5 shrink-0" aria-hidden />
+                <span>
+                  We can&apos;t place “{label}” on the map yet. Add your suburb so we can find {plural} near you, or carry
+                  on and we&apos;ll show you {plural} across {site.city}.
+                </span>
+              </p>
+            )}
+          </div>
+
           {service && (
             <div className="flex flex-col gap-3 rounded-input bg-brand-100 p-4 sm:flex-row sm:items-center">
               <p className="flex min-w-0 flex-1 items-start gap-2.5">
                 <Check className="mt-1 size-5 shrink-0 text-brand-700" strokeWidth={2.75} aria-hidden />
                 <span className="min-w-0">
                   Selected: <span className="font-bold">{service.name}</span>
-                  {preferredPro && <span className="text-ink-soft"> with {preferredPro.name}</span>}
+                  {placeName && <span className="text-ink-soft"> near {placeName}</span>}
                 </span>
               </p>
-              {/* The main Continue is below the list of services, out of
+              {/* The main button is below the list of services, out of
                   sight on most screens. */}
               <Button onClick={next} icon={<ArrowRight />} className="w-full sm:w-auto">
-                Continue to {steps[1]}
+                Show {plural}
               </Button>
             </div>
           )}
@@ -616,277 +624,11 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
         </Step>
       )}
 
-      {step === 1 && service && (
-        <Step
-          headingRef={headingRef}
-          eyebrow={serviceTag}
-          title={
-            listing
-              ? "Your booking"
-              : booking === "visit"
-                ? "What do you need done?"
-                : booking === "quote"
-                  ? "What's the job?"
-                  : "What's the problem?"
-          }
-        >
-          {listing ? (
-            <div className="rounded-card bg-brand-100 p-5">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-                <div className="min-w-0">
-                  <p className="heading-3">{listing.name}</p>
-                  {preferredPro && <p className="mt-1 font-semibold">{preferredPro.name}</p>}
-                  {listing.description && <p className="mt-1 text-body-sm text-ink-soft">{listing.description}</p>}
-                  {listing.duration && <p className="mt-1 text-body-sm text-ink-soft">{listing.duration}</p>}
-                </div>
-                <p className="price shrink-0 text-2xl font-extrabold">{listingPrice(listing)}</p>
-              </div>
-              <Button variant="tertiary" onClick={() => chooseService(service, { problem: "" })} className="-ml-3 mt-2">
-                Not quite right? Describe what you need instead
-              </Button>
-            </div>
-          ) : (
-            <>
-              <div role="group" aria-labelledby="request-problems">
-                <p id="request-problems" className="label">
-                  {booking === "callout" ? "Common problems" : "Common jobs"}
-                </p>
-                <p className="hint">Pick the closest, or describe it below.</p>
-                <div className="flex flex-wrap gap-2">
-                  {service.problems.map((p) => (
-                    <Chip
-                      key={p}
-                      selected={draft.problem === p}
-                      onClick={() => update({ problem: draft.problem === p ? "" : p }, "details")}
-                    >
-                      {p}
-                    </Chip>
-                  ))}
-                </div>
-              </div>
-              {booking === "visit" && listingChoices}
-            </>
-          )}
-
-          <Field
-            label={`Tell the ${proNoun(service)} more`}
-            hint={detailHints[service.slug] ?? bookingHints[booking]}
-            optional={Boolean(listing || draft.problem)}
-            error={problems.details}
-          >
-            <textarea
-              id={fieldIds.details}
-              rows={4}
-              value={draft.description}
-              onChange={(e) => update({ description: e.target.value }, "details")}
-              placeholder={detailExamples[booking]}
-              className="input"
-            />
-          </Field>
-
-          <Photos
-            photos={draft.photos}
-            hint={photoHints[booking]}
-            error={photoError}
-            onAdd={addPhotos}
-            onRemove={(i) => {
-              setPhotoError(null);
-              update({ photos: draft.photos.filter((_, j) => j !== i) });
-            }}
-          />
-
-          {booking !== "visit" && listingChoices}
-        </Step>
-      )}
-
-      {step === 2 && service && booking === "callout" && (
-        <Step headingRef={headingRef} eyebrow={serviceTag} title="How soon do you need someone?">
-          <ChoiceCards
-            name="urgency"
-            label="How soon"
-            options={urgencyChoices(service)}
-            value={draft.urgency}
-            onChange={(urgency) => update({ urgency })}
-          />
-          {!emergency && (
-            <TimeWindows label="Preferred time" value={draft.timeWindow} onChange={(timeWindow) => update({ timeWindow })} />
-          )}
-        </Step>
-      )}
-
-      {step === 2 && service && booking === "visit" && (
-        <Step headingRef={headingRef} eyebrow={serviceTag} title="When should they come?">
-          <ChoiceCards
-            name="frequency"
-            label="How often?"
-            showLabel
-            columns="grid-cols-2 sm:grid-cols-4"
-            options={frequencyOptions.map((f) => ({ value: f.value, label: f.label }))}
-            value={draft.frequency}
-            onChange={(frequency) => update({ frequency })}
-          />
-          <Field
-            label={draft.frequency === "once" ? "Date" : "First visit"}
-            hint="Pick a day from today onwards."
-            error={problems.date}
-          >
-            <input
-              id={fieldIds.date}
-              type="date"
-              min={today || undefined}
-              max={lastDay || undefined}
-              value={draft.date}
-              onChange={(e) => update({ date: e.target.value }, "date")}
-              className="input sm:max-w-xs"
-            />
-          </Field>
-          {draft.date && !problems.date && dayInWords(draft.date) && (
-            <p className="-mt-3 flex items-center gap-2 text-body-sm font-semibold text-ink-soft">
-              <Check className="size-5 shrink-0 text-leaf" strokeWidth={2.75} aria-hidden />
-              That&apos;s {dayInWords(draft.date)}.
-            </p>
-          )}
-          {listing?.duration ? (
-            <div>
-              <p className="label">How long?</p>
-              <p className="text-ink-soft">{listing.duration}, as listed.</p>
-            </div>
-          ) : (
-            <div role="radiogroup" aria-labelledby="request-hours">
-              <p id="request-hours" className="label">
-                How long?
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {visitHourOptions(service).map((h) => (
-                  <Chip key={h} role="radio" selected={draft.hours === h} onClick={() => update({ hours: h })}>
-                    {hoursText(h)}
-                  </Chip>
-                ))}
-              </div>
-            </div>
-          )}
-          <VisitPriceHint service={service} hours={draft.hours} frequency={draft.frequency} listing={listing} />
-        </Step>
-      )}
-
-      {step === 2 && service && booking === "quote" && (
-        <Step headingRef={headingRef} eyebrow={serviceTag} title="When do you want it done?">
-          <ChoiceCards
-            name="timeframe"
-            label="When"
-            options={timeframeOptions}
-            value={draft.urgency}
-            onChange={(urgency) => update({ urgency })}
-          />
-          <TimeWindows
-            label={fixed ? "Best time to start" : "Best time for a site visit"}
-            value={draft.timeWindow}
-            onChange={(timeWindow) => update({ timeWindow })}
-          />
-          <Notice tone="sand">
-            {fixed
-              ? `This has a listed price, so no site visit should be needed. ${preferredPro?.name ?? `Your ${proNoun(service)}`} confirms the start time.`
-              : `The ${proNoun(service)} you choose may visit to measure up first. They agree the price with you before any work starts.`}
-          </Notice>
-        </Step>
-      )}
-
-      {step === 3 && (
-        <Step headingRef={headingRef} eyebrow={serviceTag} title={booking === "visit" ? "Where do they need to come?" : "Where should the pro come?"}>
-          {customer && (
-            <Notice tone="peach" data-testid="request-prefilled">
-              Filled in from your account. Change anything for this request.
-            </Notice>
-          )}
-          <div>
-            <LocationInput
-              id={fieldIds.where}
-              label="Your suburb"
-              showLabel
-              hint={`We use it to find ${plural} near you.`}
-              value={draft.location}
-              onChange={changeLocation}
-              invalid={Boolean(problems.where)}
-              describedBy={problems.where ? `${fieldIds.where}-error` : undefined}
-            />
-            <FieldError id={`${fieldIds.where}-error`} message={problems.where} />
-            {label && !placeName ? (
-              <p className="mt-2 flex items-start gap-2 text-body-sm text-ink-soft [overflow-wrap:anywhere]">
-                <Info className="mt-0.5 size-5 shrink-0" aria-hidden />
-                <span>
-                  We can&apos;t place “{label}” on the map yet. Add your suburb so we can find {plural} near you, or carry
-                  on and we&apos;ll show you {plural} across {site.city}.
-                </span>
-              </p>
-            ) : placeName ? (
-              <p className="mt-2 flex items-start gap-2 text-body-sm text-ink-soft">
-                <MapPin className="mt-0.5 size-5 shrink-0" aria-hidden /> We&apos;ll look for {plural} near {placeName}.
-              </p>
-            ) : null}
-          </div>
-          <Field label="Street address" hint="Only shared with the business you choose." error={problems.address}>
-            <input
-              id={fieldIds.address}
-              value={draft.address}
-              onChange={(e) => update({ address: e.target.value }, "address")}
-              placeholder="For example: 12 Main Road"
-              className="input"
-              autoComplete="street-address"
-            />
-          </Field>
-          <Field label="Access notes" hint="Gate code, parking, pets or which unit." optional>
-            <input
-              value={draft.accessNotes}
-              onChange={(e) => update({ accessNotes: e.target.value })}
-              placeholder="For example: ring at gate 2"
-              className="input"
-            />
-          </Field>
-
-          <h2 className="heading-3 pt-2">How they reach you</h2>
-          <Field label="Your name" error={problems.name}>
-            <input
-              id={fieldIds.name}
-              value={draft.name}
-              onChange={(e) => update({ name: e.target.value }, "name")}
-              className="input"
-              autoComplete="name"
-            />
-          </Field>
-          <Field label="Mobile number" hint="Only the business you choose gets it, so they can call or WhatsApp you." error={problems.phone}>
-            <input
-              id={fieldIds.phone}
-              value={draft.phone}
-              onChange={(e) => update({ phone: e.target.value }, "phone")}
-              type="tel"
-              inputMode="tel"
-              className="input"
-              autoComplete="tel"
-              placeholder="For example: 082 123 4567"
-            />
-          </Field>
-          {!customer && (
-            <Field label="Email" hint="We email you when they reply. Leave it empty to check by text message instead." optional error={problems.email}>
-              <input
-                id={fieldIds.email}
-                value={draft.email}
-                onChange={(e) => update({ email: e.target.value }, "email")}
-                type="email"
-                inputMode="email"
-                className="input"
-                autoComplete="email"
-                placeholder="For example: thandi@gmail.com"
-              />
-            </Field>
-          )}
-        </Step>
-      )}
-
       {step === CHOOSE && service && (
         <Step headingRef={headingRef} eyebrow={serviceTag} title={`Choose your ${proNoun(service)}`}>
           <p className="-mt-2 text-ink-soft">
-            Compare their prices, reviews and photos. Your request goes only to the one you choose, and you talk to them
-            directly.
+            Compare their prices, reviews and photos. Then add your details, and your request goes only to the one you
+            choose.
           </p>
           <div id={fieldIds.business} tabIndex={-1} className="outline-none">
             <FieldError id={`${fieldIds.business}-error`} message={problems.business} />
@@ -900,60 +642,264 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
         </Step>
       )}
 
-      {step === CHECK && service && (
-        <Step headingRef={headingRef} eyebrow={serviceTag} title="Check your request">
-          <dl className="divide-y divide-line rounded-card border border-line bg-white">
-            <Row label="Service" onChange={() => edit(0)}>
-              {service.name}
-            </Row>
-            <Row label={booking === "callout" ? "Problem" : booking === "quote" ? "Job" : "What"} onChange={() => edit(1)}>
-              {listing ? (
-                <>
-                  {listing.name} (<span className="price">{listingPrice(listing)}</span>)
-                </>
-              ) : (
-                draft.problem || "Described below"
-              )}
-            </Row>
-            {draft.description.trim() && (
-              <Row label="Details" onChange={() => edit(1)}>
-                <span className="whitespace-pre-line">{draft.description.trim()}</span>
-              </Row>
-            )}
-            <Row label="Photos" onChange={() => edit(1)}>
-              {draft.photos.length ? `${draft.photos.length} added` : "None"}
-            </Row>
-            <Row label="When" onChange={() => edit(2)}>
-              {whenPreview()}
-            </Row>
-            <Row label="Where" onChange={() => edit(3)}>
-              {draft.address}, {buildRequest().location.label}
-            </Row>
-            {draft.accessNotes.trim() && (
-              <Row label="Access" onChange={() => edit(3)}>
-                {draft.accessNotes.trim()}
-              </Row>
-            )}
-            <Row label="Contact" onChange={() => edit(3)}>
-              {draft.name}, <span className="whitespace-nowrap">{draft.phone}</span>
-              {!customer && draft.email.trim() && <span className="block font-medium">{draft.email.trim()}</span>}
-            </Row>
-            {preferredPro && (
-              <Row label="Sent to" onChange={() => edit(CHOOSE)}>
-                {preferredPro.name}
+      {step === DETAILS && service && (
+        <Step headingRef={headingRef} eyebrow={serviceTag} title="Your details">
+          {preferredPro && (
+            <div className="flex flex-col gap-3 rounded-card bg-brand-100 p-4 sm:flex-row sm:items-center" data-testid="request-sending-to">
+              <p className="min-w-0 flex-1">
+                <span className="block text-body-sm text-ink-soft">Sending to</span>
+                <span className="block text-lg font-bold">{preferredPro.name}</span>
                 <span className="block font-medium text-ink-soft">
-                  {chosenPrice ? listingPrice(chosenPrice) : "Price agreed with you"}
+                  {chosenPrice ? (
+                    <>
+                      {listing ? `${listing.name}: ` : ""}
+                      <span className="price">{listingPrice(chosenPrice)}</span>
+                    </>
+                  ) : (
+                    "Price agreed with you"
+                  )}
                 </span>
-              </Row>
+              </p>
+              <Button variant="secondary" onClick={() => goTo(CHOOSE)} className="w-full sm:w-auto">
+                Choose someone else
+              </Button>
+            </div>
+          )}
+          {customer && (
+            <Notice tone="peach" data-testid="request-prefilled">
+              Filled in from your account. Change anything for this request.
+            </Notice>
+          )}
+
+          <section aria-labelledby="request-what-title" className="flex flex-col gap-6">
+            <h2 id="request-what-title" className="heading-3">
+              {listing ? "Your booking" : booking === "visit" ? "What do you need done?" : booking === "quote" ? "What's the job?" : "What's the problem?"}
+            </h2>
+            {listing ? (
+              <div className="rounded-card border border-line p-5">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                  <div className="min-w-0">
+                    <p className="text-lg font-bold">{listing.name}</p>
+                    {listing.description && <p className="mt-1 text-body-sm text-ink-soft">{listing.description}</p>}
+                    {listing.duration && <p className="mt-1 text-body-sm text-ink-soft">{listing.duration}</p>}
+                  </div>
+                  <p className="price shrink-0 text-xl font-extrabold">{listingPrice(listing)}</p>
+                </div>
+                <Button variant="tertiary" onClick={() => chooseService(service, { problem: "" })} className="-ml-3 mt-2">
+                  Not quite right? Describe what you need instead
+                </Button>
+              </div>
+            ) : (
+              <>
+                <div role="group" aria-labelledby="request-problems">
+                  <p id="request-problems" className="label">
+                    {booking === "callout" ? "Common problems" : "Common jobs"}
+                  </p>
+                  <p className="hint">Pick the closest, or describe it below.</p>
+                  <div className="flex flex-wrap gap-2">
+                    {service.problems.map((p) => (
+                      <Chip
+                        key={p}
+                        selected={draft.problem === p}
+                        onClick={() => update({ problem: draft.problem === p ? "" : p }, "details")}
+                      >
+                        {p}
+                      </Chip>
+                    ))}
+                  </div>
+                </div>
+                {listingChoices}
+              </>
             )}
-          </dl>
+
+            <Field
+              label={`Tell ${preferredPro?.name ?? `the ${proNoun(service)}`} more`}
+              hint={detailHints[service.slug] ?? bookingHints[booking]}
+              optional={Boolean(listing || draft.problem)}
+              error={problems.details}
+            >
+              <textarea
+                id={fieldIds.details}
+                rows={3}
+                value={draft.description}
+                onChange={(e) => update({ description: e.target.value }, "details")}
+                placeholder={detailExamples[booking]}
+                className="input"
+              />
+            </Field>
+
+            <Photos
+              photos={draft.photos}
+              hint={photoHints[booking]}
+              error={photoError}
+              onAdd={addPhotos}
+              onRemove={(i) => {
+                setPhotoError(null);
+                update({ photos: draft.photos.filter((_, j) => j !== i) });
+              }}
+            />
+          </section>
+
+          <section aria-labelledby="request-when-title" className="flex flex-col gap-6 border-t border-line pt-6">
+            <h2 id="request-when-title" className="heading-3">
+              {booking === "callout" ? "How soon?" : booking === "visit" ? "When should they come?" : "When do you want it done?"}
+            </h2>
+            {booking === "callout" && (
+              <>
+                <ChoiceCards
+                  name="urgency"
+                  label="How soon"
+                  options={urgencyChoices(service)}
+                  value={draft.urgency}
+                  onChange={(urgency) => update({ urgency })}
+                />
+                {!emergency && (
+                  <TimeWindows label="Preferred time" value={draft.timeWindow} onChange={(timeWindow) => update({ timeWindow })} />
+                )}
+              </>
+            )}
+            {booking === "visit" && (
+              <>
+                <ChoiceCards
+                  name="frequency"
+                  label="How often?"
+                  showLabel
+                  columns="grid-cols-2 sm:grid-cols-4"
+                  options={frequencyOptions.map((f) => ({ value: f.value, label: f.label }))}
+                  value={draft.frequency}
+                  onChange={(frequency) => update({ frequency })}
+                />
+                <Field
+                  label={draft.frequency === "once" ? "Date" : "First visit"}
+                  hint="Pick a day from today onwards."
+                  error={problems.date}
+                >
+                  <input
+                    id={fieldIds.date}
+                    type="date"
+                    min={today || undefined}
+                    max={lastDay || undefined}
+                    value={draft.date}
+                    onChange={(e) => update({ date: e.target.value }, "date")}
+                    className="input sm:max-w-xs"
+                  />
+                </Field>
+                {draft.date && !problems.date && dayInWords(draft.date) && (
+                  <p className="-mt-3 flex items-center gap-2 text-body-sm font-semibold text-ink-soft">
+                    <Check className="size-5 shrink-0 text-leaf" strokeWidth={2.75} aria-hidden />
+                    That&apos;s {dayInWords(draft.date)}.
+                  </p>
+                )}
+                {listing?.duration ? (
+                  <div>
+                    <p className="label">How long?</p>
+                    <p className="text-ink-soft">{listing.duration}, as listed.</p>
+                  </div>
+                ) : (
+                  <div role="radiogroup" aria-labelledby="request-hours">
+                    <p id="request-hours" className="label">
+                      How long?
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {visitHourOptions(service).map((h) => (
+                        <Chip key={h} role="radio" selected={draft.hours === h} onClick={() => update({ hours: h })}>
+                          {hoursText(h)}
+                        </Chip>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <VisitPriceHint service={service} hours={draft.hours} frequency={draft.frequency} listing={listing ?? chosenPrice} business={preferredPro?.name} />
+              </>
+            )}
+            {booking === "quote" && (
+              <>
+                <ChoiceCards
+                  name="timeframe"
+                  label="When"
+                  options={timeframeOptions}
+                  value={draft.urgency}
+                  onChange={(urgency) => update({ urgency })}
+                />
+                <TimeWindows
+                  label={fixed ? "Best time to start" : "Best time for a site visit"}
+                  value={draft.timeWindow}
+                  onChange={(timeWindow) => update({ timeWindow })}
+                />
+                <Notice tone="sand">
+                  {fixed
+                    ? `This has a listed price, so no site visit should be needed. ${preferredPro?.name ?? `Your ${proNoun(service)}`} confirms the start time.`
+                    : `${preferredPro?.name ?? `The ${proNoun(service)}`} may visit to measure up first, and agrees the price with you before any work starts.`}
+                </Notice>
+              </>
+            )}
+          </section>
+
+          <section aria-labelledby="request-where-title" className="flex flex-col gap-6 border-t border-line pt-6">
+            <h2 id="request-where-title" className="heading-3">
+              Where and who
+            </h2>
+            <Field label="Street address" hint={`In ${label || "your suburb"}. Only ${preferredPro?.name ?? "the business you choose"} sees it.`} error={problems.address}>
+              <input
+                id={fieldIds.address}
+                value={draft.address}
+                onChange={(e) => update({ address: e.target.value }, "address")}
+                placeholder="For example: 12 Main Road"
+                className="input"
+                autoComplete="street-address"
+              />
+            </Field>
+            <Field label="Access notes" hint="Gate code, parking, pets or which unit." optional>
+              <input
+                value={draft.accessNotes}
+                onChange={(e) => update({ accessNotes: e.target.value })}
+                placeholder="For example: ring at gate 2"
+                className="input"
+              />
+            </Field>
+            <Field label="Your name" error={problems.name}>
+              <input
+                id={fieldIds.name}
+                value={draft.name}
+                onChange={(e) => update({ name: e.target.value }, "name")}
+                className="input"
+                autoComplete="name"
+              />
+            </Field>
+            <Field label="Mobile number" hint="So they can call or WhatsApp you. Only they get it." error={problems.phone}>
+              <input
+                id={fieldIds.phone}
+                value={draft.phone}
+                onChange={(e) => update({ phone: e.target.value }, "phone")}
+                type="tel"
+                inputMode="tel"
+                className="input"
+                autoComplete="tel"
+                placeholder="For example: 082 123 4567"
+              />
+            </Field>
+            {!customer && (
+              <Field label="Email" hint="We email you when they reply. Leave it empty to check by text message instead." optional error={problems.email}>
+                <input
+                  id={fieldIds.email}
+                  value={draft.email}
+                  onChange={(e) => update({ email: e.target.value }, "email")}
+                  type="email"
+                  inputMode="email"
+                  className="input"
+                  autoComplete="email"
+                  placeholder="For example: thandi@gmail.com"
+                />
+              </Field>
+            )}
+          </section>
+
           <div className="space-y-2 text-ink-soft">
             <p>
-              Only {preferredPro?.name ?? `the ${proNoun(service)} you chose`} sees this. They accept it with a day and
-              time, or let you know they can&apos;t, and then you choose someone else. Call, WhatsApp or message them
-              here whenever you like.
+              {preferredPro?.name ?? `The ${proNoun(service)} you chose`} accepts it with a day and time, or lets you know
+              they can&apos;t, and then you choose someone else. Call, WhatsApp or message them whenever you like. You pay
+              them directly once the work is done.
             </p>
-            <p>You pay them directly once the work is done.</p>
           </div>
           {customer && (
             <Notice tone="leaf" data-testid="request-saved-note">
@@ -976,10 +922,16 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
       )}
 
       <div className="mt-8 flex flex-col gap-3 border-t border-line pt-6 sm:flex-row-reverse sm:items-center sm:justify-between">
-        {step < CHECK ? (
+        {step === 0 ? (
           <Button size="lg" onClick={next} icon={<ArrowRight />} className="w-full sm:w-auto" data-testid="request-continue">
-            Continue to {editing ? steps[CHECK] : steps[step + 1]}
+            Show {plural}
           </Button>
+        ) : step === CHOOSE ? (
+          preferredPro && (
+            <Button size="lg" onClick={next} icon={<ArrowRight />} className="w-full sm:w-auto" data-testid="request-continue">
+              Continue with {preferredPro.name}
+            </Button>
+          )
         ) : (
           <Button
             size="lg"
@@ -992,7 +944,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
             className="w-full sm:w-auto"
             data-testid="request-submit"
           >
-            Send my request
+            {preferredPro ? `Send to ${preferredPro.name}` : "Send my request"}
           </Button>
         )}
         {step > 0 && (
@@ -1202,23 +1154,26 @@ function Photos({
   );
 }
 
-// What a visit costs, when the listing being booked says.
+// What a visit costs, when the listing being booked (or the business's
+// first price) says.
 function VisitPriceHint({
   service,
   hours,
   frequency,
   listing,
+  business,
 }: {
   service: Service;
   hours: number;
   frequency: VisitFrequency;
   listing?: Listing;
+  business?: string;
 }) {
   const perMonth = frequencyOptions.find((f) => f.value === frequency)?.perMonth ?? 0;
   const price = listing?.price ?? null;
   const perVisit =
     price === null || !listing ? null : listing.priceType === "hourly" ? price * hours : price;
-  let text = `You'll see each ${proNoun(service)}'s price when you choose one.`;
+  let text = `${business ?? `Your ${proNoun(service)}`} agrees the price with you.`;
   if (listing && perVisit !== null) {
     text =
       listing.priceType === "hourly"
@@ -1310,14 +1265,14 @@ function TimeWindows({ label, value, onChange }: { label: string; value: string;
   );
 }
 
-// "Step 2 of 5: Details" in words on every screen size, with a bar under it.
+// "Step 2 of 3: Choose" in words on every screen size, with a bar under it.
 function Progress({ step }: { step: number }) {
   return (
     <div className="mb-6">
       <p id="request-progress" className="text-body-sm font-bold text-ink-soft" data-testid="request-progress">
         Step {step + 1} of {steps.length}: <span className="text-ink">{steps[step]}</span>
       </p>
-      <div className="mt-2.5 grid grid-cols-6 gap-1.5" aria-hidden>
+      <div className="mt-2.5 grid grid-cols-3 gap-1.5" aria-hidden>
         {steps.map((s, i) => (
           <span key={s} className={`h-2 rounded-full ${i <= step ? "bg-brand-600" : "bg-line"}`} />
         ))}
@@ -1347,37 +1302,6 @@ function Step({
       </div>
       {children}
     </section>
-  );
-}
-
-// One line of the summary, with a Change button that goes back to the step
-// that asked it.
-function Row({
-  label,
-  onChange,
-  action,
-  children,
-}: {
-  label: string;
-  onChange?: () => void;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-3 sm:px-5">
-      <dt className="text-body-sm text-ink-soft">{label}</dt>
-      <dd className="col-start-1 min-w-0 break-words font-semibold">{children}</dd>
-      {(onChange || action) && (
-        <dd className="col-start-2 row-span-2 row-start-1 -mr-2 self-center">
-          {action ??
-            (onChange && (
-              <Button variant="tertiary" onClick={onChange}>
-                Change <span className="sr-only">{label.toLowerCase()}</span>
-              </Button>
-            ))}
-        </dd>
-      )}
-    </div>
   );
 }
 

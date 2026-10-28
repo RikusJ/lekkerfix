@@ -85,7 +85,7 @@ The `development` profile is for a custom development build, only needed if the 
 - **Target API level:** Expo SDK 58 (React Native 0.88) builds with `targetSdk` 36 and `compileSdk` 37 (minimum Android 7, API 24), as Google Play asks, so no extra build settings are needed (no `expo-build-properties`).
 - **Permissions:** only the camera (to take photos of the job) and location while the app is open (to find pros near you), plus storage on Android 9 and older, where the camera needs it to save the photo. They ask with a short explanation, and the app works without them: photos can come from the gallery and the suburb can be typed.
 - **Backup is off** (`android.allowBackup: false`), so the saved login, request links and contact details aren't copied to Google Drive and restored on another phone.
-- **Privacy policy:** the website's `/privacy` page, linked from For pros, sign-up, the request form's Check step and Account. Give its full address (`https://your-site/privacy`) in the Play Console, for the store listing and the Data safety form.
+- **Privacy policy:** the website's `/privacy` page, linked from For pros, sign-up, the request form's last step and Account. Give its full address (`https://your-site/privacy`) in the Play Console, for the store listing and the Data safety form.
 - **Keyboard:** Android apps now draw edge to edge, so Android no longer shrinks the screen for the keyboard. `<Screen>` adds space for it itself, on Android as on iOS. After changing it, check the request form, the accept form, messages and sign-up on a real phone.
 - **Icon and splash screen:** made from the website's logo, a white wrench on brand orange. The sources are in `assets/source/*.svg`.
 
@@ -94,7 +94,7 @@ The `development` profile is for a custom development build, only needed if the 
 - `app/`: the screens. Each file is a screen, and its path is its link ([Expo Router](https://docs.expo.dev/router/introduction/)).
   - `_layout.tsx`: providers, the setup screen and the stack every screen opens in.
   - `(tabs)/`: the tabs: Home (`index`), Find a pro (`find`), My requests (`requests`) and the business tab (`business`, "For pros" until a business logs in, then "My business").
-  - `pros/[slug].tsx`, `request.tsx`, `jobs/[id].tsx`: a pro's profile (photos and reviews), the request form (ending with choosing a business) and a customer's request (messages, review, complaint).
+  - `pros/[slug].tsx`, `request.tsx`, `jobs/[id].tsx`: a pro's profile (photos and reviews), the request form (service and suburb, choose a business, then the details) and a customer's request (messages, review, complaint).
   - `welcome.tsx`, `auth-callback.tsx`: choosing customer or business after a first Google sign-in, and where Google comes back to.
   - `business/`: log in, sign up, forgot password, a lead (`leads/[id]`: accept, turn down, messages), photos, services (`services/index`, `services/[id]` where the id is `new` or a service's id), the business profile and the account.
 - `src/lib/`: everything that isn't a screen.

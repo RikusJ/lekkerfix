@@ -29,11 +29,11 @@ import { HomeSignup } from "./home-signup";
 const steps = [
   {
     title: "Tell us what you need",
-    text: "Search for anything, from a leaking tap to a weekly clean. Add your suburb, and photos if you like.",
+    text: "Search for anything, from a leaking tap to a weekly clean, and add your suburb.",
   },
   {
     title: "Choose your business",
-    text: "Compare checked local businesses by their prices, photos and reviews, and choose the one you like.",
+    text: "Compare checked local businesses by their prices, photos and reviews. Choose one and send them the details.",
   },
   {
     title: "Talk directly, and get it done",

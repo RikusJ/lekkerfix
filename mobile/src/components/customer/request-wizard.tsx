@@ -1,8 +1,6 @@
-// The request form, step by step, like the website's
-// src/app/request/request-wizard.tsx: what they need, the details and
-// photos, when, where, how to reach them, then a check before sending.
-// The website asks for the address and contact details on one step; on a
-// phone they get a step each.
+// The request form in three steps, like the website's
+// src/app/request/request-wizard.tsx: what they need and where, the
+// business they choose, then the details that go to it.
 //
 // Continue is never greyed out: it checks the step when pressed, shows what's
 // missing under the field and moves to the first problem. The header's back
@@ -14,7 +12,7 @@ import { ActivityIndicator, Image, Pressable, View, type LayoutChangeEvent, type
 import * as Crypto from "expo-crypto";
 import { router } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
-import { ArrowLeft, Camera, Check, ChevronDown, ChevronUp, Images, MapPin, Siren, UserRound, X } from "lucide-react-native";
+import { ArrowLeft, Camera, Check, ChevronDown, ChevronUp, Images, Siren, UserRound, X } from "lucide-react-native";
 import type { RequestInput } from "@shared/api/contract";
 import { formatMoney, site } from "@shared/config";
 import { businessOf, getBusiness, getListing, getService, groups, offers, pricesFor, proNoun, servicesInGroup } from "@shared/data";
@@ -28,7 +26,6 @@ import {
   timeWindows,
   urgencyOptions,
   visitHourOptions,
-  whenText,
 } from "@shared/jobs";
 import { getPlace, locationFromText, placeAt, resolvePlace } from "@shared/places";
 import { listingPrice } from "@shared/prices";
@@ -66,8 +63,8 @@ import { ServiceTiles, topServices } from "./parts";
 import { addPhotos, MAX_PHOTOS } from "./photos";
 import { loadContact, saveContact, type SavedContact } from "./saved-contact";
 
-const steps = ["Service", "Details", "When", "Where", "Contact", "Choose", "Check"] as const;
-const [SERVICE, DETAILS, WHEN, WHERE, CONTACT, CHOOSE, CHECK] = [0, 1, 2, 3, 4, 5, 6];
+const steps = ["What and where", "Choose", "Your details"] as const;
+const [SERVICE, CHOOSE, DETAILS] = [0, 1, 2];
 
 type Draft = {
   service: string;
@@ -90,7 +87,7 @@ type Draft = {
 };
 
 // The fields a message can be shown on, in the order they appear.
-const fieldOrder = ["search", "details", "photos", "when", "location", "address", "name", "phone", "email", "business"] as const;
+const fieldOrder = ["search", "location", "business", "details", "photos", "when", "address", "name", "phone", "email"] as const;
 type FieldName = (typeof fieldOrder)[number];
 type Errors = Partial<Record<FieldName, string>>;
 
@@ -154,34 +151,34 @@ const photoHints = {
 // things as this form, with the same words).
 const serverMessages: [RegExp, number, FieldName?][] = [
   [/^Choose a service/, SERVICE, "search"],
+  [/suburb or area/, SERVICE, "location"],
+  [/^Choose the|doesn't offer/, CHOOSE, "business"],
   [/no longer listed/, DETAILS],
   [/^Tell us a little/, DETAILS, "details"],
   [/photo/i, DETAILS, "photos"],
-  [/^Choose when|^Pick a date|^Choose how soon|emergency call-outs/, WHEN, "when"],
-  [/suburb or area/, WHERE, "location"],
-  [/street address/, WHERE, "address"],
-  [/^Add your name/, CONTACT, "name"],
-  [/mobile number/, CONTACT, "phone"],
-  [/email address/, CONTACT, "email"],
-  [/^Choose the|doesn't offer/, CHOOSE, "business"],
+  [/^Choose when|^Pick a date|^Choose how soon|emergency call-outs/, DETAILS, "when"],
+  [/street address/, DETAILS, "address"],
+  [/^Add your name/, DETAILS, "name"],
+  [/mobile number/, DETAILS, "phone"],
+  [/email address/, DETAILS, "email"],
 ];
 
 const serverFields: Record<string, [number, FieldName?]> = {
   service: [SERVICE, "search"],
-  listing: [DETAILS],
+  location: [SERVICE, "location"],
   pro: [CHOOSE, "business"],
+  listing: [DETAILS],
   problem: [DETAILS, "details"],
   description: [DETAILS, "details"],
   photos: [DETAILS, "photos"],
-  urgency: [WHEN, "when"],
-  timeWindow: [WHEN, "when"],
-  visit: [WHEN, "when"],
-  location: [WHERE, "location"],
-  address: [WHERE, "address"],
-  accessNotes: [WHERE],
-  name: [CONTACT, "name"],
-  phone: [CONTACT, "phone"],
-  email: [CONTACT, "email"],
+  urgency: [DETAILS, "when"],
+  timeWindow: [DETAILS, "when"],
+  visit: [DETAILS, "when"],
+  address: [DETAILS, "address"],
+  accessNotes: [DETAILS],
+  name: [DETAILS, "name"],
+  phone: [DETAILS, "phone"],
+  email: [DETAILS, "email"],
 };
 
 function errorPlace(error: unknown): { step: number; field?: FieldName } | undefined {
@@ -283,7 +280,9 @@ function initialState(params: URLSearchParams, catalog: Catalog) {
     preferredPro: pro && service && offers(pro, service.slug) ? pro.slug : undefined,
   };
   const search: ServiceSearchValue = service && q ? { q, service: service.slug } : { q };
-  return { draft, note, search, step: fromUrl ? DETAILS : SERVICE };
+  // A link that already says the service and where goes straight to the
+  // businesses.
+  return { draft, note, search, step: fromUrl && draft.location.label.trim() ? CHOOSE : SERVICE };
 }
 
 export function RequestWizard({ params }: { params: URLSearchParams }) {
@@ -296,8 +295,6 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
   const [step, setStep] = useState(init.step);
   // The furthest step reached, so leaving after that asks first.
   const [furthest, setFurthest] = useState(init.step);
-  // Opened from the Check step's "Change": Continue goes back to Check.
-  const [fromCheck, setFromCheck] = useState(false);
   const [draft, setDraft] = useState(init.draft);
   const [search, setSearch] = useState(init.search);
   const [searchNote, setSearchNote] = useState(init.note);
@@ -436,24 +433,17 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
   }
 
   function goTo(next: number) {
+    // The day a visit is for starts as tomorrow, ready to change.
+    if (next === DETAILS && booking === "visit") setDraft((d) => (!d.date || d.date < today ? { ...d, date: tomorrow() } : d));
     setStep(next);
     setFurthest((f) => Math.max(f, next));
-    if (next === CHECK || next === SERVICE) setFromCheck(false);
     setErrors({});
     setStepError(null);
     setSubmitError(null);
   }
 
   function back() {
-    setFromCheck(false);
     goTo(Math.max(SERVICE, step - 1));
-  }
-
-  // From the Check step straight to the step with that detail. Changing the
-  // service can change the rest of the form, so that goes through it again.
-  function change(at: number) {
-    goTo(at);
-    setFromCheck(at !== SERVICE);
   }
 
   function showProblems(problems: Errors) {
@@ -463,7 +453,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
   }
 
   function chooseService(s: Service, pick: { listingId?: string; problem?: string; preferredPro?: string } = {}) {
-    setErrors({});
+    setErrors((e) => ({ ...e, search: undefined }));
     setDraft((d) => {
       const same = d.service === s.slug;
       const keepListing = pick.problem === undefined && same ? d.listingId : undefined;
@@ -484,7 +474,8 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
     });
   }
 
-  // A business (and maybe one of its prices) from the Choose step.
+  // A business (and maybe one of its prices) from the Choose step, which
+  // then goes straight on to the details.
   function chooseBusiness(choice: ChosenBusiness) {
     const picked = getListing(catalog, choice.listingId);
     const own = picked && businessOf(catalog, picked)?.slug === choice.slug ? picked : undefined;
@@ -497,6 +488,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
       problem: booked ? "" : draft.problem,
       hours: (booked && hoursFromDuration(booked.duration)) || draft.hours,
     });
+    goTo(DETAILS);
   }
 
   function changeSearch(value: ServiceSearchValue) {
@@ -524,51 +516,41 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
   }
 
   function submitSearch(value: ServiceSearchValue) {
-    if (value.service && getService(catalog, value.service)) goTo(DETAILS);
-    else matchTyped(value);
+    if (!(value.service && getService(catalog, value.service))) matchTyped(value);
   }
 
   function pickTile(s: Service) {
     setSearchNote(null);
     setSearch({ q: s.name, service: s.slug });
     chooseService(s);
+    // On to the suburb, at the top.
+    scroller.current?.scrollTo({ y: Math.max(0, (positions.current.location ?? 0) - 24), animated: true });
   }
 
   // What's missing on a step, in the website's words.
   function problemsOn(at: number): Errors | null {
-    if (at === SERVICE) return service || search.q.trim() ? null : { search: "Choose a service first." };
-    if (at === DETAILS) {
-      return listing || draft.problem || draft.description.trim().length >= 3 ? null : { details: "Tell us a little about what you need." };
-    }
-    if (at === WHEN) {
-      if (booking === "visit") {
-        if (!draft.date || !draft.hours) return { when: "Choose when they should come." };
-        if (draft.date < today) return { when: "Pick a date from today onwards." };
-        return null;
-      }
-      return draft.urgency ? null : { when: "Choose how soon you need it." };
-    }
-    if (at === WHERE) {
-      const e: Errors = {};
+    const e: Errors = {};
+    if (at === SERVICE) {
+      if (!service && !search.q.trim()) e.search = "Choose a service first.";
       if (!label) e.location = "Add your suburb or area.";
-      if (!draft.address.trim()) e.address = "Add your street address. Only the business you choose sees it.";
-      return Object.keys(e).length ? e : null;
     }
-    if (at === CONTACT) {
-      const e: Errors = {};
+    if (at === CHOOSE && !(preferredPro && service && offers(preferredPro, service.slug))) {
+      e.business = `Choose the ${service ? proNoun(service) : "business"} to send your request to.`;
+    }
+    if (at === DETAILS) {
+      if (!listing && !draft.problem && draft.description.trim().length < 3) e.details = "Tell us a little about what you need.";
+      if (booking === "visit") {
+        if (!draft.date || !draft.hours) e.when = "Choose when they should come.";
+        else if (draft.date < today) e.when = "Pick a date from today onwards.";
+      } else if (!draft.urgency) e.when = "Choose how soon you need it.";
+      if (!draft.address.trim()) e.address = "Add your street address. Only the business you choose sees it.";
       if (!draft.name.trim()) e.name = "Add your name.";
       if (draft.phone.replace(/\D/g, "").length < 9) e.phone = "Add a mobile number the pro can reach you on.";
       const email = draft.email.trim();
       if (!customer && email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Check your email address, or leave it empty.";
-      return Object.keys(e).length ? e : null;
     }
-    if (at === CHOOSE && !(preferredPro && service && offers(preferredPro, service.slug))) {
-      return { business: `Choose the ${service ? proNoun(service) : "business"} to send your request to.` };
-    }
-    return null;
+    return Object.keys(e).length ? e : null;
   }
-
-  const nextStep = fromCheck && step !== SERVICE ? CHECK : step + 1;
 
   function next() {
     const problems = problemsOn(step);
@@ -576,12 +558,13 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
       showProblems(problems);
       return;
     }
-    // Text typed but not picked from the list (even after picking a service
-    // earlier) decides the service.
-    if (step === SERVICE && search.q.trim() && !search.service && !matchTyped(search)) return;
-    if (step === DETAILS && booking === "visit" && (!draft.date || draft.date < today)) setDraft((d) => ({ ...d, date: tomorrow() }));
-    if (step === WHERE && !hasCoords && typedPlace) setDraft((d) => ({ ...d, location: locationFromText(label) ?? d.location }));
-    goTo(nextStep);
+    if (step === SERVICE) {
+      // Text typed but not picked from the list (even after picking a
+      // service earlier) decides the service.
+      if (search.q.trim() && !search.service && !matchTyped(search)) return;
+      if (!hasCoords && typedPlace) setDraft((d) => ({ ...d, location: locationFromText(label) ?? d.location }));
+    }
+    goTo(step + 1);
   }
 
   // A street address picked from the suggestions fills in the street too.
@@ -621,22 +604,13 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
     };
   }
 
-  // The "When" line for the summary, worded the way the request page shows it.
-  function whenPreview() {
-    const request = buildRequest();
-    return whenText(
-      {
-        visit: request.visit ? { ...request.visit, frequency: request.visit.frequency as VisitFrequency } : null,
-        urgency: (request.urgency as Urgency | undefined) ?? null,
-        timeWindow: request.timeWindow ?? "",
-        listing: listing ? { ...listing, id: listing.id } : null,
-      },
-      booking,
-    );
-  }
-
   async function submit() {
     if (!service || submitting) return;
+    // The earlier steps can't be skipped, but check them once more.
+    const stuck = [SERVICE, CHOOSE].find((s) => problemsOn(s));
+    if (stuck !== undefined) return goTo(stuck);
+    const problems = problemsOn(DETAILS);
+    if (problems) return showProblems(problems);
     setSubmitError(null);
     setSubmitting(true);
     const request = buildRequest();
@@ -657,11 +631,14 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
       setSubmitting(false);
       const message = errorMessage(e);
       const place = errorPlace(e);
-      if (place && place.step < CHECK) {
+      if (place && place.step !== DETAILS) {
         // Back to the step it's about, with the message there.
         goTo(place.step);
         setStepError(message);
         if (place.field) showProblems({ [place.field]: message });
+      } else if (place?.field) {
+        setStepError(message);
+        showProblems({ [place.field]: message });
       } else {
         setSubmitError(message);
       }
@@ -673,21 +650,20 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
       <View style={{ width: 36, height: 36, borderRadius: radii.full, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center" }}>
         <ServiceIcon icon={service.icon} size={20} color={colors.brand700} />
       </View>
-      <Text weight="bold">{service.name}</Text>
-      <Button variant="ghost" size="sm" onPress={() => goTo(SERVICE)} accessibilityLabel="Change service" testID="wizard-change-service">
+      <Text weight="bold" style={{ flexShrink: 1 }}>
+        {service.name}
+        {placeName ? <Text color="inkSoft">{` near ${placeName}`}</Text> : null}
+      </Text>
+      <Button variant="ghost" size="sm" onPress={() => goTo(SERVICE)} accessibilityLabel="Change service or area" testID="wizard-change-service">
         Change
       </Button>
     </View>
   ) : null;
 
-  const sendLabel = emergency ? "Get help now" : "Send my request";
+  const sendLabel = emergency ? "Get help now" : preferredPro ? `Send to ${preferredPro.name}` : "Send my request";
 
   const mainButton =
-    step < CHECK ? (
-      <Button size="lg" onPress={next} fullWidth={largeText} style={largeText ? undefined : { flex: 1, paddingHorizontal: 16 }} testID="wizard-continue">
-        {`Continue to ${steps[nextStep]}`}
-      </Button>
-    ) : (
+    step === DETAILS ? (
       <Button
         size="lg"
         variant={emergency ? "danger" : "primary"}
@@ -701,6 +677,10 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
       >
         {sendLabel}
       </Button>
+    ) : step === CHOOSE && !preferredPro ? null : (
+      <Button size="lg" onPress={next} fullWidth={largeText} style={largeText ? undefined : { flex: 1, paddingHorizontal: 16 }} testID="wizard-continue">
+        {step === SERVICE ? `Show ${plural}` : `Continue with ${preferredPro?.name ?? "them"}`}
+      </Button>
     );
   const backButton =
     step > SERVICE ? (
@@ -711,7 +691,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
         onPress={back}
         disabled={submitting}
         fullWidth={largeText}
-        // As tall as the main button, and narrow, so "Continue to …" fits beside it.
+        // As tall as the main button, and narrow, so the main one fits beside it.
         style={largeText ? undefined : { minHeight: 56, paddingHorizontal: 16 }}
         testID="wizard-back"
       >
@@ -735,39 +715,6 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
   const firstTiles = emergency ? catalog.services.filter((s) => s.emergency) : topServices(catalog);
   const shown = new Set(firstTiles.map((s) => s.slug));
 
-  // The Check step's rows; "Change" on the first row of each step.
-  const summary: { label: string; value: ReactNode; at: number; key: string }[] = service
-    ? [
-        { label: "Service", value: service.name, at: SERVICE, key: "service" },
-        ...(listing
-          ? [{ label: "Booking", value: `${listing.name} (${listingPrice(listing)})`, at: DETAILS, key: "details" }]
-          : draft.problem
-            ? [{ label: booking === "callout" ? "Problem" : booking === "quote" ? "Job" : "What", value: draft.problem, at: DETAILS, key: "details" }]
-            : []),
-        ...(draft.description.trim() ? [{ label: "Details", value: draft.description.trim(), at: DETAILS, key: "details" }] : []),
-        { label: "Photos", value: draft.photos.length ? `${draft.photos.length} added` : "None", at: DETAILS, key: "details" },
-        { label: "When", value: whenPreview(), at: WHEN, key: "when" },
-        { label: "Where", value: `${draft.address.trim()}, ${buildRequest().location.label}`, at: WHERE, key: "where" },
-        ...(draft.accessNotes.trim() ? [{ label: "Access", value: draft.accessNotes.trim(), at: WHERE, key: "where" }] : []),
-        {
-          label: "Contact",
-          value: [`${draft.name.trim()}, ${draft.phone.trim()}`, customer ? "" : draft.email.trim()].filter(Boolean).join("\n"),
-          at: CONTACT,
-          key: "contact",
-        },
-        ...(preferredPro
-          ? [
-              {
-                label: "Sent to",
-                value: `${preferredPro.name}\n${chosenPrice ? listingPrice(chosenPrice) : "Price agreed with you"}`,
-                at: CHOOSE,
-                key: "choose",
-              },
-            ]
-          : []),
-      ]
-    : [];
-
   return (
     <Screen scrollRef={scroller} footer={footer} gap={24} testID="wizard">
       {emergency ? (
@@ -782,10 +729,10 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
 
       {step === SERVICE ? (
         <>
-          <Title>{emergency ? "What's the emergency?" : "What do you need?"}</Title>
+          <Title>{emergency ? "What's the emergency?" : "What do you need, and where?"}</Title>
           <View style={{ gap: 8 }} onLayout={at("search")}>
             <ServiceSearchField
-              label="Search for a service"
+              label="What do you need help with?"
               value={search}
               onChange={changeSearch}
               onSubmit={submitSearch}
@@ -800,6 +747,23 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
             ) : null}
           </View>
 
+          <View style={{ gap: 8 }} onLayout={at("location")}>
+            <LocationField
+              label="Your suburb"
+              placeholder="For example: Claremont"
+              value={draft.location}
+              onChange={changeLocation}
+              error={errors.location}
+              locateButton
+              testID="wizard-where"
+            />
+            {label && !placeName ? (
+              <Text color="inkSoft">
+                We can&apos;t place “{label}” on the map yet. Add your suburb so we can find {plural} near you, or carry on and we&apos;ll show you {plural} across {site.city}.
+              </Text>
+            ) : null}
+          </View>
+
           {service ? (
             <Card tone="peach" padded style={{ borderWidth: 2, borderColor: colors.brand600 }}>
               <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
@@ -809,7 +773,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
                 <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                   <Text testID="wizard-selected">
                     Selected: <Text weight="bold">{service.name}</Text>
-                    {preferredPro ? ` with ${preferredPro.name}` : null}
+                    {placeName ? ` near ${placeName}` : null}
                   </Text>
                 </View>
               </View>
@@ -850,20 +814,58 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
         </>
       ) : null}
 
+      {step === CHOOSE && service ? (
+        <>
+          <StepTitle tag={serviceTag} subtitle="Compare their prices, reviews and photos. Then add your details, and your request goes only to the one you choose.">
+            {`Choose your ${proNoun(service)}`}
+          </StepTitle>
+          {errors.business ? (
+            <View onLayout={at("business")}>
+              <FieldError error={errors.business} />
+            </View>
+          ) : null}
+          <BusinessChoice
+            service={service}
+            point={where}
+            chosen={preferredPro ? { slug: preferredPro.slug, listingId: listing?.id } : undefined}
+            onChoose={chooseBusiness}
+          />
+        </>
+      ) : null}
+
       {step === DETAILS && service ? (
         <>
-          <StepTitle tag={serviceTag}>
+          <StepTitle tag={serviceTag}>Your details</StepTitle>
+          {preferredPro ? (
+            <Card tone="peach" padded testID="wizard-sending-to">
+              <View style={{ gap: 4 }}>
+                <Text size="sm" color="inkSoft">
+                  Sending to
+                </Text>
+                <Text size="lg" weight="bold">
+                  {preferredPro.name}
+                </Text>
+                <Text color="inkSoft" tabular>
+                  {chosenPrice ? `${listing ? `${listing.name}: ` : ""}${listingPrice(chosenPrice)}` : "Price agreed with you"}
+                </Text>
+                <Button variant="ghost" size="sm" onPress={() => goTo(CHOOSE)} style={{ marginLeft: -12, alignSelf: "flex-start" }} testID="wizard-choose-again">
+                  Choose someone else
+                </Button>
+              </View>
+            </Card>
+          ) : null}
+
+          <SectionHeading>
             {listing ? "Your booking" : booking === "visit" ? "What do you need done?" : booking === "quote" ? "What's the job?" : "What's the problem?"}
-          </StepTitle>
+          </SectionHeading>
           {listing ? (
-            <Card tone="peach" padded testID="wizard-listing">
+            <Card padded testID="wizard-listing">
               <View style={{ gap: 8 }}>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", columnGap: 16, rowGap: 4 }}>
                   <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 180, gap: 4 }}>
                     <Text size="lg" weight="bold">
                       {listing.name}
                     </Text>
-                    {preferredPro ? <Text>{preferredPro.name}</Text> : null}
                     {listing.description ? <Text color="inkSoft">{listing.description}</Text> : null}
                     {listing.duration ? <Text color="inkSoft">{listing.duration}</Text> : null}
                   </View>
@@ -897,7 +899,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
           <View onLayout={at("details")}>
             <TextField
               ref={inputRef("details")}
-              label={`Tell the ${proNoun(service)} more`}
+              label={`Tell ${preferredPro?.name ?? `the ${proNoun(service)}`} more`}
               optional={Boolean(listing || draft.problem)}
               hint={detailHints[service.slug] ?? bookingHints[booking]}
               value={draft.description}
@@ -962,125 +964,96 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
               ) : null}
             </Field>
           </View>
-        </>
-      ) : null}
 
-      {step === WHEN && service && booking === "callout" ? (
-        <>
-          <StepTitle tag={serviceTag}>How soon do you need someone?</StepTitle>
-          <View accessibilityRole="radiogroup" style={{ gap: 10 }} onLayout={at("when")}>
-            {urgencyChoices(service).map((u) => (
-              <Choice
-                key={u.value}
-                selected={draft.urgency === u.value}
-                onPress={() => update({ urgency: u.value })}
-                title={u.label}
-                detail={u.detail}
-                icon={u.value === "emergency" ? <Siren size={22} color={colors.danger} /> : undefined}
-              />
-            ))}
-          </View>
-          <FieldError error={errors.when} />
-          {!emergency ? (
-            <Chips label="Preferred time" options={timeWindows.map((w) => ({ value: w, label: w }))} value={draft.timeWindow} onChange={(w) => w && update({ timeWindow: w })} required />
+          <SectionHeading divider>{booking === "callout" ? "How soon?" : booking === "visit" ? "When should they come?" : "When do you want it done?"}</SectionHeading>
+          {booking === "callout" ? (
+            <>
+              <View accessibilityRole="radiogroup" style={{ gap: 10 }} onLayout={at("when")}>
+                {urgencyChoices(service).map((u) => (
+                  <Choice
+                    key={u.value}
+                    selected={draft.urgency === u.value}
+                    onPress={() => update({ urgency: u.value })}
+                    title={u.label}
+                    detail={u.detail}
+                    icon={u.value === "emergency" ? <Siren size={22} color={colors.danger} /> : undefined}
+                  />
+                ))}
+              </View>
+              <FieldError error={errors.when} />
+              {!emergency ? (
+                <Chips label="Preferred time" options={timeWindows.map((w) => ({ value: w, label: w }))} value={draft.timeWindow} onChange={(w) => w && update({ timeWindow: w })} required />
+              ) : null}
+            </>
           ) : null}
-        </>
-      ) : null}
+          {booking === "visit" ? (
+            <>
+              <Chips
+                label="How often?"
+                options={frequencyOptions.map((f) => ({ value: f.value, label: f.label }))}
+                value={draft.frequency}
+                onChange={(frequency) => frequency && update({ frequency })}
+                required
+              />
+              <View onLayout={at("when")}>
+                <Field label={draft.frequency === "once" ? "Date" : "First visit"} hint="Swipe sideways for more dates." error={errors.when}>
+                  <DayPicker value={draft.date} onChange={(date) => update({ date })} />
+                </Field>
+              </View>
+              {listing?.duration ? (
+                <Field label="How long?">
+                  <Text color="inkSoft">{listing.duration}, as listed.</Text>
+                </Field>
+              ) : (
+                <Chips
+                  label="How long?"
+                  options={visitHourOptions(service).map((h) => ({ value: String(h), label: hoursText(h) }))}
+                  value={String(draft.hours)}
+                  onChange={(h) => h && update({ hours: Number(h) })}
+                  required
+                />
+              )}
+              <VisitPriceHint service={service} hours={draft.hours} frequency={draft.frequency} listing={listing ?? chosenPrice} business={preferredPro?.name} />
+            </>
+          ) : null}
+          {booking === "quote" ? (
+            <>
+              <View accessibilityRole="radiogroup" style={{ gap: 10 }} onLayout={at("when")}>
+                {timeframeOptions.map((u) => (
+                  <Choice key={u.value} selected={draft.urgency === u.value} onPress={() => update({ urgency: u.value })} title={u.label} detail={u.detail} />
+                ))}
+              </View>
+              <FieldError error={errors.when} />
+              <Chips
+                label={fixed ? "Best time to start" : "Best time for a site visit"}
+                options={timeWindows.map((w) => ({ value: w, label: w }))}
+                value={draft.timeWindow}
+                onChange={(w) => w && update({ timeWindow: w })}
+                required
+              />
+              <Notice tone="info">
+                {fixed
+                  ? `This has a listed price, so no site visit should be needed. ${preferredPro?.name ?? `Your ${proNoun(service)}`} confirms the start time.`
+                  : `${preferredPro?.name ?? `The ${proNoun(service)}`} may visit to measure up first, and agrees the price with you before any work starts.`}
+              </Notice>
+            </>
+          ) : null}
 
-      {step === WHEN && service && booking === "visit" ? (
-        <>
-          <StepTitle tag={serviceTag}>When should they come?</StepTitle>
-          <Chips
-            label="How often?"
-            options={frequencyOptions.map((f) => ({ value: f.value, label: f.label }))}
-            value={draft.frequency}
-            onChange={(frequency) => frequency && update({ frequency })}
-            required
-          />
-          <View onLayout={at("when")}>
-            <Field label={draft.frequency === "once" ? "Date" : "First visit"} hint="Swipe sideways for more dates." error={errors.when}>
-              <DayPicker value={draft.date} onChange={(date) => update({ date })} />
-            </Field>
-          </View>
-          {listing?.duration ? (
-            <Field label="How long?">
-              <Text color="inkSoft">{listing.duration}, as listed.</Text>
-            </Field>
-          ) : (
-            <Chips
-              label="How long?"
-              options={visitHourOptions(service).map((h) => ({ value: String(h), label: hoursText(h) }))}
-              value={String(draft.hours)}
-              onChange={(h) => h && update({ hours: Number(h) })}
-              required
-            />
-          )}
-          <VisitPriceHint service={service} hours={draft.hours} frequency={draft.frequency} listing={listing} />
-        </>
-      ) : null}
-
-      {step === WHEN && service && booking === "quote" ? (
-        <>
-          <StepTitle tag={serviceTag}>When do you want it done?</StepTitle>
-          <View accessibilityRole="radiogroup" style={{ gap: 10 }} onLayout={at("when")}>
-            {timeframeOptions.map((u) => (
-              <Choice key={u.value} selected={draft.urgency === u.value} onPress={() => update({ urgency: u.value })} title={u.label} detail={u.detail} />
-            ))}
-          </View>
-          <FieldError error={errors.when} />
-          <Chips
-            label={fixed ? "Best time to start" : "Best time for a site visit"}
-            options={timeWindows.map((w) => ({ value: w, label: w }))}
-            value={draft.timeWindow}
-            onChange={(w) => w && update({ timeWindow: w })}
-            required
-          />
-          <Notice tone="info">
-            {fixed
-              ? `This has a listed price, so no site visit should be needed. ${preferredPro?.name ?? `Your ${proNoun(service)}`} confirms the start time.`
-              : `A ${proNoun(service)} may need to visit to measure up before agreeing the final price with you.`}
-          </Notice>
-        </>
-      ) : null}
-
-      {step === WHERE ? (
-        <>
-          <StepTitle tag={serviceTag}>{booking === "visit" ? "Where do they need to come?" : "Where should the pro come?"}</StepTitle>
-          {addressFromAccount ? (
-            <Notice tone="info" icon={UserRound} testID="wizard-filled-address">
+          <SectionHeading divider>Where and who</SectionHeading>
+          {addressFromAccount || contactFromAccount ? (
+            <Notice tone="info" icon={UserRound} testID="wizard-filled-account">
               Filled in from your account. Change anything for this request.
             </Notice>
+          ) : contactFromLast ? (
+            <Notice tone="info" testID="wizard-filled-last">
+              We filled in your name and number from your last request.
+            </Notice>
           ) : null}
-          <View style={{ gap: 8 }} onLayout={at("location")}>
-            <LocationField
-              label="Suburb or area"
-              placeholder="For example: Claremont"
-              value={draft.location}
-              onChange={changeLocation}
-              error={errors.location}
-              locateButton
-              testID="wizard-where"
-            />
-            {label && !placeName ? (
-              <Text color="inkSoft">
-                We can&apos;t place “{label}” on the map yet. Add your suburb so we can find {plural} near you, or carry on and we&apos;ll show you {plural} across {site.city}.
-              </Text>
-            ) : placeName ? (
-              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-                <View style={{ paddingTop: 3 }}>
-                  <MapPin size={20} color={colors.inkSoft} />
-                </View>
-                <Text color="inkSoft" style={{ flex: 1 }} testID="wizard-place">
-                  We&apos;ll look for {plural} near {placeName}.
-                </Text>
-              </View>
-            ) : null}
-          </View>
           <View onLayout={at("address")}>
             <TextField
               ref={inputRef("address")}
               label="Street address"
-              hint="Only the business you choose sees it."
+              hint={`In ${label || "your suburb"}. Only ${preferredPro?.name ?? "the business you choose"} sees it.`}
               value={draft.address}
               onChangeText={(address) => update({ address })}
               placeholder="For example: 12 Main Road"
@@ -1100,23 +1073,6 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
             multiline
             testID="wizard-access"
           />
-        </>
-      ) : null}
-
-      {step === CONTACT ? (
-        <>
-          <StepTitle tag={serviceTag} subtitle="Only shared with the business you choose, so they can call or WhatsApp you.">
-            How can they reach you?
-          </StepTitle>
-          {contactFromAccount ? (
-            <Notice tone="info" icon={UserRound} testID="wizard-filled-account">
-              Filled in from your account. Change anything for this request.
-            </Notice>
-          ) : contactFromLast ? (
-            <Notice tone="info" testID="wizard-filled-last">
-              We filled this in from your last request.
-            </Notice>
-          ) : null}
           <View onLayout={at("name")}>
             <TextField
               ref={inputRef("name")}
@@ -1134,6 +1090,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
             <TextField
               ref={inputRef("phone")}
               label="Mobile number"
+              hint="So they can call or WhatsApp you. Only they get it."
               value={draft.phone}
               onChangeText={(phone) => update({ phone })}
               keyboardType="phone-pad"
@@ -1162,52 +1119,11 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
               />
             </View>
           )}
-        </>
-      ) : null}
 
-      {step === CHOOSE && service ? (
-        <>
-          <StepTitle
-            tag={serviceTag}
-            subtitle="Compare their prices, reviews and photos. Your request goes only to the one you choose, and you talk to them directly."
-          >
-            {`Choose your ${proNoun(service)}`}
-          </StepTitle>
-          {errors.business ? (
-            <View onLayout={at("business")}>
-              <FieldError error={errors.business} />
-            </View>
-          ) : null}
-          <BusinessChoice
-            service={service}
-            point={where}
-            chosen={preferredPro ? { slug: preferredPro.slug, listingId: listing?.id } : undefined}
-            onChoose={chooseBusiness}
-          />
-        </>
-      ) : null}
-
-      {step === CHECK && service ? (
-        <>
-          <Title subtitle="Nothing is sent until you press the button below.">Check your request</Title>
-          <Card padded={false} testID="wizard-summary">
-            {summary.map((row, i) => (
-              <Row
-                key={row.label}
-                label={row.label}
-                first={i === 0}
-                onChange={i === 0 || summary[i - 1].at !== row.at ? () => change(row.at) : undefined}
-                testID={`wizard-edit-${row.key}`}
-              >
-                {row.value}
-              </Row>
-            ))}
-          </Card>
           <View style={{ gap: 8 }}>
             <Text testID="wizard-reach">
-              {`Only ${preferredPro?.name ?? `the ${proNoun(service)} you chose`} sees this. They accept it with a day and time, or let you know they can't, and then you choose someone else. Call, WhatsApp or message them in the app whenever you like.`}
+              {`${preferredPro?.name ?? `The ${proNoun(service)} you chose`} accepts it with a day and time, or lets you know they can't, and then you choose someone else. Call, WhatsApp or message them in the app whenever you like. You pay them directly once the work is done.`}
             </Text>
-            <Text color="inkSoft">You pay them directly once the work is done.</Text>
           </View>
           {customer ? (
             <Notice tone="leaf" testID="wizard-saved-account">
@@ -1282,12 +1198,25 @@ function ListingChoices({
   );
 }
 
-// What a visit costs, when the listing being booked says.
-function VisitPriceHint({ service, hours, frequency, listing }: { service: Service; hours: number; frequency: VisitFrequency; listing?: Listing }) {
+// What a visit costs, when the listing being booked (or the business's
+// first price) says.
+function VisitPriceHint({
+  service,
+  hours,
+  frequency,
+  listing,
+  business,
+}: {
+  service: Service;
+  hours: number;
+  frequency: VisitFrequency;
+  listing?: Listing;
+  business?: string;
+}) {
   const perMonth = frequencyOptions.find((f) => f.value === frequency)?.perMonth ?? 0;
   const price = listing?.price ?? null;
   const perVisit = price === null || !listing ? null : listing.priceType === "hourly" ? price * hours : price;
-  let text = `You'll see each ${proNoun(service)}'s price when you choose one.`;
+  let text = `${business ?? `Your ${proNoun(service)}`} agrees the price with you.`;
   if (listing && perVisit !== null) {
     text =
       listing.priceType === "hourly"
@@ -1310,7 +1239,7 @@ function StepTitle({ tag, subtitle, children }: { tag: ReactNode; subtitle?: str
   );
 }
 
-// "Step 2 of 6: Details" over a bar of six parts.
+// "Step 2 of 3: Choose" over a bar of three parts.
 function Progress({ step }: { step: number }) {
   const label = `Step ${step + 1} of ${steps.length}: ${steps[step]}`;
   return (
@@ -1327,31 +1256,13 @@ function Progress({ step }: { step: number }) {
   );
 }
 
-function Row({ label, first, onChange, testID, children }: { label: string; first?: boolean; onChange?: () => void; testID?: string; children: ReactNode }) {
+// A heading inside the details step, with a line above it after the first.
+function SectionHeading({ divider, children }: { divider?: boolean; children: ReactNode }) {
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "flex-start",
-        gap: 8,
-        paddingLeft: 16,
-        paddingRight: onChange ? 4 : 16,
-        paddingVertical: 12,
-        borderTopWidth: first ? 0 : 1,
-        borderTopColor: colors.line,
-      }}
-    >
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text size="sm" color="inkSoft">
-          {label}
-        </Text>
-        {typeof children === "string" ? <Text weight="medium">{children}</Text> : children}
-      </View>
-      {onChange ? (
-        <Button variant="ghost" size="sm" onPress={onChange} accessibilityLabel={`Change ${label.toLowerCase()}`} testID={testID}>
-          Change
-        </Button>
-      ) : null}
+    <View style={divider ? { paddingTop: 20, borderTopWidth: 1, borderTopColor: colors.line } : undefined}>
+      <Text size="lg" weight="bold" accessibilityRole="header">
+        {children}
+      </Text>
     </View>
   );
 }
