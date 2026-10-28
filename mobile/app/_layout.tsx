@@ -5,7 +5,7 @@ import { DefaultTheme, Stack, ThemeProvider, router, type ErrorBoundaryProps, ty
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SetupScreen } from "@/components/setup-screen";
-import { ErrorView, HeaderBack, Screen } from "@/components/ui";
+import { ErrorView, HeaderBack, HeaderHome, Screen } from "@/components/ui";
 import { AuthProvider } from "@/lib/auth";
 import { CatalogProvider } from "@/lib/catalog";
 import { envProblems } from "@/lib/env";
@@ -17,7 +17,7 @@ const problems = envProblems();
 // tabs under it, so Back leads into the app.
 export const unstable_settings = { anchor: "(tabs)" };
 
-// The navigators' colours: cream screens, white bars, warm hairlines, and
+// The navigators' colours: white screens, white bars, warm hairlines, and
 // ember wherever they draw the brand colour.
 const navigationTheme: Theme = {
   ...DefaultTheme,
@@ -31,7 +31,7 @@ const navigationTheme: Theme = {
   },
 };
 
-// Shared look for every screen's header: cream with a line under it, a bold
+// Shared look for every screen's header: white with a line under it, a bold
 // 20sp title and "Back" in words. A screen sets its own title with
 // <Stack.Screen options={{ title }} />.
 const headerOptions = {
@@ -42,6 +42,12 @@ const headerOptions = {
   headerBackButtonDisplayMode: "minimal" as const,
   headerLeft: ({ canGoBack }: { canGoBack?: boolean }) => (canGoBack ? <HeaderBack onPress={() => router.back()} /> : null),
   contentStyle: { backgroundColor: colors.canvas },
+};
+
+// Screens a customer reaches from a search also get "Home" on the right, so
+// there is always one tap back to the start.
+const withHome = {
+  headerRight: () => <HeaderHome onPress={() => router.dismissTo("/")} />,
 };
 
 export default function RootLayout() {
@@ -62,15 +68,15 @@ export default function RootLayout() {
           <ThemeProvider value={navigationTheme}>
             <Stack screenOptions={headerOptions}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "LekkerFix" }} />
-              <Stack.Screen name="pros/[slug]" options={{ title: "" }} />
-              <Stack.Screen name="request" options={{ title: "Request a pro" }} />
-              <Stack.Screen name="jobs/[id]" options={{ title: "Your request" }} />
+              <Stack.Screen name="pros/[slug]" options={{ title: "", ...withHome }} />
+              <Stack.Screen name="request" options={{ title: "Book", ...withHome }} />
+              <Stack.Screen name="jobs/[id]" options={{ title: "Your request", ...withHome }} />
               {/* The log-in and sign-up screens show only "Back": their own title says the rest. */}
               <Stack.Screen name="customer/signup" options={{ title: "" }} />
               <Stack.Screen name="business/login" options={{ title: "" }} />
               <Stack.Screen name="business/signup" options={{ title: "" }} />
               <Stack.Screen name="business/forgot-password" options={{ title: "" }} />
-              <Stack.Screen name="business/how-it-works" options={{ title: "For businesses" }} />
+              <Stack.Screen name="business/how-it-works" options={{ title: "For businesses", ...withHome }} />
               <Stack.Screen name="business/leads/[id]" options={{ title: "Request" }} />
               <Stack.Screen name="business/schedule" options={{ title: "Schedule" }} />
               <Stack.Screen name="business/services/index" options={{ title: "Your services" }} />
@@ -80,7 +86,7 @@ export default function RootLayout() {
               <Stack.Screen name="business/photos" options={{ title: "Photos" }} />
               <Stack.Screen name="welcome" options={{ title: "", headerBackVisible: false, gestureEnabled: false }} />
               <Stack.Screen name="auth-callback" options={{ headerShown: false, animation: "none" }} />
-              <Stack.Screen name="+not-found" options={{ title: "Not found" }} />
+              <Stack.Screen name="+not-found" options={{ title: "Not found", ...withHome }} />
             </Stack>
           </ThemeProvider>
         </CatalogProvider>

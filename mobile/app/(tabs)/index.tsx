@@ -1,11 +1,11 @@
-// The home screen. From the top: who you are (the sign-up choice, or a slim
-// bar once logged in), the one main action, "What do you need help with?"
-// with what, where and when, then popular services (every service a
-// tap away), a few services to book at a set price, how it works, the
-// checks every business passes and the newest businesses. Only real
-// LekkerFix data: sections with nothing in them are left out.
-import { useEffect, useState } from "react";
-import { View, useWindowDimensions } from "react-native";
+// The home screen, like Fresha's: a big title over one search (what, where
+// and when), then who you are (the sign-up choice, or a slim bar once
+// logged in), the newest businesses to swipe through, popular services
+// (every service a tap away), a few services to book at a set price, how
+// it works and the checks every business passes. Only real LekkerFix data:
+// sections with nothing in them are left out.
+import { useEffect, useState, type ReactNode } from "react";
+import { ScrollView, View, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { CircleCheck, Search } from "lucide-react-native";
 import { site } from "@shared/config";
@@ -33,10 +33,10 @@ import {
 import { useAuth } from "@/lib/auth";
 import { useCatalog, useCatalogState } from "@/lib/catalog";
 import { businessHref, findHref, param, proHref, requestHref, whenOptions, type When } from "@/lib/routes";
-import { colors, radii } from "@/lib/theme";
+import { colors, gutter, radii } from "@/lib/theme";
 
 const BOOKABLE_ROWS = 4;
-const NEW_BUSINESSES = 3;
+const NEW_BUSINESSES = 6;
 
 // One-time messages for links like "/?notice=account-deleted".
 const notices: Record<string, string> = {
@@ -94,13 +94,18 @@ export default function HomeScreen() {
 
   return (
     <Screen gap={32} {...pull} testID="home">
-      {notice ? <Notice tone="success">{notice}</Notice> : null}
+      <Hero>
+        {notice ? <Notice tone="success">{notice}</Notice> : null}
+        <AskCard />
+      </Hero>
       <AccountChoice />
-      <AskCard />
 
       {gate ?? (
         <>
           {!catalog.configured ? <NotSetUpNotice /> : null}
+
+          {listed > 0 ? <NewBusinesses catalog={catalog} /> : null}
+
           <PopularServices catalog={catalog} />
 
           {bookable.length > 0 ? (
@@ -118,12 +123,12 @@ export default function HomeScreen() {
           <View style={{ gap: 12 }}>
             <Heading>How it works</Heading>
             {steps.map((s, i) => (
-              <Card key={s.title}>
+              <Card key={s.title} tone="sand">
                 <View style={{ flexDirection: "row", gap: 14 }}>
                   <View
                     accessibilityElementsHidden
                     importantForAccessibility="no-hide-descendants"
-                    style={{ width: 40, height: 40, borderRadius: radii.full, backgroundColor: colors.brand600, alignItems: "center", justifyContent: "center" }}
+                    style={{ width: 40, height: 40, borderRadius: radii.full, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" }}
                   >
                     <Text size="lg" weight="bold" style={{ color: colors.white }}>
                       {i + 1}
@@ -158,32 +163,79 @@ export default function HomeScreen() {
 
           {!session ? <Notice tone="sand">Requests you send are saved on this phone. Sign up to see them on any device.</Notice> : null}
 
-          {listed > 0 ? (
-            <View style={{ gap: 12 }}>
-              <View style={{ gap: 4 }}>
-                <Heading
-                  action={
-                    <Button variant="ghost" size="sm" onPress={() => router.push(findHref())} testID="see-all-pros">
-                      See all pros
-                    </Button>
-                  }
-                >
-                  {`New on ${site.name}`}
-                </Heading>
-                <Text color="inkSoft">
-                  {`${listed} checked ${listed === 1 ? "business" : "businesses"} in ${site.city}. These joined most recently.`}
-                </Text>
-              </View>
-              {catalog.businesses.slice(0, NEW_BUSINESSES).map((b) => (
-                <ProCard key={b.slug} business={b} />
-              ))}
-            </View>
-          ) : null}
-
           {!session ? <BusinessBand /> : null}
         </>
       )}
     </Screen>
+  );
+}
+
+// The top of the page edge to edge: a soft peach wash behind the title and
+// the search, like Fresha's.
+function Hero({ children }: { children: ReactNode }) {
+  return (
+    <View
+      style={{
+        marginHorizontal: -gutter,
+        marginTop: -gutter,
+        paddingHorizontal: gutter,
+        paddingTop: 28,
+        paddingBottom: 28,
+        gap: 20,
+        backgroundColor: colors.brand50,
+        borderBottomLeftRadius: radii.panel,
+        borderBottomRightRadius: radii.panel,
+      }}
+    >
+      <View style={{ gap: 8 }}>
+        <Text size="4xl" weight="bold" tracking="tight" align="center" accessibilityRole="header">
+          Book trusted home services
+        </Text>
+        <Text color="inkSoft" align="center">
+          {`Plumbers, electricians, cleaners, gardeners and more in ${site.city}, every one checked by our team.`}
+        </Text>
+      </View>
+      {children}
+      <Text align="center">
+        <Text weight="bold">Booking is free.</Text>
+        <Text color="inkSoft"> You pay the business directly.</Text>
+      </Text>
+    </View>
+  );
+}
+
+// The newest businesses, as cards to swipe sideways.
+function NewBusinesses({ catalog }: { catalog: Catalog }) {
+  const { width } = useWindowDimensions();
+  const cardWidth = Math.min(340, Math.round((width - gutter * 2) * 0.86));
+  const list = catalog.businesses.slice(0, NEW_BUSINESSES);
+  return (
+    <View style={{ gap: 12 }} testID="home-new">
+      <Heading
+        action={
+          <Button variant="ghost" size="sm" onPress={() => router.push(findHref())} testID="see-all-pros">
+            See all
+          </Button>
+        }
+      >
+        {`New on ${site.name}`}
+      </Heading>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={cardWidth + 16}
+        decelerationRate="fast"
+        style={{ marginHorizontal: -gutter }}
+        // Room for the focus ring around a card.
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingVertical: 4, gap: 16 }}
+      >
+        {list.map((b) => (
+          <View key={b.slug} style={{ width: cardWidth }}>
+            <ProCard business={b} photoHeight={180} />
+          </View>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -222,9 +274,6 @@ function AskCard() {
 
   return (
     <Card panel accessibilityRole="search" style={{ gap: 16 }} testID="home-ask-card">
-      <Text size="2xl" weight="bold" tracking="tight" accessibilityRole="header">
-        What do you need help with?
-      </Text>
       <ServiceSearchField label="What do you need?" value={what} onChange={change} onSubmit={search} testID="home-search-what" />
       <LocationField label="Where?" value={where} onChange={setWhere} onSubmit={() => search()} testID="home-search-where" />
       <Chips
@@ -235,7 +284,7 @@ function AskCard() {
         required
       />
       <View style={{ flexDirection: stack ? "column" : "row", gap: 10 }}>
-        <Button size="lg" icon={Search} fullWidth style={stack ? undefined : { flex: 1.25 }} onPress={() => search()} testID="home-ask">
+        <Button size="lg" variant="dark" icon={Search} fullWidth style={stack ? undefined : { flex: 1.25 }} onPress={() => search()} testID="home-ask">
           Search
         </Button>
         <Button
@@ -329,12 +378,15 @@ function BookableRow({ catalog, listing }: { catalog: Catalog; listing: Listing 
 // The invitation to businesses, last on the page.
 function BusinessBand() {
   return (
-    <View style={{ backgroundColor: colors.brand700, borderRadius: radii.panel, padding: 20, gap: 12 }} testID="home-business-band">
-      <Text size="2xl" weight="bold" tracking="tight" style={{ color: colors.white }} accessibilityRole="header">
+    <View
+      style={{ backgroundColor: colors.sand, borderRadius: radii.panel, padding: 20, gap: 12 }}
+      testID="home-business-band"
+    >
+      <Text size="2xl" weight="bold" tracking="tight" accessibilityRole="header">
         Do you offer a home service?
       </Text>
-      <Text style={{ color: colors.onDark }}>Show your prices and photos, and get requests from people nearby on your phone. Free to join.</Text>
-      <Button variant="light" size="lg" fullWidth onPress={() => router.push(businessHref.signup)} testID="home-business-signup">
+      <Text color="inkSoft">Show your prices and photos, and get requests from people nearby on your phone. Free to join.</Text>
+      <Button variant="dark" size="lg" fullWidth onPress={() => router.push(businessHref.signup)} testID="home-business-signup">
         Sign up as a Contractor or Business
       </Button>
     </View>

@@ -25,8 +25,8 @@ export function useSignedIn() {
   return useSyncExternalStore(noSubscribe, hasSession, () => false);
 }
 
-// The header's account buttons: "Log in" (desktop) and "Sign up", or "My
-// account" once signed in. They show the signed-out pair until the path is
+// The header's account button: "Log in", or "My account" once signed in.
+// Signing up is in the Menu and on the home page. They show the signed-out pair until the path is
 // known.
 export function AccountLink() {
   return (
@@ -63,13 +63,8 @@ function Links({ signedIn }: { signedIn: boolean }) {
     );
   }
   return (
-    <>
-      <ButtonLink href="/login" variant="secondary" className={`${fit} max-lg:hidden`} data-testid="header-login">
-        Log in
-      </ButtonLink>
-      <ButtonLink href="/signup" className={fit} data-testid="header-signup">
-        Sign up
-      </ButtonLink>
-    </>
+    <ButtonLink href="/login" variant="tertiary" className={`${fit} no-underline! text-ink! max-[379px]:hidden`} data-testid="header-login">
+      Log in
+    </ButtonLink>
   );
 }

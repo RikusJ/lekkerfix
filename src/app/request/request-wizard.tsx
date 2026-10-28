@@ -22,7 +22,7 @@ import {
 import { formatMoney } from "@/lib/config";
 import { getPlace, locationFromText } from "@/lib/places";
 import { listingPrice } from "@/lib/prices";
-import { prosHref, readLocation, readWhen } from "@/lib/urls";
+import { prosHref, readDay, readLocation, readWhen } from "@/lib/urls";
 import type { CustomerPrefill, LocationValue, VisitFrequency } from "@/lib/types";
 import { useCatalog } from "@/components/catalog-provider";
 import { Avatar } from "@/components/avatar";
@@ -140,7 +140,7 @@ function initialState(params: URLSearchParams, catalog: Catalog, customer: Custo
     description: params.get("q")?.trim() ?? "",
     photos: [],
     emergency: when === "emergency" && service?.booking === "callout" && Boolean(service.emergency) && pro.emergency,
-    day: "",
+    day: readDay(params) ?? "",
     timeWindow: timeWindows[0],
     frequency: "once",
     hours: (listed && hoursFromDuration(listed.duration)) || hourOptions[0],

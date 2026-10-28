@@ -19,12 +19,20 @@ export function readWhen(params: URLSearchParams): When {
   return whenOptions.find((w) => w.value === raw)?.value ?? "";
 }
 
+// The day picked on the results page's day tabs, as YYYY-MM-DD. Booking
+// starts on it; businesses have no calendars, so it doesn't filter.
+export function readDay(params: URLSearchParams) {
+  const day = params.get("day") ?? "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
+}
+
 export type ProsQuery = {
   q?: string;
   service?: string;
   location?: LocationValue;
   emergency?: boolean;
   when?: When;
+  day?: string;
   sort?: string;
 };
 
@@ -33,6 +41,7 @@ export type RequestQuery = {
   listing?: string; // a business's listing id
   pro?: string; // a business slug
   urgency?: string;
+  day?: string;
   q?: string;
   location?: LocationValue;
 };
@@ -60,7 +69,7 @@ export function searchText(q: string | undefined, service: string | undefined, c
 }
 
 // Pass the catalog to drop search text that only names the chosen service.
-export function prosHref({ q, service, location, emergency, when, sort }: ProsQuery = {}, catalog?: Catalog) {
+export function prosHref({ q, service, location, emergency, when, day, sort }: ProsQuery = {}, catalog?: Catalog) {
   const params = new URLSearchParams();
   const text = searchText(q, service, catalog);
   if (text) params.set("q", text);
@@ -68,25 +77,28 @@ export function prosHref({ q, service, location, emergency, when, sort }: ProsQu
   setLocation(params, location);
   if (emergency || when === "emergency") params.set("emergency", "1");
   else if (when) params.set("when", when);
+  if (day) params.set("day", day);
   if (sort) params.set("sort", sort);
   return withParams("/pros", params);
 }
 
 // A business's page, keeping where and when the customer searched for, so
 // booking from it starts with them.
-export function proHref(slug: string, { location, when }: { location?: LocationValue; when?: When } = {}) {
+export function proHref(slug: string, { location, when, day }: { location?: LocationValue; when?: When; day?: string } = {}) {
   const params = new URLSearchParams();
   setLocation(params, location);
   if (when) params.set("when", when);
+  if (day) params.set("day", day);
   return withParams(`/pros/${slug}`, params);
 }
 
-export function requestHref({ service, listing, pro, urgency, q, location }: RequestQuery = {}) {
+export function requestHref({ service, listing, pro, urgency, day, q, location }: RequestQuery = {}) {
   const params = new URLSearchParams();
   if (service) params.set("service", service);
   if (listing) params.set("listing", listing);
   if (pro) params.set("pro", pro);
   if (urgency) params.set("urgency", urgency);
+  if (day) params.set("day", day);
   if (q?.trim()) params.set("q", q.trim());
   setLocation(params, location);
   return withParams("/request", params);

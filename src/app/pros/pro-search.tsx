@@ -1,14 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, MapPinOff, Search, SearchX, Siren, Users } from "lucide-react";
+import { ChevronDown, MapPinOff, SearchX, Siren, SlidersHorizontal, Users } from "lucide-react";
 import { useCatalog } from "@/components/catalog-provider";
-import { ServiceSearch, type ServiceSearchValue } from "@/components/service-search";
-import { LocationInput } from "@/components/location-input";
 import { ProCard } from "@/components/pro-card";
 import { ServiceIcon, ServiceIconDisc } from "@/components/service-icon";
-import { Button, ButtonLink, CardLink, Chip, ChipLink, EmptyState, Notice, cardClass, chipClass } from "@/components/ui";
+import { ButtonLink, CardLink, Chip, ChipLink, EmptyState, Notice, chipClass } from "@/components/ui";
 import {
   getService,
   groups,
@@ -21,9 +20,10 @@ import {
   type Catalog,
   type Service,
 } from "@/lib/data";
-import { locationFromText, placeAt, suggestPlaces } from "@/lib/places";
+import { dayParts, isoDay, nextDays } from "@/lib/jobs";
+import { placeAt, suggestPlaces } from "@/lib/places";
 import { closestServices, matchBusinesses, matchServices, popularServices } from "@/lib/search";
-import { proHref, prosHref, readLocation, readWhen, requestHref, type ProsQuery } from "@/lib/urls";
+import { proHref, prosHref, readDay, readLocation, readWhen, type ProsQuery } from "@/lib/urls";
 import type { LocationValue } from "@/lib/types";
 
 const sorts = {
@@ -78,6 +78,7 @@ export function ProSearch() {
   const point = coords(location);
   const when = readWhen(params);
   const emergency = when === "emergency";
+  const day = readDay(params);
   const sortParam = params.get("sort") ?? "";
   const sort: Sort =
     Object.hasOwn(sorts, sortParam) && (sortParam !== "nearest" || point) ? (sortParam as Sort) : "recommended";
@@ -88,6 +89,7 @@ export function ProSearch() {
     location,
     emergency,
     when: when === "emergency" ? undefined : when,
+    day,
     sort: sort === "recommended" ? undefined : sort,
   };
   const href = (patch: ProsQuery) => prosHref({ ...current, ...patch });
@@ -163,19 +165,17 @@ export function ProSearch() {
         : "No pros match your search yet";
 
   return (
-    <div className="mt-8">
-      <SearchBar q={q} service={service} location={location} emergency={emergency} when={current.when} sort={current.sort} />
-
+    <div>
       {unknownPlace && <UnknownPlace label={unknownPlace.label} href={href} />}
 
       {!q && <ServiceChips catalog={catalog} selected={service} href={href} />}
 
       {q && chips.length > 0 && (
-        <div className="mt-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="font-bold" id="results-for">
-            Showing results for
+            Results for
           </p>
-          <ul className="mt-2 flex flex-wrap gap-2" aria-labelledby="results-for">
+          <ul className="flex flex-wrap gap-2" aria-labelledby="results-for">
             {chips.map((s) => (
               <li key={s.slug}>
                 <ChipLink
@@ -197,8 +197,8 @@ export function ProSearch() {
         <NoMatch catalog={catalog} query={q} href={href} />
       ) : (
         <>
-          <div className="mt-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-t border-line pt-6">
-            <h2 className={`heading-3 min-w-0 ${n > 0 ? "" : "sr-only"}`} aria-live="polite">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <h2 className={`min-w-0 font-semibold text-ink-soft ${n > 0 ? "" : "sr-only"}`} aria-live="polite">
               {n > 0 && (
                 <>
                   {heading}
@@ -215,21 +215,23 @@ export function ProSearch() {
             />
           </div>
 
+          <DayTabs day={day} when={when} href={href} />
+
           {fallback && placeName && (
-            <Notice tone="sand" icon={<MapPinOff />} className="mt-4">
+            <Notice tone="sand" icon={<MapPinOff />} className="mt-5">
               No one lists {placeName} in their area yet. These are the closest.
             </Notice>
           )}
 
           {n > 0 ? (
-            <div className="mt-5 grid gap-5 md:grid-cols-2">
+            <div className="mt-6 grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
               {rows.map((r) => (
                 <ProCard
                   key={r.business.slug}
                   business={r.business}
                   km={r.km}
                   service={inView[0]?.slug}
-                  href={proHref(r.business.slug, { location, when })}
+                  href={proHref(r.business.slug, { location, when, day })}
                 />
               ))}
             </div>
@@ -237,7 +239,7 @@ export function ProSearch() {
             <EmptyState
               icon={<Users />}
               title={emptyTitle}
-              className="mt-5"
+              className="mt-6"
               actions={
                 emergency ? (
                   <ButtonLink href={href({ emergency: false })} replace scroll={false} variant="secondary" size="lg">
@@ -259,6 +261,48 @@ export function ProSearch() {
   );
 }
 
+const noSubscribe = () => () => {};
+
+// Fresha's row of days: Any day, Today, Tomorrow and the two weeks after.
+// Businesses have no calendars, so a day doesn't filter: booking starts on
+// it, and the business confirms the time.
+function DayTabs({ day, when, href }: { day?: string; when: ProsQuery["when"]; href: (patch: ProsQuery) => string }) {
+  // Today's date, read in the browser only.
+  const today = useSyncExternalStore(noSubscribe, () => isoDay(new Date()), () => "");
+  const days = today ? nextDays(new Date(), 14) : [];
+  const picked = day ?? (when === "today" ? today : "");
+  const tab = (key: string, label: string, target: string | undefined) => {
+    const on = picked === (target ?? "");
+    return (
+      <li key={key} className="shrink-0">
+        <Link
+          href={href({ day: target, when: undefined })}
+          replace
+          scroll={false}
+          aria-current={on ? "true" : undefined}
+          className={`inline-flex min-h-12 items-center whitespace-nowrap px-1 text-body-sm transition ${
+            on ? "font-bold text-ink shadow-[inset_0_-3px_0_var(--color-ink)]" : "text-ink-soft hover:text-ink"
+          }`}
+          data-testid={`day-tab-${key}`}
+        >
+          {label}
+        </Link>
+      </li>
+    );
+  };
+  return (
+    <nav aria-label="Day" className="-mx-4 mt-3 border-b border-line px-4 sm:mx-0 sm:px-0">
+      <ul className="flex gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {tab("any", "Any day", undefined)}
+        {days.map((d, i) => {
+          const { weekday, day: date } = dayParts(d);
+          return tab(String(i), i === 0 ? "Today" : i === 1 ? "Tomorrow" : `${weekday} ${date}`, d);
+        })}
+      </ul>
+    </nav>
+  );
+}
+
 // The emergency filter and sort order. They show the new value straight
 // away, while the URL (which drives the results) catches up.
 function Filters({
@@ -274,6 +318,7 @@ function Filters({
   canSortByDistance: boolean;
   onChange: (patch: ProsQuery) => void;
 }) {
+  const [open, setOpen] = useState(false);
   const [shown, setShown] = useState({ emergency, sort });
   const [synced, setSynced] = useState({ emergency, sort });
   if (synced.emergency !== emergency || synced.sort !== sort) {
@@ -281,8 +326,21 @@ function Filters({
     setShown({ emergency, sort });
   }
 
+  const active = (shown.emergency ? 1 : 0) + (shown.sort !== "recommended" ? 1 : 0);
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-col items-end">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="pros-filters"
+        onClick={() => setOpen((o) => !o)}
+        className={chipClass(open)}
+        data-testid="filters-toggle"
+      >
+        <SlidersHorizontal aria-hidden />
+        Filters{active > 0 && ` (${active})`}
+      </button>
+      <div id="pros-filters" hidden={!open} className="mt-3 flex max-w-[40rem] flex-wrap items-center justify-end gap-3">
       {emergencyOffered && (
         <Chip
           selected={shown.emergency}
@@ -316,103 +374,6 @@ function Filters({
             </Chip>
           ))}
       </div>
-    </div>
-  );
-}
-
-function initialWhat(q: string, service?: Service): ServiceSearchValue {
-  if (!service) return { q };
-  return { q: q || service.name, service: service.slug };
-}
-
-// What and where, prefilled from the URL. Searching updates the URL, which
-// updates the results.
-function SearchBar({
-  q,
-  service,
-  location,
-  emergency,
-  when,
-  sort,
-}: {
-  q: string;
-  service?: Service;
-  location?: LocationValue;
-  emergency: boolean;
-  when?: ProsQuery["when"];
-  sort?: string;
-}) {
-  const router = useRouter();
-  const catalog = useCatalog();
-  const [what, setWhat] = useState(() => initialWhat(q, service));
-  const [where, setWhere] = useState<LocationValue>(() => location ?? { label: "" });
-
-  // Follow the URL when it changes from outside the bar (a chip, a link,
-  // the back button).
-  const urlKey = JSON.stringify([q, service?.slug, location]);
-  const [synced, setSynced] = useState(urlKey);
-  if (synced !== urlKey) {
-    setSynced(urlKey);
-    setWhat(initialWhat(q, service));
-    setWhere(location ?? { label: "" });
-  }
-
-  function locationToSend(): LocationValue | undefined {
-    const label = where.label.trim();
-    if (!label) return undefined;
-    return coords(where) ? { ...where, label } : locationFromText(label);
-  }
-
-  function go(value: ServiceSearchValue = what) {
-    const next = locationToSend();
-    if (value.listing) {
-      router.push(requestHref({ service: value.service, listing: value.listing, pro: value.pro, location: next }));
-      return;
-    }
-    if (value.pro) {
-      router.push(proHref(value.pro, { location: next, when }));
-      return;
-    }
-    router.replace(
-      prosHref(
-        {
-          q: value.q,
-          service: getService(catalog, value.service)?.slug,
-          location: next,
-          emergency,
-          when,
-          sort: sort === "nearest" && !coords(next) ? undefined : sort,
-        },
-        catalog,
-      ),
-      { scroll: false },
-    );
-  }
-
-  return (
-    <div role="search" aria-label="Find a pro" className={cardClass({ panel: true, padding: "md" })}>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
-        <ServiceSearch
-          id="pros-what"
-          value={what}
-          onChange={setWhat}
-          onSubmit={go}
-          submitOnPick
-          showLabel
-          className="min-w-0"
-        />
-        <LocationInput
-          id="pros-where"
-          label="Your suburb"
-          value={where}
-          onChange={setWhere}
-          onSubmit={() => go()}
-          showLabel
-          className="min-w-0"
-        />
-        <Button size="lg" icon={<Search aria-hidden />} onClick={() => go()} className="sm:col-span-2 lg:col-span-1" data-testid="pros-search">
-          Search
-        </Button>
       </div>
     </div>
   );
@@ -447,8 +408,9 @@ function ServiceChips({
   );
 
   return (
-    <nav aria-label="Services" className="mt-6">
-      <ul className="flex flex-wrap gap-2">
+    <nav aria-label="Services">
+      {/* One row to swipe, like Fresha's. */}
+      <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden [&>li]:shrink-0">
         <li>
           <ChipLink href={href({ service: undefined })} replace scroll={false} selected={!selected}>
             All services

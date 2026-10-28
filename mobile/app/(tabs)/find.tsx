@@ -1,25 +1,52 @@
-// "Find a pro", like the website's /pros: search by what and where,
-// browse by service, filter emergency call-outs and sort. The search lives
-// in the screen's params (q, service, loc, lat, lng, emergency, when, sort), so
-// links from other screens open a search the same way. The header already
-// says "Find a pro", so the screen starts with the search. When nothing
-// matches it says so, and suggests the closest services.
-import { useEffect, useRef, useState } from "react";
-import { ScrollView, View, type ScrollViewInstance } from "react-native";
+// "Find a pro", like the website's /pros and Fresha's results: the search
+// folded into one pill at the top (tap to change it), services in a row to
+// swipe, the count with Filters, day tabs, then big photo cards. The search
+// lives in the screen's params (q, service, loc, lat, lng, emergency, when,
+// day, sort), so links from other screens open a search the same way. When
+// nothing matches it says so, and suggests the closest services.
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { MapPinOff, SearchX, ShieldCheck, Siren, Users } from "lucide-react-native";
+import { MapPinOff, Search, SearchX, ShieldCheck, Siren, SlidersHorizontal, Users } from "lucide-react-native";
 import { site } from "@shared/config";
 import { getService, offers, withDistance, type BusinessWithDistance } from "@shared/data";
+import { dayParts, isoDay, nextDays } from "@shared/jobs";
 import { placeAt, suggestPlaces } from "@shared/places";
 import { closestServices, matchBusinesses, matchServices } from "@shared/search";
 import type { Business, Catalog, LocationValue, Service } from "@shared/types";
 import { ProCard } from "@/components/customer/pro-card";
 import { NotSetUpNotice, useCatalogGate, usePullToRefresh } from "@/components/customer/parts";
 import { SearchBar, locationToSend } from "@/components/customer/search-bar";
-import { Button, Card, Chip, Chips, EmptyState, Notice, Screen, ServiceDisc, ServiceIcon, Text, type ServiceSearchValue } from "@/components/ui";
+import {
+  Button,
+  Card,
+  Chip,
+  Chips,
+  EmptyState,
+  Notice,
+  Screen,
+  ServiceDisc,
+  ServiceIcon,
+  Text,
+  focusOutline,
+  useFocusRing,
+  type ServiceSearchValue,
+} from "@/components/ui";
 import { useCatalog, useCatalogState } from "@/lib/catalog";
-import { findHref, param, proHref, readLocation, readWhen, requestHref, searchParams, type ProsQuery, type When } from "@/lib/routes";
-import { colors } from "@/lib/theme";
+import {
+  findHref,
+  param,
+  proHref,
+  readDay,
+  readLocation,
+  readWhen,
+  requestHref,
+  searchParams,
+  whenOptions,
+  type ProsQuery,
+  type When,
+} from "@/lib/routes";
+import { colors, radii, shadows } from "@/lib/theme";
 
 const sorts = {
   recommended: "Recommended",
@@ -50,7 +77,9 @@ const compare: Record<Sort, (a: BusinessWithDistance, b: BusinessWithDistance) =
 
 const FALLBACK_COUNT = 6;
 // Every param a search can have, including older names from website links.
-const SEARCH_KEYS = ["q", "service", "trade", "loc", "area", "lat", "lng", "emergency", "when", "sort"];
+const SEARCH_KEYS = ["q", "service", "trade", "loc", "area", "lat", "lng", "emergency", "when", "day", "sort"];
+// Day tabs after "Any day".
+const DAY_TABS = 14;
 
 function coords(location?: LocationValue) {
   return location?.lat !== undefined && location.lng !== undefined ? { lat: location.lat, lng: location.lng } : undefined;
@@ -78,6 +107,7 @@ export default function FindScreen() {
   const location = readLocation(searchParams(params));
   const point = coords(location);
   const when = readWhen(searchParams(params));
+  const day = readDay(searchParams(params));
   const emergency = when === "emergency";
   const sortParam = param(params.sort);
   const sort: Sort = Object.hasOwn(sorts, sortParam) && (sortParam !== "nearest" || point) ? (sortParam as Sort) : "recommended";
@@ -88,6 +118,7 @@ export default function FindScreen() {
     location,
     emergency,
     when: emergency ? undefined : when,
+    day,
     sort: sort === "recommended" ? undefined : sort,
   };
   const apply = (patch: ProsQuery) => showSearch({ ...current, ...patch }, catalog);
@@ -136,22 +167,17 @@ export default function FindScreen() {
       : inView.length === 2
         ? ` for ${inView[0].name} and ${inView[1].name}`
         : "";
-  const countLine = `${rows.length} ${fallback ? "closest " : ""}${rows.length === 1 ? "pro" : "pros"}${forWhat}${placeName && !fallback ? ` near ${placeName}` : ""}`;
+  const countLine = `${rows.length} ${fallback ? "closest " : ""}${rows.length === 1 ? "business" : "businesses"}${forWhat}${placeName && !fallback ? ` near ${placeName}` : ""}`;
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilters = (emergency ? 1 : 0) + (sort !== "recommended" ? 1 : 0);
+  const canFilter = emergencyOffered || rows.length > 1;
 
   return (
     <Screen scrollRef={scroller} gap={20} {...pull} testID="find">
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-        <View style={{ paddingTop: 3 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <ShieldCheck size={20} color={colors.success} />
-        </View>
-        <Text color="inkSoft" style={{ flex: 1 }}>
-          {`Every business in ${site.city} is checked by our team before it's listed.`}
-        </Text>
-      </View>
       {gate ?? (
         <>
           {!catalog.configured ? <NotSetUpNotice /> : null}
-          <FindSearchBar q={q} service={service} location={location} emergency={emergency} when={current.when} sort={current.sort} />
+          <FindSearchBar q={q} service={service} location={location} emergency={emergency} when={current.when} day={day} sort={current.sort} />
 
           {unknownPlace ? <UnknownPlace label={unknownPlace.label} onPick={(location) => apply({ location })} /> : null}
 
@@ -184,17 +210,36 @@ export default function FindScreen() {
           ) : (
             <>
               <View style={{ gap: 16 }}>
-                <Text size="lg" weight="bold" accessibilityLiveRegion="polite" testID="find-count">
-                  {countLine}
-                </Text>
-                <Filters
-                  emergency={emergency}
-                  emergencyOffered={emergencyOffered}
-                  sort={sort}
-                  canSortByDistance={Boolean(point)}
-                  showSort={rows.length > 1}
-                  onChange={apply}
-                />
+                <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                  <Text size="lg" weight="bold" accessibilityLiveRegion="polite" testID="find-count" style={{ flexShrink: 1 }}>
+                    {countLine}
+                  </Text>
+                  {canFilter ? (
+                    <View testID="filters-toggle">
+                      <Chip
+                        selected={filtersOpen || activeFilters > 0}
+                        multiple
+                        onPress={() => setFiltersOpen((o) => !o)}
+                        icon={<SlidersHorizontal size={20} color={colors.ink} />}
+                      >
+                        {activeFilters ? `Filters (${activeFilters})` : "Filters"}
+                      </Chip>
+                    </View>
+                  ) : null}
+                </View>
+                {filtersOpen ? (
+                  <Card tone="sand" testID="filters-panel">
+                    <Filters
+                      emergency={emergency}
+                      emergencyOffered={emergencyOffered}
+                      sort={sort}
+                      canSortByDistance={Boolean(point)}
+                      showSort={rows.length > 1}
+                      onChange={apply}
+                    />
+                  </Card>
+                ) : null}
+                {!emergency ? <DayTabs day={day} when={when} onPick={(next) => apply({ day: next, when: undefined })} /> : null}
               </View>
 
               {fallback && placeName ? (
@@ -202,14 +247,14 @@ export default function FindScreen() {
               ) : null}
 
               {rows.length > 0 ? (
-                <View style={{ gap: 12 }}>
+                <View style={{ gap: 28 }}>
                   {rows.map((r) => (
                     <ProCard
                       key={r.business.slug}
                       business={r.business}
                       km={r.km}
                       service={inView[0]?.slug}
-                      href={proHref(r.business.slug, { location, when })}
+                      href={proHref(r.business.slug, { location, when, day })}
                     />
                   ))}
                 </View>
@@ -234,9 +279,63 @@ export default function FindScreen() {
               )}
             </>
           )}
+          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+            <View style={{ paddingTop: 3 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <ShieldCheck size={20} color={colors.success} />
+            </View>
+            <Text color="inkSoft" style={{ flex: 1 }}>
+              {`Every business in ${site.city} is checked by our team before it's listed.`}
+            </Text>
+          </View>
         </>
       )}
     </Screen>
+  );
+}
+
+// Today's date. It only changes at midnight, which a search screen can
+// ignore, so nothing to subscribe to.
+const noSubscribe = () => () => {};
+
+// Any day, Today, Tomorrow and the next two weeks, like Fresha's day row.
+// The day doesn't filter (businesses keep no calendar here): it goes along
+// to the business's page and starts the booking on it.
+function DayTabs({ day, when, onPick }: { day?: string; when: When; onPick: (day: string | undefined) => void }) {
+  const today = useSyncExternalStore(noSubscribe, () => isoDay(new Date()));
+  const days = nextDays(new Date(`${today}T12:00:00`), DAY_TABS);
+  const picked = day ?? (when === "today" ? today : "");
+  const tab = (key: string, label: string, target: string | undefined) => {
+    const on = picked === (target ?? "");
+    return (
+      <Pressable
+        key={key}
+        onPress={() => onPick(target)}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: on }}
+        testID={`day-tab-${key}`}
+        style={{ minHeight: 48, justifyContent: "center", borderBottomWidth: 3, borderBottomColor: on ? colors.ink : colors.transparent }}
+      >
+        <Text weight={on ? "bold" : "normal"} color={on ? "ink" : "inkSoft"}>
+          {label}
+        </Text>
+      </Pressable>
+    );
+  };
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      accessibilityRole="tablist"
+      accessibilityLabel="Day"
+      style={{ marginHorizontal: -16, borderBottomWidth: 1, borderBottomColor: colors.line }}
+      contentContainerStyle={{ paddingHorizontal: 16, gap: 20 }}
+    >
+      {tab("any", "Any day", undefined)}
+      {days.map((d, i) => {
+        const { weekday, day: date } = dayParts(d);
+        return tab(String(i), i === 0 ? "Today" : i === 1 ? "Tomorrow" : `${weekday} ${date}`, d);
+      })}
+    </ScrollView>
   );
 }
 
@@ -253,6 +352,7 @@ function FindSearchBar({
   location,
   emergency,
   when,
+  day,
   sort,
 }: {
   q: string;
@@ -260,9 +360,13 @@ function FindSearchBar({
   location?: LocationValue;
   emergency: boolean;
   when?: When;
+  day?: string;
   sort?: string;
 }) {
   const catalog = useCatalog();
+  const { focused, focusProps } = useFocusRing();
+  // Folded into one line once there's a search, open on a first visit.
+  const [open, setOpen] = useState(!q && !service && !location);
   const [what, setWhat] = useState(() => initialWhat(q, service));
   const [where, setWhere] = useState<LocationValue>(() => location ?? { label: "" });
 
@@ -274,6 +378,7 @@ function FindSearchBar({
     setSynced(paramsKey);
     setWhat(initialWhat(q, service));
     setWhere(location ?? { label: "" });
+    setOpen(!q && !service && !location);
   }
 
   function go(value: ServiceSearchValue = what) {
@@ -283,7 +388,7 @@ function FindSearchBar({
       return;
     }
     if (value.pro) {
-      router.push(proHref(value.pro, { location: next, when: emergency ? "emergency" : when }));
+      router.push(proHref(value.pro, { location: next, when: emergency ? "emergency" : when, day }));
       return;
     }
     showSearch(
@@ -293,13 +398,50 @@ function FindSearchBar({
         location: next,
         emergency,
         when,
+        day,
         sort: sort === "nearest" && !coords(next) ? undefined : sort,
       },
       catalog,
     );
+    setOpen(false);
   }
 
-  return <SearchBar what={what} where={where} onWhatChange={setWhat} onWhereChange={setWhere} onSearch={go} submitOnPick testID="find-search" />;
+  if (open) {
+    return <SearchBar what={what} where={where} onWhatChange={setWhat} onWhereChange={setWhere} onSearch={go} submitOnPick testID="find-search" />;
+  }
+
+  const whenLabel = emergency ? "Emergency" : (whenOptions.find((o) => o.value === (when ?? ""))?.label ?? "Any time");
+  return (
+    <Pressable
+      onPress={() => setOpen(true)}
+      {...focusProps}
+      accessibilityRole="button"
+      accessibilityLabel={`Search: ${service?.name ?? (q || "All services")}, ${location?.label || "anywhere"}, ${whenLabel}`}
+      accessibilityHint="Opens the search to change it"
+      testID="find-search-open"
+      style={({ pressed }) => [
+        {
+          minHeight: 56,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+          paddingHorizontal: 18,
+          borderRadius: radii.full,
+          borderWidth: 1,
+          borderColor: colors.line,
+          backgroundColor: pressed ? colors.sand : colors.white,
+          ...shadows.card,
+        },
+        focusOutline(focused),
+      ]}
+    >
+      <Search size={22} color={colors.ink} strokeWidth={2.5} />
+      <Text numberOfLines={1} style={{ flex: 1 }}>
+        <Text weight="bold">{service?.name ?? (q || "All services")}</Text>
+        <Text color="inkSoft">{` · ${location?.label || "Anywhere"} · ${whenLabel}`}</Text>
+      </Text>
+    </Pressable>
+  );
 }
 
 // The emergency filter and the order, as chips with the one selected look.
@@ -363,8 +505,7 @@ function ServiceRow({ services, selected, onPick }: { services: Service[]; selec
   useEffect(reveal, [selected, width]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <View style={{ gap: 8 }}>
-      <Text weight="bold">Services</Text>
+    <View>
       <ScrollView
         ref={scroller}
         horizontal

@@ -12,7 +12,7 @@ import { Text } from "./text";
 // emergency: white with a red line and a siren, beside the main action
 // ghost: underlined words in the brand colour, for links
 // light, outlineLight: on dark panels (cocoa or brand700)
-export type ButtonVariant = "primary" | "brand" | "secondary" | "danger" | "emergency" | "ghost" | "light" | "outlineLight";
+export type ButtonVariant = "primary" | "brand" | "dark" | "secondary" | "danger" | "emergency" | "ghost" | "light" | "outlineLight";
 
 type Look = { bg: string; pressed: string; text: string; border?: string; pressedBorder?: string; ripple: string; onDark?: boolean; underline?: boolean };
 
@@ -23,7 +23,9 @@ const primary: Look = { bg: colors.brand600, pressed: colors.brand800, text: col
 const looks: Record<ButtonVariant, Look> = {
   primary,
   brand: primary,
-  secondary: { bg: colors.white, pressed: colors.brand50, text: colors.ink, border: colors.lineStrong, pressedBorder: colors.ink, ripple: RIPPLE_DARK },
+  // Black, like Fresha's search button: Search and other neutral main actions.
+  dark: { bg: colors.ink, pressed: colors.black, text: colors.white, ripple: RIPPLE_LIGHT },
+  secondary: { bg: colors.white, pressed: colors.sand, text: colors.ink, border: colors.lineStrong, pressedBorder: colors.ink, ripple: RIPPLE_DARK },
   danger: { bg: colors.danger, pressed: colors.dangerInk, text: colors.white, ripple: RIPPLE_LIGHT },
   emergency: { bg: colors.white, pressed: colors.dangerTint, text: colors.danger, border: colors.danger, ripple: RIPPLE_DARK },
   ghost: { bg: colors.transparent, pressed: colors.brand50, text: colors.brand700, ripple: RIPPLE_DARK, underline: true },

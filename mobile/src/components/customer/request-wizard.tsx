@@ -58,7 +58,7 @@ import { ApiError, api, errorMessage } from "@/lib/api";
 import { isCustomer, useAuth } from "@/lib/auth";
 import { useCatalog } from "@/lib/catalog";
 import { addMyRequest, syncAccountRequests } from "@/lib/my-requests";
-import { findHref, jobHref, readLocation, readWhen } from "@/lib/routes";
+import { findHref, jobHref, readDay, readLocation, readWhen } from "@/lib/routes";
 import { colors, radii, touchTarget } from "@/lib/theme";
 import { addPhotos, MAX_PHOTOS } from "./photos";
 import { loadContact, saveContact, type SavedContact } from "./saved-contact";
@@ -227,8 +227,8 @@ function initialState(params: URLSearchParams, catalog: Catalog) {
     description: q,
     photos: [],
     emergency: when === "emergency" && service?.booking === "callout" && Boolean(service.emergency) && pro.emergency,
-    // "Today" from the search starts on today.
-    day: when === "today" ? isoDay(new Date()) : "",
+    // The day picked on the results, or "Today" from the search, starts there.
+    day: readDay(params) ?? (when === "today" ? isoDay(new Date()) : ""),
     timeWindow: timeWindows[0],
     frequency: "once",
     hours: (listed && hoursFromDuration(listed.duration)) || hourOptions[0],

@@ -8,7 +8,7 @@
 import { proHref as webProHref, prosHref, type ProsQuery, type When } from "@shared/urls";
 import type { Catalog, LocationValue } from "@shared/types";
 
-export { readLocation, readWhen, requestHref, whenOptions, type ProsQuery, type RequestQuery, type When } from "@shared/urls";
+export { readDay, readLocation, readWhen, requestHref, whenOptions, type ProsQuery, type RequestQuery, type When } from "@shared/urls";
 
 // The "Find a pro" tab with a search: q, service, loc/lat/lng, emergency, when, sort.
 export function findHref(query: ProsQuery = {}, catalog?: Catalog) {
@@ -17,7 +17,7 @@ export function findHref(query: ProsQuery = {}, catalog?: Catalog) {
 
 // A business's page, keeping where and when the customer searched for, so
 // booking from it starts with them.
-export const proHref = (slug: string, search: { location?: LocationValue; when?: When } = {}) =>
+export const proHref = (slug: string, search: { location?: LocationValue; when?: When; day?: string } = {}) =>
   webProHref(encodeURIComponent(slug), search);
 // A customer's request (the website's /jobs/[id]).
 export const jobHref = (id: string) => `/jobs/${encodeURIComponent(id)}`;

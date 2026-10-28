@@ -10,13 +10,11 @@ export const emergencyHref = requestHref({ urgency: "emergency" });
 
 export type SiteLink = { href: string; label: string };
 
-// The desktop header, in this order.
-export const mainNav: SiteLink[] = [
-  { href: "/pros", label: "Find a pro" },
+// The Menu's rows, in this order.
+export const menuNav: SiteLink[] = [
+  { href: "/", label: "Home" },
+  { href: "/pros", label: "Find a business" },
   { href: "/#how-it-works", label: "How it works" },
   { href: "/for-pros", label: "For businesses" },
   { href: helpHref, label: "Help" },
 ];
-
-// The phone menu's rows: the same, with "Ask for help" first.
-export const menuNav: SiteLink[] = [{ href: "/request", label: "Ask for help" }, ...mainNav];

@@ -1,72 +1,19 @@
 "use client";
 
-import { Suspense, useEffect, useId, useRef, useState, useSyncExternalStore, type Ref } from "react";
+import { Suspense, useEffect, useId, useRef, useState, type Ref } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight, LogOut, Menu, X } from "lucide-react";
 import { logOut } from "@/app/auth/actions";
 import { useSignedIn } from "./account-link";
-import { mainNav, menuNav, type SiteLink } from "./site-links";
+import { menuNav } from "./site-links";
 import { Button, ButtonLink } from "./ui/button";
 import { SignupChoice } from "./ui/signup-choice";
 
-function isCurrent(link: SiteLink, pathname: string) {
-  if (!link.href.startsWith("/") || link.href.includes("#")) return false;
-  return pathname === link.href || pathname.startsWith(`${link.href}/`);
-}
-
-// The desktop header's links. The current page gets an orange underline once
-// the path is known.
-export function MainNav() {
-  return (
-    <Suspense fallback={<NavLinks pathname="" />}>
-      <CurrentNav />
-    </Suspense>
-  );
-}
-
-function CurrentNav() {
-  return <NavLinks pathname={usePathname()} />;
-}
-
-function NavLinks({ pathname }: { pathname: string }) {
-  return (
-    <nav aria-label="Main" className="ml-2 max-lg:hidden">
-      <ul className="flex items-center gap-1">
-        {mainNav.map((link) => {
-          const current = isCurrent(link, pathname);
-          return (
-            <li key={link.href}>
-              <Link
-                href={link.href}
-                aria-current={current ? "page" : undefined}
-                className={`inline-flex min-h-12 items-center whitespace-nowrap px-3.5 text-lg font-semibold text-ink transition hover:bg-brand-50 ${
-                  current ? "shadow-[inset_0_-3px_0_var(--color-brand-600)]" : "rounded-full"
-                }`}
-              >
-                {link.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  );
-}
-
-// The menu is for phones and tablets; widening the window past 1024px
-// closes it.
-const DESKTOP = "(min-width: 64rem)";
-function onWidthChange(callback: () => void) {
-  const query = window.matchMedia(DESKTOP);
-  query.addEventListener("change", callback);
-  return () => query.removeEventListener("change", callback);
-}
-const isDesktop = () => window.matchMedia(DESKTOP).matches;
-
-// The phone header's "Menu" button and the sheet it opens under the header:
-// big rows, then the two ways to sign up and Log in (or My account and Log
-// out). Escape or "Close" shuts it and puts focus back on the button; the
+// The header's "Menu" button and what it opens, like Fresha's: on phones a
+// sheet under the header, on wide screens a panel at the right. Big rows
+// (Home first), then the two ways to sign up and Log in (or My account and
+// Log out). Escape or "Close" shuts it and puts focus back on the button; the
 // page behind can't be reached while it is open. Its contents are only
 // rendered while it is open, so its links and buttons (Log out) aren't in
 // the page the rest of the time.
@@ -97,7 +44,7 @@ function MenuButton({
       aria-controls={controls || undefined}
       onClick={onClick}
       iconStart={open ? <X aria-hidden /> : <Menu aria-hidden />}
-      className="gap-1.5 whitespace-nowrap pl-3 pr-3.5 max-[429px]:gap-1 max-[429px]:pl-2.5 max-[429px]:pr-3 lg:hidden"
+      className="gap-1.5 whitespace-nowrap pl-3 pr-3.5 max-[429px]:gap-1 max-[429px]:pl-2.5 max-[429px]:pr-3"
       data-testid="menu-button"
     >
       {open ? "Close" : "Menu"}
@@ -108,7 +55,6 @@ function MenuButton({
 function PhoneMenu() {
   const pathname = usePathname();
   const signedIn = useSignedIn();
-  const desktop = useSyncExternalStore(onWidthChange, isDesktop, () => false);
   const id = useId();
   const sheetId = `site-menu${id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const [open, setOpen] = useState(false);
@@ -121,7 +67,7 @@ function PhoneMenu() {
     setOpen(false);
     setOpenPath(pathname);
   }
-  const shown = open && !desktop;
+  const shown = open;
 
   useEffect(() => {
     if (!shown) return;
@@ -136,8 +82,17 @@ function PhoneMenu() {
       setOpen(false);
       buttonRef.current?.focus();
     };
+    // A click outside the panel closes it (on wide screens the page shows
+    // around it).
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (sheetRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
+      setOpen(false);
+    };
     document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
     return () => {
+      document.removeEventListener("pointerdown", onDown);
       for (const el of behind) el?.removeAttribute("inert");
       root.style.overflow = overflow;
       document.removeEventListener("keydown", onKey);
@@ -156,10 +111,10 @@ function PhoneMenu() {
         id={sheetId}
         ref={sheetRef}
         hidden={!shown}
-        className="absolute inset-x-0 top-full h-[calc(100dvh-100%)] overflow-y-auto overscroll-contain border-t border-line bg-canvas lg:hidden"
+        className="absolute inset-x-0 top-full h-[calc(100dvh-100%)] overflow-y-auto overscroll-contain border-t border-line bg-canvas lg:inset-x-auto lg:right-10 lg:top-[calc(100%-0.5rem)] lg:h-auto lg:max-h-[calc(100dvh-6rem)] lg:w-[26rem] lg:rounded-card lg:border lg:shadow-panel"
       >
         {shown && (
-          <nav aria-label="Menu" className="mx-auto max-w-xl px-4 pb-12 pt-4 sm:px-6">
+          <nav aria-label="Menu" className="mx-auto max-w-xl px-4 pb-12 pt-4 sm:px-6 lg:p-4">
             <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-white shadow-card">
               {menuNav.map((link) => (
                 <li key={link.href}>
@@ -195,7 +150,7 @@ function PhoneMenu() {
                 </ButtonLink>
               </div>
             )}
-            <p className="mt-6 text-body-sm text-ink-soft">You don&apos;t need an account to ask for help.</p>
+            <p className="mt-6 text-body-sm text-ink-soft">You don&apos;t need an account to book.</p>
           </nav>
         )}
       </div>

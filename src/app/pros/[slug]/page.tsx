@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight, Briefcase, CalendarCheck, ChevronRight, Languages, MapPin, Route, Siren } from "lucide-react";
 import { getBusiness, getService, listingsOf, type Business, type Service } from "@/lib/data";
 import { formatDate } from "@/lib/jobs";
+import { site } from "@/lib/config";
 import type { Review } from "@/lib/types";
 import { placesWithin } from "@/lib/places";
 import { businessPrice, listingPrice } from "@/lib/prices";
@@ -14,7 +15,7 @@ import { Avatar } from "@/components/avatar";
 import { RatingLine, Stars } from "@/components/rating";
 import { ServiceIcon } from "@/components/service-icon";
 import { VerifiedBadges } from "@/components/verified-badges";
-import { Badge, Card, EmergencyLink, PageContainer, buttonClass, chipClass } from "@/components/ui";
+import { Badge, Card, EmergencyLink, PageContainer, buttonClass } from "@/components/ui";
 import { BookLink } from "./book-link";
 
 const MAX_AREAS = 12;
@@ -95,49 +96,66 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
         </ol>
       </nav>
 
+      <header className="mt-2 flex items-start gap-4">
+        <Avatar name={business.name} color={business.color} logo={business.logo} size="size-16 text-xl max-sm:hidden" />
+        <div className="min-w-0 space-y-2">
+          <h1 className="heading-1 [overflow-wrap:anywhere]">{business.name}</h1>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-soft">
+            {business.rating ? (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="font-bold text-ink">{business.rating.average.toFixed(1)}</span>
+                <Stars value={Math.round(business.rating.average)} />
+                <a href="#pro-reviews" className="link">
+                  ({business.rating.count})
+                </a>
+              </span>
+            ) : (
+              <span>New on {site.name}</span>
+            )}
+            <span aria-hidden>·</span>
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="size-[1.125rem]" aria-hidden />
+              {business.base}
+            </span>
+            <span aria-hidden>·</span>
+            <span>{offered.map((s) => s.pro).join(", ")}</span>
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <VerifiedBadges business={business} />
+            {business.emergency && (
+              <Badge tone="alarm" icon={<Siren aria-hidden />}>
+                Emergency call-outs
+              </Badge>
+            )}
+          </div>
+        </div>
+      </header>
+
       <Gallery business={business} />
 
-      <div className="mt-4 grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
-        <div className="min-w-0 space-y-10">
-          <header className="flex flex-col gap-5 sm:flex-row sm:items-start">
-            <Avatar
-              name={business.name}
-              color={business.color}
-              logo={business.logo}
-              size={`size-24 text-2xl ${business.cover || business.photos.length ? "-mt-14 ring-4 ring-canvas sm:-mt-16" : ""}`}
-            />
-            <div className="min-w-0 space-y-3">
-              <div>
-                <p className="text-body-sm font-bold text-brand-700">{service.pro}</p>
-                <h1 className="heading-1 mt-1 [overflow-wrap:anywhere]">{business.name}</h1>
-              </div>
-              <p className="flex items-start gap-2 text-ink-soft">
-                <MapPin className="mt-1 size-5 shrink-0" aria-hidden />
-                <span>
-                  {business.contactName} · Based in {business.base}
-                </span>
-              </p>
-              <RatingLine rating={business.rating} />
-              <VerifiedBadges business={business} />
-              {business.emergency && (
-                <Badge tone="alarm" icon={<Siren aria-hidden />}>
-                  Emergency call-outs
-                </Badge>
-              )}
-            </div>
-          </header>
-
-          <nav aria-label="On this page" className="-mt-4 flex flex-wrap gap-2">
-            {[
-              ["#pro-services", "Services"],
-              ["#pro-reviews", "Reviews"],
-              ["#pro-about", "About"],
-              ["#pro-areas", "Areas"],
-            ].map(([href, label]) => (
-              <a key={href} href={href} className={chipClass(href === "#pro-services")}>
-                {label}
-              </a>
-            ))}
+      <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
+        <div className="min-w-0 space-y-12">
+          {/* Fresha's tabs: they stay under the header on wide screens. */}
+          <nav aria-label="On this page" className="z-10 border-b border-line bg-white lg:sticky lg:top-20">
+            <ul className="flex gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {[
+                ["#pro-services", "Services"],
+                ["#pro-reviews", "Reviews"],
+                ["#pro-about", "About"],
+                ["#pro-areas", "Areas"],
+              ].map(([href, label], i) => (
+                <li key={href} className="shrink-0">
+                  <a
+                    href={href}
+                    className={`inline-flex min-h-13 items-center text-lg ${
+                      i === 0 ? "font-bold text-ink shadow-[inset_0_-3px_0_var(--color-ink)]" : "text-ink-soft hover:text-ink"
+                    }`}
+                  >
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
           </nav>
 
           <section id="pro-services" aria-labelledby="prices-title" className="scroll-mt-28">
@@ -155,7 +173,7 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
                       {s.name}
                     </h3>
                   )}
-                  <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-white shadow-card">
+                  <ul className="divide-y divide-line overflow-hidden rounded-[20px] border border-line bg-white">
                     {own.map((l) => (
                       <li key={l.id} className="flex items-center gap-4 p-4 sm:p-5" data-testid="profile-service">
                         <div className="min-w-0 flex-1">
@@ -169,7 +187,7 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
                         </BookLink>
                       </li>
                     ))}
-                    <li className="flex items-center gap-4 bg-canvas p-4 sm:p-5">
+                    <li className="flex items-center gap-4 bg-sand/60 p-4 sm:p-5">
                       <div className="min-w-0 flex-1">
                         <p className="text-lg font-bold leading-snug">{own.length ? "Something else" : `${s.name}: tell them what you need`}</p>
                         <p className="text-body-sm text-ink-soft">Describe the job, and agree the price with {firstName}.</p>
@@ -243,8 +261,13 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
           {/* Keeps the main action in reach while scrolling on a phone. */}
           <div className="sticky bottom-0 z-20 -mx-4 flex items-center justify-between gap-3 border-t border-line bg-white/95 px-4 py-3 shadow-panel sm:-mx-6 sm:px-6 lg:hidden">
             <div className="min-w-0">
-              <p className="price text-xl font-extrabold leading-tight">{price.amount}</p>
-              {price.note && <p className="text-badge text-ink-soft">{price.note}</p>}
+              <p className="font-bold leading-tight">
+                {listings.length} {listings.length === 1 ? "service" : "services"} listed
+              </p>
+              <p className="price text-badge text-ink-soft">
+                {price.amount}
+                {price.note && ` ${price.note}`}
+              </p>
             </div>
             <BookLink booking={{ service: service.slug, pro: business.slug }} className="shrink-0" data-testid="profile-cta-bar">
               Book now
@@ -266,21 +289,22 @@ function Gallery({ business }: { business: Business }) {
   const all = [business.cover, ...business.photos].filter((p): p is string => Boolean(p));
   if (!all.length) return null;
   const [first, ...rest] = all;
-  const side = rest.slice(0, 4);
-  const more = rest.slice(4);
+  // Like Fresha: the cover large and two more stacked beside it.
+  const side = rest.slice(0, 2);
+  const more = rest.slice(2);
   return (
-    <section aria-label={`Photos from ${business.name}`} className="mt-4">
+    <section aria-label={`Photos from ${business.name}`} className="mt-6">
       {/* eslint-disable @next/next/no-img-element -- photos come from /photos/<id>, already sized */}
-      <div className={`grid gap-2 overflow-hidden rounded-card ${side.length ? "sm:grid-cols-[3fr_2fr]" : ""}`}>
-        <a href={first} target="_blank" rel="noreferrer" className="block">
-          <img src={first} alt={`Photo 1 from ${business.name}`} className="aspect-[16/9] w-full object-cover sm:aspect-auto sm:h-full sm:max-h-[26rem]" />
+      <div className={`grid gap-2 overflow-hidden rounded-[20px] sm:h-[22rem] lg:h-[26rem] ${side.length ? "sm:grid-cols-[3fr_2fr]" : ""}`}>
+        <a href={first} target="_blank" rel="noreferrer" className="block min-h-0">
+          <img src={first} alt={`Photo 1 from ${business.name}`} className="aspect-[16/9] w-full object-cover sm:aspect-auto sm:h-full" />
         </a>
         {side.length > 0 && (
-          <ul className={`grid gap-2 ${side.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+          <ul className={`grid min-h-0 gap-2 max-sm:grid-cols-2 ${side.length > 1 ? "sm:grid-rows-2" : ""}`}>
             {side.map((src, i) => (
-              <li key={src}>
+              <li key={src} className="min-h-0">
                 <a href={src} target="_blank" rel="noreferrer" className="block h-full">
-                  <img src={src} alt={`Photo ${i + 2} from ${business.name}`} className="aspect-[4/3] size-full object-cover" loading="lazy" />
+                  <img src={src} alt={`Photo ${i + 2} from ${business.name}`} className="aspect-[4/3] size-full object-cover sm:aspect-auto" loading="lazy" />
                 </a>
               </li>
             ))}
@@ -297,7 +321,7 @@ function Gallery({ business }: { business: Business }) {
             {more.map((src, i) => (
               <li key={src}>
                 <a href={src} target="_blank" rel="noreferrer" className="block">
-                  <img src={src} alt={`Photo ${i + 6} from ${business.name}`} className="aspect-square w-full rounded-input object-cover" loading="lazy" />
+                  <img src={src} alt={`Photo ${i + 4} from ${business.name}`} className="aspect-square w-full rounded-input object-cover" loading="lazy" />
                 </a>
               </li>
             ))}
@@ -345,7 +369,9 @@ function BookingCard({ business, service, firstName }: { business: Business; ser
   const price = businessPrice(business);
   return (
     <Card panel padding="lg" className="shadow-panel!">
-      <p className="price text-[2rem] font-extrabold leading-tight">{price.amount}</p>
+      <p className="text-2xl font-extrabold leading-tight [overflow-wrap:anywhere]">{business.name}</p>
+      <RatingLine rating={business.rating} className="mt-1" />
+      <p className="price mt-4 text-xl font-extrabold leading-tight">{price.amount}</p>
       {price.note && <p className="text-ink-soft">{price.note}</p>}
       <BookLink
         booking={{ service: service.slug, pro: business.slug }}
