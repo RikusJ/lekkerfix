@@ -19,6 +19,7 @@ export async function GET(request: NextRequest) {
   if (code && isSupabaseConfigured()) {
     const supabase = await createUserClient();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) console.error(`Couldn't finish signing in: ${error.message}`);
     if (!error) {
       const kind = url.searchParams.get("kind");
       if (kind === "customer" || kind === "business") {
@@ -37,9 +38,18 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(new URL(next, url.origin));
     }
   }
+  // Supabase or Google said no (?error_description=), for example a
+  // sign-in that was cancelled or a database error making the login.
+  const reason = url.searchParams.get("error_description");
+  if (reason) console.error(`Sign-in came back with an error: ${reason}`);
+  const login = new URL("/login", url.origin);
+  if (url.searchParams.get("via") === "google") {
+    login.searchParams.set("notice", "google-failed");
+    if (reason) login.searchParams.set("reason", reason.slice(0, 200));
+    return NextResponse.redirect(login);
+  }
   // An expired link, or one opened in a different browser. Email links
   // still confirm the address, so logging in usually works.
-  const login = new URL("/login", url.origin);
   login.searchParams.set("notice", next === "/account/password" ? "reset-expired" : "link");
   return NextResponse.redirect(login);
 }
