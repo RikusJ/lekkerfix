@@ -19,6 +19,7 @@ const notices: Record<string, { text: string; tone: NoticeTone }> = {
   "reset-expired": { text: "That password link has expired. Ask for a new one below.", tone: "peach" },
   confirmed: { text: "Your email is confirmed. Log in to continue.", tone: "leaf" },
   google: { text: "We couldn't open Google just now. Try again, or log in with your email.", tone: "peach" },
+  "google-failed": { text: "Signing in with Google didn't finish. Try again, or log in with your email.", tone: "peach" },
 };
 
 // One log in for everyone. Where it lands depends on the account (homeFor):
@@ -50,7 +51,10 @@ async function Login({ searchParams }: { searchParams: PageProps<"/login">["sear
   const next = typeof params.next === "string" ? params.next : undefined;
   const account = await getAccount();
   if (account) redirect(safeNext(next, homeFor(account)));
-  const notice = typeof params.notice === "string" ? notices[params.notice] : undefined;
+  const found = typeof params.notice === "string" ? notices[params.notice] : undefined;
+  // What Supabase or Google said, to help put a Google sign-in right.
+  const reason = params.notice === "google-failed" && typeof params.reason === "string" ? params.reason.slice(0, 200) : "";
+  const notice = found && reason ? { ...found, text: `${found.text} (${reason})` } : found;
   return (
     <>
       {!isSupabaseConfigured() && <SetupNotice className="mb-5" />}

@@ -27,10 +27,13 @@ const NOT_SET_UP = "Accounts aren't switched on yet: Supabase still needs to be 
 const CHECK_FIELDS = "Please check the highlighted fields.";
 
 // Where links in sign-up and password emails come back to.
-async function origin() {
+async function requestOrigin() {
   const h = await headers();
-  const fromRequest = h.get("origin") ?? (h.get("host") ? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}` : null);
-  return process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || fromRequest || "http://localhost:3000";
+  return h.get("origin") ?? (h.get("host") ? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}` : null);
+}
+
+async function origin() {
+  return process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || (await requestOrigin()) || "http://localhost:3000";
 }
 
 function password(form: FormData) {
@@ -192,11 +195,17 @@ export async function signInWithGoogle(form: FormData) {
   const kind = text(form, "kind", 10);
   const back = new URLSearchParams({ next: safeNext(form.get("next"), "/dashboard") });
   if (isAccountKind(kind)) back.set("kind", kind);
+  back.set("via", "google");
   const supabase = await createUserClient();
+  // Google comes back to the address this browser is on, not
+  // NEXT_PUBLIC_SITE_URL: the one-time code only works with a cookie set
+  // here, so coming back to another address (localhost and 127.0.0.1, or
+  // a Vercel address and the real domain) would fail.
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: `${await origin()}/auth/callback?${back}`, queryParams: { prompt: "select_account" } },
+    options: { redirectTo: `${(await requestOrigin()) ?? (await origin())}/auth/callback?${back}`, queryParams: { prompt: "select_account" } },
   });
+  if (error) console.error(`Couldn't start Google sign-in: ${error.message}`);
   if (error || !data.url) redirect("/login?notice=google");
   redirect(data.url);
 }
