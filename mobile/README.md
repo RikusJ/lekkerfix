@@ -1,6 +1,6 @@
 # LekkerFix for Android
 
-The LekkerFix app for customers and businesses, built with [Expo](https://expo.dev) (React Native). Customers find pros, ask for help, choose a business by its prices, photos and reviews, and talk to it directly; businesses log in to accept or turn down requests, message customers, and manage their services, photos and profile. The admin area stays on the website.
+The LekkerFix app for customers and businesses, built with [Expo](https://expo.dev) (React Native). Customers search for what they need, where and when, compare businesses by their prices, photos and reviews, book one for a day, and talk to it directly; businesses log in to accept or turn down requests, message customers, and manage their services, photos and profile. The admin area stays on the website.
 
 The app has no database of its own. It talks to the website's JSON API (`/api/v1`, described in `../src/lib/api/contract.ts`) and signs businesses in with the same Supabase project. Customers don't need an account, as on the website: the app remembers the requests made on the phone.
 
@@ -94,7 +94,7 @@ The `development` profile is for a custom development build, only needed if the 
 - `app/`: the screens. Each file is a screen, and its path is its link ([Expo Router](https://docs.expo.dev/router/introduction/)).
   - `_layout.tsx`: providers, the setup screen and the stack every screen opens in.
   - `(tabs)/`: the tabs: Home (`index`), Find a pro (`find`), My requests (`requests`) and the business tab (`business`, "For pros" until a business logs in, then "My business").
-  - `pros/[slug].tsx`, `request.tsx`, `jobs/[id].tsx`: a pro's profile (photos and reviews), the request form (service and suburb, choose a business, then the details) and a customer's request (messages, review, complaint).
+  - `pros/[slug].tsx`, `request.tsx`, `jobs/[id].tsx`: a pro's profile (photos and reviews), booking a business (the service, the day and time of day, then the details to confirm) and a customer's request (messages, review, complaint).
   - `welcome.tsx`, `auth-callback.tsx`: choosing customer or business after a first Google sign-in, and where Google comes back to.
   - `business/`: log in, sign up, forgot password, a lead (`leads/[id]`: accept, turn down, messages), photos, services (`services/index`, `services/[id]` where the id is `new` or a service's id), the business profile and the account.
 - `src/lib/`: everything that isn't a screen.

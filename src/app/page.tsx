@@ -28,16 +28,16 @@ import { HomeSignup } from "./home-signup";
 
 const steps = [
   {
-    title: "Tell us what you need",
-    text: "Search for anything, from a leaking tap to a weekly clean, and add your suburb.",
+    title: "Search",
+    text: "Say what you need, from a leaking tap to a weekly clean, with your suburb and when.",
   },
   {
-    title: "Choose your business",
-    text: "Compare checked local businesses by their prices, photos and reviews. Choose one and send them the details.",
+    title: "Choose a business",
+    text: "Compare checked local businesses by their prices, photos and reviews, and pick a service from their menu.",
   },
   {
-    title: "Talk directly, and get it done",
-    text: "They accept with a day and time. Call, WhatsApp or message them, and pay them directly once the work is done.",
+    title: "Book a day",
+    text: "Choose the day and time of day that suits you. They confirm the time, and you pay them directly once it's done.",
   },
 ];
 
@@ -83,8 +83,8 @@ export default async function Home() {
             </Card>
           ))}
         </ol>
-        <ButtonLink href="/request" size="lg" icon={<ArrowRight aria-hidden />} className="mt-8">
-          Ask for help
+        <ButtonLink href="/pros" size="lg" icon={<ArrowRight aria-hidden />} className="mt-8">
+          Find a business
         </ButtonLink>
       </Section>
 
@@ -97,8 +97,8 @@ export default async function Home() {
             title="Book at a set price"
             intro="Pick a service at its listed price, and the business confirms a time."
             action={
-              <ButtonLink href="/request" variant="tertiary">
-                Something else? Ask for help
+              <ButtonLink href="/pros" variant="tertiary">
+                See all businesses
               </ButtonLink>
             }
           />
@@ -233,7 +233,7 @@ function Hero() {
           </h1>
           <p className="lead mt-4 max-w-[34em] text-ink-soft">
             Plumbers, electricians, domestic workers, gardeners and more in {site.city}. Tell us what you need and choose
-            who does it. Asking is free.
+            who does it. Booking is free.
           </p>
           <HeroSearch className="mt-7" />
           <div className="mt-5 flex flex-col items-start gap-1">

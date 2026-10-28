@@ -1,24 +1,27 @@
 // The home screen. From the top: who you are (the sign-up choice, or a slim
 // bar once logged in), the one main action, "What do you need help with?"
-// with Ask for help and Emergency, then popular services (every service a
+// with what, where and when, then popular services (every service a
 // tap away), a few services to book at a set price, how it works, the
 // checks every business passes and the newest businesses. Only real
 // LekkerFix data: sections with nothing in them are left out.
 import { useEffect, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
-import { CircleCheck } from "lucide-react-native";
+import { CircleCheck, Search } from "lucide-react-native";
 import { site } from "@shared/config";
 import { businessesFor, businessOf, getService, groups, servicesInGroup } from "@shared/data";
 import { listingPrice } from "@shared/prices";
-import type { Catalog, Listing, Service } from "@shared/types";
+import type { Catalog, Listing, LocationValue, Service } from "@shared/types";
 import { AccountChoice } from "@/components/customer/account-choice";
 import { ProCard } from "@/components/customer/pro-card";
+import { locationToSend } from "@/components/customer/search-bar";
 import { NotSetUpNotice, ServiceTiles, topServices, useCatalogGate, usePullToRefresh } from "@/components/customer/parts";
 import {
   Button,
   Card,
+  Chips,
   Heading,
+  LocationField,
   Notice,
   Screen,
   ServiceDisc,
@@ -29,7 +32,7 @@ import {
 } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useCatalog, useCatalogState } from "@/lib/catalog";
-import { businessHref, findHref, param, proHref, requestHref } from "@/lib/routes";
+import { businessHref, findHref, param, proHref, requestHref, whenOptions, type When } from "@/lib/routes";
 import { colors, radii } from "@/lib/theme";
 
 const BOOKABLE_ROWS = 4;
@@ -41,9 +44,9 @@ const notices: Record<string, string> = {
 };
 
 const steps = [
-  { title: "Tell us what you need", text: "And your suburb. That's all to start." },
-  { title: "Choose your business", text: "Compare checked local businesses by their prices, photos and reviews. Then send them the details." },
-  { title: "Talk directly, and get it done", text: "They accept with a day and time. Call, WhatsApp or message them, and pay them directly." },
+  { title: "Search", text: "Say what you need, with your suburb and when." },
+  { title: "Choose a business", text: "Compare checked local businesses by their prices, photos and reviews, and pick a service." },
+  { title: "Book a day", text: "Choose the day and time of day. They confirm the time, and you pay them directly once it's done." },
 ];
 
 const checks = [
@@ -184,52 +187,64 @@ export default function HomeScreen() {
   );
 }
 
-// The main action: what they need, then Ask for help (the request form) or
-// Emergency (the emergency form).
+// The main action, like Fresha's search: what they need, where and when,
+// then Search (the businesses that do it there) or Emergency (businesses
+// that come out now).
 function AskCard() {
+  const catalog = useCatalog();
   const [what, setWhat] = useState<ServiceSearchValue>({ q: "" });
+  const [where, setWhere] = useState<LocationValue>({ label: "" });
+  const [when, setWhen] = useState<When>("");
   // Side by side, "Emergency" wraps on narrow phones (360dp), so the two
-  // buttons stack there and with large text, Ask for help first.
+  // buttons stack there and with large text, Search first.
   const large = useLargeText();
   const { width } = useWindowDimensions();
   const stack = large || width < 380;
 
-  function ask(value: ServiceSearchValue = what) {
+  function search(value: ServiceSearchValue = what, soon: When = when) {
+    const location = locationToSend(where);
     if (value.listing) {
-      router.push(requestHref({ service: value.service, listing: value.listing, pro: value.pro }));
+      router.push(requestHref({ service: value.service, listing: value.listing, pro: value.pro, location, urgency: soon || undefined }));
       return;
     }
     if (value.pro) {
-      router.push(proHref(value.pro));
+      router.push(proHref(value.pro, { location, when: soon }));
       return;
     }
-    const q = value.q.trim();
-    router.push(requestHref({ service: value.service, q: q || undefined }));
+    router.push(findHref({ service: value.service, q: value.q.trim() || undefined, location, when: soon }, catalog));
   }
 
   function change(value: ServiceSearchValue) {
     setWhat(value);
-    // Picking a business opens their profile.
-    if (value.pro && !value.listing) ask(value);
+    // Picking a business opens their page.
+    if (value.pro && !value.listing) search(value);
   }
 
   return (
-    <Card panel style={{ gap: 12 }} testID="home-ask-card">
+    <Card panel accessibilityRole="search" style={{ gap: 16 }} testID="home-ask-card">
       <Text size="2xl" weight="bold" tracking="tight" accessibilityRole="header">
         What do you need help with?
       </Text>
-      <ServiceSearchField hideLabel label="What do you need help with?" value={what} onChange={change} onSubmit={ask} testID="home-search-what" />
+      <ServiceSearchField label="What do you need?" value={what} onChange={change} onSubmit={search} testID="home-search-what" />
+      <LocationField label="Where?" value={where} onChange={setWhere} onSubmit={() => search()} testID="home-search-where" />
+      <Chips
+        label="When?"
+        options={whenOptions.map((o) => ({ value: o.value, label: o.label }))}
+        value={when}
+        onChange={(value) => setWhen(value ?? "")}
+        required
+      />
       <View style={{ flexDirection: stack ? "column" : "row", gap: 10 }}>
-        <Button size="lg" fullWidth style={stack ? undefined : { flex: 1.25 }} onPress={() => ask()} testID="home-ask">
-          Ask for help
+        <Button size="lg" icon={Search} fullWidth style={stack ? undefined : { flex: 1.25 }} onPress={() => search()} testID="home-ask">
+          Search
         </Button>
         <Button
           size="lg"
           variant="emergency"
           fullWidth
           style={stack ? undefined : { flex: 1 }}
-          onPress={() => router.push(requestHref({ urgency: "emergency" }))}
-          accessibilityHint="Asks businesses nearby for urgent help"
+          onPress={() => search(what, "emergency")}
+          accessibilityHint="Shows businesses nearby that come out for emergencies"
           testID="emergency"
         >
           Emergency

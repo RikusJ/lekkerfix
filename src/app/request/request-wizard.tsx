@@ -2,68 +2,55 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Camera, Check, ChevronRight, CircleAlert, Info, Send, Siren, X } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, ArrowRight, Camera, Check, CircleAlert, Send, Siren, X } from "lucide-react";
 import type { RequestInput } from "@/lib/api/contract";
+import { businessOf, getBusiness, getListing, getService, offers, pricesFor, type Business, type Catalog, type Listing, type Service } from "@/lib/data";
 import {
-  businessOf,
-  getBusiness,
-  getListing,
-  getService,
-  groups,
-  offers,
-  pricesFor,
-  proNoun,
-  servicesInGroup,
-  type Business,
-  type Catalog,
-  type Listing,
-  type Service,
-} from "@/lib/data";
-import {
+  dayParts,
+  formatDay,
   frequencyOptions,
   hoursFromDuration,
   hoursText,
   isoDay,
-  timeframeOptions,
+  nextDays,
+  preferredDayText,
   timeWindows,
-  urgencyOptions,
+  urgencyForDay,
   visitHourOptions,
 } from "@/lib/jobs";
-import { formatMoney, site } from "@/lib/config";
-import { normalize } from "@/lib/fuzzy";
-import { getPlace, locationFromText, placeAt, resolvePlace } from "@/lib/places";
+import { formatMoney } from "@/lib/config";
+import { getPlace, locationFromText } from "@/lib/places";
 import { listingPrice } from "@/lib/prices";
-import { matchServices } from "@/lib/search";
-import { readLocation } from "@/lib/urls";
-import type { CustomerPrefill, LocationValue, Urgency, VisitFrequency } from "@/lib/types";
+import { prosHref, readLocation, readWhen } from "@/lib/urls";
+import type { CustomerPrefill, LocationValue, VisitFrequency } from "@/lib/types";
 import { useCatalog } from "@/components/catalog-provider";
-import { focusQuietly } from "@/components/combobox";
+import { Avatar } from "@/components/avatar";
 import { Field, FormMessage } from "@/components/form";
-import { ServiceIcon, ServiceIconDisc } from "@/components/service-icon";
-import { ServiceSearch, type ServiceSearchValue } from "@/components/service-search";
-import { BusinessChoice, type ChosenBusiness } from "@/components/business-choice";
 import { LocationInput } from "@/components/location-input";
-import { Button, Chip, Notice, TrustLine } from "@/components/ui";
+import { RatingLine } from "@/components/rating";
+import { ServiceIcon } from "@/components/service-icon";
+import { Button, Chip, Notice } from "@/components/ui";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import { submitRequest } from "./actions";
 
-// Three short steps: what and where, the business, then the details that
-// go to it.
-const steps = ["What and where", "Choose", "Your details"] as const;
-const CHOOSE = 1;
-const DETAILS = 2;
+// Booking a business, like Fresha: the service, then the day and time,
+// then a few details to confirm. The search before it (/pros) picks the
+// business; without one, this page sends you there.
+const steps = ["Service", "Time", "Confirm"] as const;
+const [SERVICE, TIME, CONFIRM] = [0, 1, 2];
 
 type Draft = {
   service: string;
+  listingId?: string; // the business's listing being booked
+  custom: boolean; // "Something else": no listing, described instead
   problem: string;
-  listingId?: string; // a business's listing being booked
   description: string;
   photos: string[];
-  urgency: Urgency;
+  emergency: boolean;
+  day: string; // the day chosen, or the first visit
   timeWindow: string;
   frequency: VisitFrequency;
-  date: string;
   hours: number;
   location: LocationValue;
   address: string;
@@ -71,25 +58,23 @@ type Draft = {
   name: string;
   phone: string;
   email: string;
-  preferredPro?: string; // the chosen business's slug
 };
 
 // What a step can be missing, and the id of the box to fix it in. The
 // order is the order on screen, so focus goes to the first problem.
 const fieldIds = {
-  service: "request-what",
-  where: "request-where",
+  service: "request-service",
+  day: "request-day",
   details: "request-details",
-  date: "request-date",
+  where: "request-where",
   address: "request-address",
   name: "request-name",
   phone: "request-phone",
   email: "request-email",
-  business: "request-choose",
 } as const;
 type Problems = Partial<Record<keyof typeof fieldIds, string>>;
 
-// What the "Tell the pro more" box asks for, per service where it helps.
+// What the "What's wrong?" box asks for, per service where it helps.
 const detailHints: Record<string, string> = {
   "domestic-workers": "How many bedrooms and bathrooms, what to focus on, pets, and whether you need laundry or ironing.",
   "deep-cleaning": "Size of the home, which rooms, and whether it's empty or furnished.",
@@ -103,10 +88,6 @@ const detailHints: Record<string, string> = {
   "pet-care": "What pets you have, their temperament, and whether they need walks, feeding or grooming.",
   "odd-jobs": "What needs doing, roughly how long it might take, and anything to bring, buy or collect.",
 };
-
-// Where free text goes when it matches no service: odd-job pros take on
-// anything, so every need can still be posted.
-const CATCH_ALL = "odd-jobs";
 
 const bookingHints = {
   callout: "When did it start? Where is it? Anything you've already tried?",
@@ -128,118 +109,105 @@ const photoHints = {
   quote: "Photos help them understand the job, sometimes without a site visit.",
 };
 
-function urgencyChoices(service: Service | undefined) {
-  if (service?.booking === "quote") return timeframeOptions;
-  return urgencyOptions.filter((u) => u.value !== "emergency" || !service || service.emergency);
-}
+// The parts of the day to choose from, from the shared list.
+const slots = timeWindows.map((w) => {
+  const [label, hours] = w.split(" (");
+  return { value: w, label, hours: hours?.replace(")", "").replace(" to ", " – ") ?? "" };
+});
 
-function fitUrgency(service: Service | undefined, wanted: string | null | undefined): Urgency {
-  const match = urgencyChoices(service).find((u) => u.value === wanted);
-  if (match) return match.value;
-  if (service?.booking === "quote") return wanted === "emergency" || wanted === "today" ? "asap" : "week";
-  return "today";
-}
-
-// True when the text only names the service ("plumber", "maid"), so it says
-// nothing worth copying into the details.
-function namesService(text: string, service: Service) {
-  const t = normalize(text);
-  return [service.name, service.pro, ...service.keywords].some((w) => normalize(w) === t);
-}
-
-function bestMatchNote(q: string, service: Service) {
-  return `Best match for “${q}”: ${service.name}. Not right? Pick another service below.`;
-}
-
-function catchAllNote(q: string) {
-  return `“${q}” isn't one of our listed services, so you can choose from pros who take on odd jobs. Prefer a specific service? Pick one below.`;
-}
-
-// The chosen business's own listings for a service, to book one of them.
-function listingsFor(catalog: Catalog, service: Service, business: Business) {
-  return catalog.listings.filter((l) => l.service === service.slug && l.businessId === business.id);
-}
-
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-// "2026-10-23" -> "Friday 23 October", so the date reads the same whatever
-// order the browser's date box uses.
-function dayInWords(isoDate: string) {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  if (!y || !m || !d) return "";
-  const date = new Date(y, m - 1, d);
-  return `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
-}
-
-// A signed-in customer's saved details fill in the form, but never over
-// what the link asked for. They stay editable (a request for a parent, say).
+// The business being booked, and what the link already chose.
 function initialState(params: URLSearchParams, catalog: Catalog, customer: CustomerPrefill | null) {
-  const q = params.get("q")?.trim() ?? "";
   const listed = getListing(catalog, params.get("listing"));
   const pro = (listed && businessOf(catalog, listed)) ?? getBusiness(catalog, params.get("pro"));
-  // "trade" is the older name for "service", still in old links.
-  const fromUrl =
-    getService(catalog, params.get("service") ?? params.get("trade")) ??
-    getService(catalog, listed?.service) ??
-    getService(catalog, pro?.service);
-  const matched = !fromUrl && q ? matchServices(catalog, q)[0]?.service : undefined;
-  const guessed = !fromUrl && q ? (matched ?? getService(catalog, CATCH_ALL)) : undefined;
-  const service = fromUrl ?? guessed;
-  const fixed = listed && listed.service === service?.slug ? listed : undefined;
+  const asked = getService(catalog, params.get("service") ?? params.get("trade"));
+  const location = readLocation(params);
+  const when = readWhen(params) || (params.get("urgency") === "emergency" ? "emergency" : params.get("urgency") === "today" ? "today" : "");
+  if (!pro) {
+    const q = params.get("q")?.trim() || undefined;
+    return { redirect: prosHref({ service: asked?.slug, q, location, when }, catalog) };
+  }
+  const service =
+    (listed && getService(catalog, listed.service)) ??
+    (asked && offers(pro, asked.slug) ? asked : undefined) ??
+    getService(catalog, pro.service) ??
+    getService(catalog, pro.services[0]);
   const hourOptions = visitHourOptions(service);
-
-  let note: string | null = null;
-  if (guessed) note = matched ? bestMatchNote(q, guessed) : catchAllNote(q);
-
   const draft: Draft = {
     service: service?.slug ?? "",
+    listingId: listed?.id,
+    custom: false,
     problem: "",
-    listingId: fixed?.id,
-    description: q && !(service && namesService(q, service)) ? q : "",
+    description: params.get("q")?.trim() ?? "",
     photos: [],
-    urgency: fitUrgency(service, params.get("urgency")),
-    timeWindow: timeWindows[1],
+    emergency: when === "emergency" && service?.booking === "callout" && Boolean(service.emergency) && pro.emergency,
+    day: "",
+    timeWindow: timeWindows[0],
     frequency: "once",
-    date: "",
-    hours: (fixed && hoursFromDuration(fixed.duration)) || hourOptions[0],
-    location: readLocation(params) ?? (customer?.location.label ? customer.location : { label: "" }),
+    hours: (listed && hoursFromDuration(listed.duration)) || hourOptions[0],
+    location: location ?? (customer?.location.label ? customer.location : { label: "" }),
     address: customer?.address ?? "",
     accessNotes: "",
     name: customer?.name ?? "",
     phone: customer?.phone ?? "",
     email: "",
-    preferredPro: pro && service && offers(pro, service.slug) ? pro.slug : undefined,
   };
-  const search: ServiceSearchValue = service && q ? { q, service: service.slug } : { q };
-  // A link that already says the service and where goes straight to the
-  // businesses.
-  return { draft, note, search, step: fromUrl && draft.location.label.trim() ? 1 : 0 };
+  return { pro, draft, today: when === "today", step: listed ? TIME : SERVICE };
 }
 
 const noSubscribe = () => () => {};
 
-// The request form. `customer` is a signed-in customer's saved details
-// (null for everyone else, who sends the request as a guest).
+// The booking form. `customer` is a signed-in customer's saved details
+// (null for everyone else, who books as a guest).
 export function RequestWizard({ customer = null }: { customer?: CustomerPrefill | null }) {
   const params = useSearchParams();
+  const catalog = useCatalog();
+  const router = useRouter();
+  const [init] = useState(() => initialState(params, catalog, customer));
+
+  // No business chosen yet: find one first.
+  useEffect(() => {
+    if ("redirect" in init && init.redirect) router.replace(init.redirect);
+  }, [init, router]);
+  if (!("pro" in init) || !init.pro) {
+    return (
+      <p className="text-ink-soft" role="status">
+        Finding businesses for you...
+      </p>
+    );
+  }
+  return <Booking business={init.pro} init={init} customer={customer} />;
+}
+
+function Booking({
+  business,
+  init,
+  customer,
+}: {
+  business: Business;
+  init: { draft: Draft; today: boolean; step: number };
+  customer: CustomerPrefill | null;
+}) {
   const catalog = useCatalog();
   const cardRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const submitErrorRef = useRef<HTMLDivElement>(null);
   const stepChanged = useRef(false);
-  const [init] = useState(() => initialState(params, catalog, customer));
   const [step, setStep] = useState(init.step);
   const [draft, setDraft] = useState(init.draft);
-  const [search, setSearch] = useState(init.search);
-  const [searchNote, setSearchNote] = useState(init.note);
   const [problems, setProblems] = useState<Problems>({});
   const [submitting, startSubmit] = useTransition();
   const [submitError, setSubmitError] = useState<string | null>(null);
-  // Today's date for the date picker, read in the browser only, and the
-  // last day a visit can be booked for (a year ahead).
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  // Today's date, read in the browser only.
   const today = useSyncExternalStore(noSubscribe, () => isoDay(new Date()), () => "");
-  const lastDay = useSyncExternalStore(noSubscribe, () => isoDay(new Date(Date.now() + 365 * 86_400_000)), () => "");
+  const days = today ? nextDays(new Date()) : [];
+
+  // "Today" from the search starts on today.
+  const [askedToday, setAskedToday] = useState(init.today);
+  if (askedToday && today) {
+    setAskedToday(false);
+    setDraft((d) => (d.day ? d : { ...d, day: today }));
+  }
 
   // A new step says so: its heading takes focus and the form scrolls back
   // to its top. Not on the first render.
@@ -256,56 +224,32 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     setDraft((d) => ({ ...d, ...patch }));
     if (fixes && problems[fixes]) setProblems((p) => ({ ...p, [fixes]: undefined }));
   };
+
+  const offered = business.services.map((slug) => getService(catalog, slug)).filter((s): s is Service => Boolean(s));
   const service = getService(catalog, draft.service);
   const booking = service?.booking ?? "callout";
-  // The listing being booked, if any. "fixed" when it has a set price.
   const listing = getListing(catalog, draft.listingId);
-  const fixed = listing && listing.priceType !== "quote" ? listing : undefined;
-  const emergency = draft.urgency === "emergency" && booking === "callout" && (!service || service.emergency);
-  const preferredPro = getBusiness(catalog, draft.preferredPro);
-  const plural = proNoun(service, true);
-  // The price shown with the chosen business: the listing booked, or its
-  // first price for this service.
-  const chosenPrice = listing ?? (preferredPro && service ? pricesFor(catalog, preferredPro, service.slug)[0] : undefined);
-
+  const canEmergency = booking === "callout" && Boolean(service?.emergency) && business.emergency;
+  const emergency = draft.emergency && canEmergency;
+  const firstName = business.contactName.split(" ")[0] || business.name;
   const label = draft.location.label.trim();
-  const { lat, lng } = draft.location;
-  const point = lat !== undefined && lng !== undefined ? { lat, lng } : undefined;
-  const hasCoords = Boolean(point);
-  const typedPlace = point ? undefined : resolvePlace(label);
-  // The suburb pros are matched on: the one typed, or the nearest to a
-  // picked address or the person's current location.
-  const placeName = point ? placeAt(label, point).name : typedPlace?.name;
-  // Where businesses' distances are measured from.
-  const where = point ?? (typedPlace ? { lat: typedPlace.lat, lng: typedPlace.lng } : undefined);
 
-  // What stops a step from going on, in words to show under the field.
   function check(at: number): Problems {
     const found: Problems = {};
-    if (at === 0) {
-      if (!service && !search.q.trim()) found.service = "Type what you need, or choose a service from the list below.";
-      if (!label) found.where = "Add your suburb, for example Rondebosch.";
+    if (at === SERVICE && !listing && !draft.custom) found.service = "Choose a service, or Something else.";
+    if (at === TIME && !emergency) {
+      if (!draft.day) found.day = booking === "visit" ? "Choose the day you'd like them to come." : "Choose a day that suits you.";
+      else if (today && draft.day < today) found.day = "Pick a day from today onwards.";
     }
-    if (at === CHOOSE && !(preferredPro && service && offers(preferredPro, service.slug))) {
-      found.business = `Choose the ${service ? proNoun(service) : "business"} to send your request to.`;
-    }
-    if (at === DETAILS) {
+    if (at === CONFIRM) {
       if (!listing && !draft.problem && draft.description.trim().length < 3) {
-        found.details = draft.description.trim()
-          ? "Tell us a little more, in a few words."
-          : booking === "callout"
-            ? "Pick the closest problem above, or tell us in a few words what's wrong."
-            : "Pick one of the options above, or tell us in a few words what you need.";
+        found.details = draft.description.trim() ? "Tell us a little more, in a few words." : "Pick the closest, or tell us in a few words what you need.";
       }
-      if (booking === "visit") {
-        if (!draft.date) found.date = "Choose the day you'd like them to come.";
-        else if (today && draft.date < today) found.date = "Pick a date from today onwards.";
-        else if (lastDay && draft.date > lastDay) found.date = "Pick a date within the next year.";
-      }
-      if (!draft.address.trim()) found.address = "Add your street address. Only the business you choose sees it.";
+      if (!label) found.where = "Add your suburb, for example Rondebosch.";
+      if (!draft.address.trim()) found.address = `Add your street address. Only ${business.name} sees it.`;
       if (!draft.name.trim()) found.name = "Add your name.";
       const digits = draft.phone.replace(/\D/g, "").length;
-      if (!digits) found.phone = "Add your mobile number, like 082 123 4567, so the business can call you.";
+      if (!digits) found.phone = `Add your mobile number, like 082 123 4567, so ${firstName} can call you.`;
       else if (digits < 9) found.phone = "Add the whole number, like 082 123 4567.";
       const email = draft.email.trim();
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) found.email = "Check your email address, or leave it empty.";
@@ -321,95 +265,8 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     if (!first) return false;
     const box = document.getElementById(fieldIds[first]);
     box?.scrollIntoView({ block: "center" });
-    // Quietly: the suburb and search boxes' suggestions would cover the
-    // message under them.
-    focusQuietly(box, { preventScroll: true });
+    box?.focus({ preventScroll: true });
     return true;
-  }
-
-  function chooseService(s: Service, pick: { listingId?: string; problem?: string; preferredPro?: string } = {}) {
-    setProblems((p) => ({ ...p, service: undefined }));
-    setDraft((d) => {
-      const same = d.service === s.slug;
-      const keepListing = pick.problem === undefined && same ? d.listingId : undefined;
-      const picked = getListing(catalog, pick.listingId ?? keepListing);
-      const chosen = picked?.service === s.slug ? picked : undefined;
-      const hourOptions = visitHourOptions(s);
-      // A listing belongs to one business, so booking it asks them.
-      const pro = (chosen && businessOf(catalog, chosen)) ?? getBusiness(catalog, pick.preferredPro ?? d.preferredPro);
-      return {
-        ...d,
-        service: s.slug,
-        listingId: chosen?.id,
-        problem: chosen ? "" : (pick.problem ?? (same ? d.problem : "")),
-        urgency: fitUrgency(s, d.urgency),
-        hours: chosen
-          ? (hoursFromDuration(chosen.duration) ?? hourOptions[0])
-          : same && hourOptions.includes(d.hours)
-            ? d.hours
-            : hourOptions[0],
-        preferredPro: pro && offers(pro, s.slug) ? pro.slug : undefined,
-      };
-    });
-  }
-
-  // A business (and maybe one of its prices) from the Choose step, which
-  // then goes straight on to the details.
-  function chooseBusiness(choice: ChosenBusiness) {
-    if (!service) return;
-    const picked = getListing(catalog, choice.listingId);
-    const own = picked && businessOf(catalog, picked)?.slug === choice.slug ? picked : undefined;
-    // Keep a listing booked earlier when it is this business's own.
-    const kept = !own && listing && businessOf(catalog, listing)?.slug === choice.slug ? listing : undefined;
-    const booked = own ?? kept;
-    setDraft((d) => ({
-      ...d,
-      preferredPro: choice.slug,
-      listingId: booked?.id,
-      problem: booked ? "" : d.problem,
-      hours: (booked && hoursFromDuration(booked.duration)) || d.hours,
-    }));
-    goTo(DETAILS);
-  }
-
-  function changeSearch(value: ServiceSearchValue) {
-    setSearch(value);
-    setSearchNote(null);
-    if (problems.service) setProblems((p) => ({ ...p, service: undefined }));
-    const s = getService(catalog, value.service);
-    if (!s) return;
-    const problem = s.problems.includes(value.q) ? value.q : undefined;
-    chooseService(s, { listingId: value.listing, problem, preferredPro: value.pro });
-  }
-
-  // Free text: pick the closest service, or odd jobs when nothing fits, and
-  // keep their words for the details.
-  function matchTyped(value: ServiceSearchValue) {
-    const q = value.q.trim();
-    if (!q) return undefined;
-    const matched = matchServices(catalog, q)[0]?.service;
-    const best = matched ?? getService(catalog, CATCH_ALL);
-    if (!best) return undefined;
-    chooseService(best);
-    if (!draft.description.trim() && !namesService(q, best)) update({ description: q });
-    setSearch({ q: value.q, service: best.slug });
-    setSearchNote(matched ? bestMatchNote(q, best) : catchAllNote(q));
-    return best;
-  }
-
-  // Enter in the search box, or a pick from its list: on to the suburb.
-  function submitSearch(value: ServiceSearchValue) {
-    if (!(value.service && getService(catalog, value.service))) matchTyped(value);
-    document.getElementById(fieldIds.where)?.focus();
-  }
-
-  function pickTile(s: Service) {
-    setSearchNote(null);
-    setSearch({ q: s.name, service: s.slug });
-    chooseService(s);
-    const box = document.getElementById(fieldIds.where);
-    box?.scrollIntoView({ block: "center", behavior: "smooth" });
-    focusQuietly(box, { preventScroll: true });
   }
 
   function goTo(next: number) {
@@ -419,30 +276,27 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     setStep(next);
   }
 
-  // The day a visit is for starts as tomorrow, ready to change.
-  function enterDetails() {
-    if (booking === "visit" && (!draft.date || draft.date < isoDay(new Date()))) {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      update({ date: isoDay(tomorrow) });
-    }
-    goTo(DETAILS);
+  function next() {
+    if (report(check(step))) return;
+    goTo(step + 1);
   }
 
-  function next() {
-    if (step === 0) {
-      // Text typed but not picked from the list (even after picking a
-      // service earlier) decides the service.
-      if (search.q.trim() && !search.service && !matchTyped(search)) return;
-      const found = check(0);
-      if (search.q.trim()) delete found.service;
-      if (report(found)) return;
-      if (!hasCoords && typedPlace) update({ location: locationFromText(label) ?? draft.location });
-      goTo(CHOOSE);
-      return;
-    }
-    if (report(check(step))) return;
-    if (step === CHOOSE) enterDetails();
+  // A listing, or "Something else" in a service, then on to the time.
+  function chooseListing(l: Listing) {
+    const s = getService(catalog, l.service);
+    update({
+      service: l.service,
+      listingId: l.id,
+      custom: false,
+      problem: "",
+      hours: hoursFromDuration(l.duration) ?? visitHourOptions(s)[0],
+    });
+    goTo(TIME);
+  }
+  function chooseCustom(s: Service) {
+    const hourOptions = visitHourOptions(s);
+    update({ service: s.slug, listingId: undefined, custom: true, hours: hourOptions.includes(draft.hours) ? draft.hours : hourOptions[0] });
+    goTo(TIME);
   }
 
   async function addPhotos(files: File[]) {
@@ -458,7 +312,6 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     );
     setDraft((d) => ({ ...d, photos: [...d.photos, ...thumbs].slice(0, MAX_PHOTOS) }));
   }
-  const [photoError, setPhotoError] = useState<string | null>(null);
 
   // A street address picked from the suggestions fills in the street too.
   function changeLocation(location: LocationValue) {
@@ -468,17 +321,25 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
   }
 
   function buildRequest(): RequestInput {
+    const hasCoords = draft.location.lat !== undefined && draft.location.lng !== undefined;
     const location = hasCoords ? draft.location : (locationFromText(label) ?? draft.location);
+    const description = draft.description.trim();
+    const when =
+      booking === "visit"
+        ? { visit: { frequency: draft.frequency, date: draft.day, hours: draft.hours } }
+        : emergency
+          ? { urgency: "emergency", timeWindow: "" }
+          : { urgency: urgencyForDay(booking, draft.day, today || draft.day), timeWindow: draft.timeWindow };
+    // Only visits keep a date, so the day chosen goes in the details.
+    const dayLine = booking !== "visit" && !emergency && draft.day ? preferredDayText(draft.day, draft.timeWindow) : "";
     return {
       service: draft.service,
       listing: listing?.id,
-      pro: draft.preferredPro,
+      pro: business.slug,
       problem: draft.problem,
-      description: draft.description.trim(),
+      description: [description, dayLine].filter(Boolean).join("\n\n"),
       photos: draft.photos,
-      ...(booking === "visit"
-        ? { visit: { frequency: draft.frequency, date: draft.date, hours: draft.hours } }
-        : { urgency: draft.urgency, timeWindow: emergency ? "" : draft.timeWindow }),
+      ...when,
       location,
       address: draft.address.trim(),
       accessNotes: draft.accessNotes.trim(),
@@ -489,14 +350,13 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
   }
 
   function submit() {
-    if (!service) return goTo(0);
     // The earlier steps can't be skipped, but check them once more.
-    const stuck = [0, CHOOSE].find((s) => Object.keys(check(s)).length);
+    const stuck = [SERVICE, TIME].find((s) => Object.keys(check(s)).length);
     if (stuck !== undefined) return goTo(stuck);
-    if (report(check(DETAILS))) return;
+    if (report(check(CONFIRM))) return;
     setSubmitError(null);
     startSubmit(async () => {
-      // On success this navigates to the new request's page.
+      // On success this navigates to the new booking's page.
       const result = await submitRequest(buildRequest());
       if (result?.error) {
         setSubmitError(result.error);
@@ -505,292 +365,110 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     });
   }
 
-  const serviceTag = service && (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <ServiceIconDisc icon={service.icon} className="size-10 rounded-xl" />
-      <span className="font-bold">
-        {service.name}
-        {placeName && <span className="font-medium text-ink-soft"> near {placeName}</span>}
-      </span>
-      <Button variant="tertiary" onClick={() => goTo(0)} className="-ml-1">
-        Change <span className="sr-only">service or area</span>
-      </Button>
-    </div>
-  );
-
-  const listingChoices = service && !listing && preferredPro && (
-    <ListingChoices
-      list={listingsFor(catalog, service, preferredPro)}
-      business={preferredPro.name}
-      title={booking === "visit" ? `Book one of ${preferredPro.name}'s services` : `Or book ${preferredPro.name} at a set price`}
-      onPick={(l) => chooseService(service, { listingId: l.id })}
-    />
-  );
+  const price = listing ? listingPrice(listing) : "Price agreed with you";
+  const serviceName = listing?.name ?? (service ? `${service.name}: something else` : "");
+  const whenLine = emergency
+    ? "As soon as possible (emergency)"
+    : draft.day
+      ? booking === "visit"
+        ? `${formatDay(draft.day)}${draft.frequency === "once" ? "" : `, then ${frequencyOptions.find((f) => f.value === draft.frequency)?.label.toLowerCase()}`}, ${listing?.duration || hoursText(draft.hours)}`
+        : `${formatDay(draft.day)}, ${draft.timeWindow.split(" (")[0].toLowerCase()}`
+      : "";
 
   return (
-    <div
-      ref={cardRef}
-      className="scroll-mt-24 sm:rounded-panel sm:border sm:border-line sm:bg-white sm:p-8 sm:shadow-panel"
-    >
-      {emergency && (
-        <Notice tone="alarm" icon={<Siren />} title="Emergency request" className="mb-6">
-          The business you choose sees it marked as urgent. Emergency rates apply.
-        </Notice>
-      )}
-
+    <div ref={cardRef} className="scroll-mt-24 sm:rounded-panel sm:border sm:border-line sm:bg-white sm:p-8 sm:shadow-panel">
       <Progress step={step} />
 
-      {step === 0 && (
-        <Step headingRef={headingRef} title={emergency ? "What's the emergency?" : "What do you need, and where?"}>
-          {!customer && <TrustLine />}
-          <div>
-            <ServiceSearch
-              id={fieldIds.service}
-              label="What do you need help with?"
-              showLabel
-              value={search}
-              onChange={changeSearch}
-              onSubmit={submitSearch}
-              submitOnPick
-              invalid={Boolean(problems.service)}
-              describedBy={problems.service ? `${fieldIds.service}-error` : undefined}
-            />
+      <BusinessLine business={business} detail={step > SERVICE && serviceName ? `${serviceName} · ${price}` : undefined} />
+
+      {step === SERVICE && (
+        <Step headingRef={headingRef} title="Choose a service">
+          <div id={fieldIds.service} tabIndex={-1} className="outline-none">
             <FieldError id={`${fieldIds.service}-error`} message={problems.service} />
-            {searchNote && <p className="mt-2 text-body-sm text-ink-soft [overflow-wrap:anywhere]">{searchNote}</p>}
           </div>
-
-          <div>
-            <LocationInput
-              id={fieldIds.where}
-              label="Your suburb"
-              showLabel
-              hint={`We show you the ${service ? plural : "businesses"} that work there.`}
-              value={draft.location}
-              onChange={changeLocation}
-              invalid={Boolean(problems.where)}
-              describedBy={problems.where ? `${fieldIds.where}-error` : undefined}
-            />
-            <FieldError id={`${fieldIds.where}-error`} message={problems.where} />
-            {label && !placeName && (
-              <p className="mt-2 flex items-start gap-2 text-body-sm text-ink-soft [overflow-wrap:anywhere]">
-                <Info className="mt-0.5 size-5 shrink-0" aria-hidden />
-                <span>
-                  We can&apos;t place “{label}” on the map yet. Add your suburb so we can find {plural} near you, or carry
-                  on and we&apos;ll show you {plural} across {site.city}.
-                </span>
-              </p>
-            )}
-          </div>
-
-          {service && (
-            <div className="flex flex-col gap-3 rounded-input bg-brand-100 p-4 sm:flex-row sm:items-center">
-              <p className="flex min-w-0 flex-1 items-start gap-2.5">
-                <Check className="mt-1 size-5 shrink-0 text-brand-700" strokeWidth={2.75} aria-hidden />
-                <span className="min-w-0">
-                  Selected: <span className="font-bold">{service.name}</span>
-                  {placeName && <span className="text-ink-soft"> near {placeName}</span>}
-                </span>
-              </p>
-              {/* The main button is below the list of services, out of
-                  sight on most screens. */}
-              <Button onClick={next} icon={<ArrowRight />} className="w-full sm:w-auto">
-                Show {plural}
-              </Button>
-            </div>
-          )}
-
-          <section aria-labelledby="request-services" className="space-y-6">
-            <h2 id="request-services" className="heading-3">
-              Or choose a service
-            </h2>
-            {emergency && (
-              <ServiceGroupTiles
-                title="Emergency call-outs"
-                list={catalog.services.filter((s) => s.emergency)}
-                selected={draft.service}
-                onPick={pickTile}
-              />
-            )}
-            {groups.map((g) => (
-              <ServiceGroupTiles
-                key={g.slug}
-                title={g.name}
-                list={servicesInGroup(catalog, g.slug)}
-                selected={draft.service}
-                onPick={pickTile}
-              />
-            ))}
-          </section>
+          {offered.map((s) => {
+            const own = pricesFor(catalog, business, s.slug);
+            return (
+              <section key={s.slug} aria-label={s.name} className="space-y-2">
+                {offered.length > 1 && (
+                  <h2 className="flex items-center gap-2 text-lg font-bold">
+                    <ServiceIcon icon={s.icon} className="size-5 text-brand-600" aria-hidden />
+                    {s.name}
+                  </h2>
+                )}
+                <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-white">
+                  {own.map((l) => (
+                    <ServiceRow
+                      key={l.id}
+                      title={l.name}
+                      detail={l.duration}
+                      price={listingPrice(l)}
+                      selected={listing?.id === l.id}
+                      onChoose={() => chooseListing(l)}
+                    />
+                  ))}
+                  <ServiceRow
+                    title="Something else"
+                    detail={`Describe what you need, and agree the price with ${firstName}.`}
+                    selected={draft.custom && draft.service === s.slug}
+                    onChoose={() => chooseCustom(s)}
+                    testId={`request-custom-${s.slug}`}
+                  />
+                </ul>
+              </section>
+            );
+          })}
         </Step>
       )}
 
-      {step === CHOOSE && service && (
-        <Step headingRef={headingRef} eyebrow={serviceTag} title={`Choose your ${proNoun(service)}`}>
-          <p className="-mt-2 text-ink-soft">
-            Compare their prices, reviews and photos. Then add your details, and your request goes only to the one you
-            choose.
-          </p>
-          <div id={fieldIds.business} tabIndex={-1} className="outline-none">
-            <FieldError id={`${fieldIds.business}-error`} message={problems.business} />
-          </div>
-          <BusinessChoice
-            service={service}
-            point={where}
-            chosen={preferredPro ? { slug: preferredPro.slug, listingId: listing?.id } : undefined}
-            onChoose={chooseBusiness}
-          />
-        </Step>
-      )}
-
-      {step === DETAILS && service && (
-        <Step headingRef={headingRef} eyebrow={serviceTag} title="Your details">
-          {preferredPro && (
-            <div className="flex flex-col gap-3 rounded-card bg-brand-100 p-4 sm:flex-row sm:items-center" data-testid="request-sending-to">
-              <p className="min-w-0 flex-1">
-                <span className="block text-body-sm text-ink-soft">Sending to</span>
-                <span className="block text-lg font-bold">{preferredPro.name}</span>
-                <span className="block font-medium text-ink-soft">
-                  {chosenPrice ? (
-                    <>
-                      {listing ? `${listing.name}: ` : ""}
-                      <span className="price">{listingPrice(chosenPrice)}</span>
-                    </>
-                  ) : (
-                    "Price agreed with you"
-                  )}
-                </span>
-              </p>
-              <Button variant="secondary" onClick={() => goTo(CHOOSE)} className="w-full sm:w-auto">
-                Choose someone else
-              </Button>
-            </div>
-          )}
-          {customer && (
-            <Notice tone="peach" data-testid="request-prefilled">
-              Filled in from your account. Change anything for this request.
-            </Notice>
+      {step === TIME && service && (
+        <Step headingRef={headingRef} title={booking === "visit" ? "When should they come?" : "Choose a time"}>
+          {canEmergency && (
+            <button
+              type="button"
+              aria-pressed={emergency}
+              onClick={() => update({ emergency: !draft.emergency }, "day")}
+              className={`flex min-h-14 items-center gap-3 rounded-card border-2 p-4 text-left transition ${
+                emergency ? "border-alarm bg-alarm-tint" : "border-control bg-white hover:border-ink"
+              }`}
+              data-testid="request-emergency"
+            >
+              <Siren className="size-6 shrink-0 text-alarm" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold text-alarm">As soon as possible</span>
+                <span className="block text-body-sm text-ink-soft">An emergency call-out. Emergency rates apply.</span>
+              </span>
+              {emergency && <Check className="size-6 shrink-0 text-alarm" strokeWidth={2.75} aria-hidden />}
+            </button>
           )}
 
-          <section aria-labelledby="request-what-title" className="flex flex-col gap-6">
-            <h2 id="request-what-title" className="heading-3">
-              {listing ? "Your booking" : booking === "visit" ? "What do you need done?" : booking === "quote" ? "What's the job?" : "What's the problem?"}
-            </h2>
-            {listing ? (
-              <div className="rounded-card border border-line p-5">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-                  <div className="min-w-0">
-                    <p className="text-lg font-bold">{listing.name}</p>
-                    {listing.description && <p className="mt-1 text-body-sm text-ink-soft">{listing.description}</p>}
-                    {listing.duration && <p className="mt-1 text-body-sm text-ink-soft">{listing.duration}</p>}
-                  </div>
-                  <p className="price shrink-0 text-xl font-extrabold">{listingPrice(listing)}</p>
-                </div>
-                <Button variant="tertiary" onClick={() => chooseService(service, { problem: "" })} className="-ml-3 mt-2">
-                  Not quite right? Describe what you need instead
-                </Button>
-              </div>
-            ) : (
-              <>
-                <div role="group" aria-labelledby="request-problems">
-                  <p id="request-problems" className="label">
-                    {booking === "callout" ? "Common problems" : "Common jobs"}
+          {!emergency && (
+            <>
+              {booking === "visit" && (
+                <div role="radiogroup" aria-labelledby="request-often">
+                  <p id="request-often" className="label">
+                    How often?
                   </p>
-                  <p className="hint">Pick the closest, or describe it below.</p>
                   <div className="flex flex-wrap gap-2">
-                    {service.problems.map((p) => (
-                      <Chip
-                        key={p}
-                        selected={draft.problem === p}
-                        onClick={() => update({ problem: draft.problem === p ? "" : p }, "details")}
-                      >
-                        {p}
+                    {frequencyOptions.map((f) => (
+                      <Chip key={f.value} role="radio" selected={draft.frequency === f.value} onClick={() => update({ frequency: f.value })}>
+                        {f.label}
                       </Chip>
                     ))}
                   </div>
                 </div>
-                {listingChoices}
-              </>
-            )}
+              )}
 
-            <Field
-              label={`Tell ${preferredPro?.name ?? `the ${proNoun(service)}`} more`}
-              hint={detailHints[service.slug] ?? bookingHints[booking]}
-              optional={Boolean(listing || draft.problem)}
-              error={problems.details}
-            >
-              <textarea
-                id={fieldIds.details}
-                rows={3}
-                value={draft.description}
-                onChange={(e) => update({ description: e.target.value }, "details")}
-                placeholder={detailExamples[booking]}
-                className="input"
-              />
-            </Field>
+              <div>
+                <p className="label" id="request-day-label">
+                  {booking === "visit" && draft.frequency !== "once" ? "First visit" : "Which day?"}
+                </p>
+                <DayStrip id={fieldIds.day} days={days} value={draft.day} onChange={(day) => update({ day }, "day")} />
+                <FieldError id={`${fieldIds.day}-error`} message={problems.day} />
+              </div>
 
-            <Photos
-              photos={draft.photos}
-              hint={photoHints[booking]}
-              error={photoError}
-              onAdd={addPhotos}
-              onRemove={(i) => {
-                setPhotoError(null);
-                update({ photos: draft.photos.filter((_, j) => j !== i) });
-              }}
-            />
-          </section>
-
-          <section aria-labelledby="request-when-title" className="flex flex-col gap-6 border-t border-line pt-6">
-            <h2 id="request-when-title" className="heading-3">
-              {booking === "callout" ? "How soon?" : booking === "visit" ? "When should they come?" : "When do you want it done?"}
-            </h2>
-            {booking === "callout" && (
-              <>
-                <ChoiceCards
-                  name="urgency"
-                  label="How soon"
-                  options={urgencyChoices(service)}
-                  value={draft.urgency}
-                  onChange={(urgency) => update({ urgency })}
-                />
-                {!emergency && (
-                  <TimeWindows label="Preferred time" value={draft.timeWindow} onChange={(timeWindow) => update({ timeWindow })} />
-                )}
-              </>
-            )}
-            {booking === "visit" && (
-              <>
-                <ChoiceCards
-                  name="frequency"
-                  label="How often?"
-                  showLabel
-                  columns="grid-cols-2 sm:grid-cols-4"
-                  options={frequencyOptions.map((f) => ({ value: f.value, label: f.label }))}
-                  value={draft.frequency}
-                  onChange={(frequency) => update({ frequency })}
-                />
-                <Field
-                  label={draft.frequency === "once" ? "Date" : "First visit"}
-                  hint="Pick a day from today onwards."
-                  error={problems.date}
-                >
-                  <input
-                    id={fieldIds.date}
-                    type="date"
-                    min={today || undefined}
-                    max={lastDay || undefined}
-                    value={draft.date}
-                    onChange={(e) => update({ date: e.target.value }, "date")}
-                    className="input sm:max-w-xs"
-                  />
-                </Field>
-                {draft.date && !problems.date && dayInWords(draft.date) && (
-                  <p className="-mt-3 flex items-center gap-2 text-body-sm font-semibold text-ink-soft">
-                    <Check className="size-5 shrink-0 text-leaf" strokeWidth={2.75} aria-hidden />
-                    That&apos;s {dayInWords(draft.date)}.
-                  </p>
-                )}
-                {listing?.duration ? (
+              {booking === "visit" ? (
+                listing?.duration ? (
                   <div>
                     <p className="label">How long?</p>
                     <p className="text-ink-soft">{listing.duration}, as listed.</p>
@@ -808,38 +486,121 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
                       ))}
                     </div>
                   </div>
-                )}
-                <VisitPriceHint service={service} hours={draft.hours} frequency={draft.frequency} listing={listing ?? chosenPrice} business={preferredPro?.name} />
-              </>
+                )
+              ) : (
+                <div role="radiogroup" aria-labelledby="request-slot">
+                  <p id="request-slot" className="label">
+                    What time of day?
+                  </p>
+                  <div className="grid gap-2">
+                    {slots.map((slot) => {
+                      const on = draft.timeWindow === slot.value;
+                      return (
+                        <button
+                          key={slot.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => update({ timeWindow: slot.value })}
+                          className={`flex min-h-14 items-center justify-between gap-3 rounded-card border-2 px-4 py-3 text-left font-bold transition ${
+                            on ? "border-brand-600 bg-brand-100" : "border-control bg-white hover:border-ink"
+                          }`}
+                        >
+                          {slot.label}
+                          <span className="flex items-center gap-2 font-medium text-ink-soft">
+                            {slot.hours}
+                            {on && <Check className="size-5 text-brand-700" strokeWidth={2.75} aria-hidden />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          <Notice tone="sand">
+            {emergency
+              ? `${business.name} sees it marked as urgent and calls you back.`
+              : `${business.name} confirms the exact time with you, usually within a few hours.`}{" "}
+            {booking === "visit" && listing?.price && listing.priceType === "hourly"
+              ? `About ${formatMoney(listing.price * draft.hours)} a visit. `
+              : ""}
+            You pay them directly once the work is done.
+          </Notice>
+        </Step>
+      )}
+
+      {step === CONFIRM && service && (
+        <Step headingRef={headingRef} title="Review and confirm">
+          <dl className="divide-y divide-line rounded-card border border-line bg-white" data-testid="request-summary">
+            <SummaryRow label="Service" value={serviceName} extra={price} onChange={() => goTo(SERVICE)} />
+            <SummaryRow label="When" value={whenLine} onChange={() => goTo(TIME)} />
+          </dl>
+
+          <section aria-labelledby="request-what-title" className="flex flex-col gap-5">
+            <h2 id="request-what-title" className="heading-3">
+              {listing ? "Anything they should know?" : booking === "callout" ? "What's wrong?" : "What do you need?"}
+            </h2>
+            {!listing && (
+              <div role="group" aria-label="Common jobs" className="flex flex-wrap gap-2">
+                {service.problems.map((p) => (
+                  <Chip key={p} selected={draft.problem === p} onClick={() => update({ problem: draft.problem === p ? "" : p }, "details")}>
+                    {p}
+                  </Chip>
+                ))}
+              </div>
             )}
-            {booking === "quote" && (
-              <>
-                <ChoiceCards
-                  name="timeframe"
-                  label="When"
-                  options={timeframeOptions}
-                  value={draft.urgency}
-                  onChange={(urgency) => update({ urgency })}
-                />
-                <TimeWindows
-                  label={fixed ? "Best time to start" : "Best time for a site visit"}
-                  value={draft.timeWindow}
-                  onChange={(timeWindow) => update({ timeWindow })}
-                />
-                <Notice tone="sand">
-                  {fixed
-                    ? `This has a listed price, so no site visit should be needed. ${preferredPro?.name ?? `Your ${proNoun(service)}`} confirms the start time.`
-                    : `${preferredPro?.name ?? `The ${proNoun(service)}`} may visit to measure up first, and agrees the price with you before any work starts.`}
-                </Notice>
-              </>
-            )}
+            <Field
+              label={listing || draft.problem ? "More details" : "Tell them in a few words"}
+              hint={detailHints[service.slug] ?? bookingHints[booking]}
+              optional={Boolean(listing || draft.problem)}
+              error={problems.details}
+            >
+              <textarea
+                id={fieldIds.details}
+                rows={3}
+                value={draft.description}
+                onChange={(e) => update({ description: e.target.value }, "details")}
+                placeholder={detailExamples[booking]}
+                className="input"
+              />
+            </Field>
+            <Photos
+              photos={draft.photos}
+              hint={photoHints[booking]}
+              error={photoError}
+              onAdd={addPhotos}
+              onRemove={(i) => {
+                setPhotoError(null);
+                update({ photos: draft.photos.filter((_, j) => j !== i) });
+              }}
+            />
           </section>
 
-          <section aria-labelledby="request-where-title" className="flex flex-col gap-6 border-t border-line pt-6">
+          <section aria-labelledby="request-where-title" className="flex flex-col gap-5 border-t border-line pt-6">
             <h2 id="request-where-title" className="heading-3">
-              Where and who
+              Where, and your details
             </h2>
-            <Field label="Street address" hint={`In ${label || "your suburb"}. Only ${preferredPro?.name ?? "the business you choose"} sees it.`} error={problems.address}>
+            {customer && (
+              <Notice tone="peach" data-testid="request-prefilled">
+                Filled in from your account. Change anything for this booking.
+              </Notice>
+            )}
+            <div>
+              <LocationInput
+                id={fieldIds.where}
+                label="Your suburb"
+                showLabel
+                value={draft.location}
+                onChange={changeLocation}
+                invalid={Boolean(problems.where)}
+                describedBy={problems.where ? `${fieldIds.where}-error` : undefined}
+              />
+              <FieldError id={`${fieldIds.where}-error`} message={problems.where} />
+            </div>
+            <Field label="Street address" hint={`Only ${business.name} sees it.`} error={problems.address}>
               <input
                 id={fieldIds.address}
                 value={draft.address}
@@ -858,15 +619,9 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
               />
             </Field>
             <Field label="Your name" error={problems.name}>
-              <input
-                id={fieldIds.name}
-                value={draft.name}
-                onChange={(e) => update({ name: e.target.value }, "name")}
-                className="input"
-                autoComplete="name"
-              />
+              <input id={fieldIds.name} value={draft.name} onChange={(e) => update({ name: e.target.value }, "name")} className="input" autoComplete="name" />
             </Field>
-            <Field label="Mobile number" hint="So they can call or WhatsApp you. Only they get it." error={problems.phone}>
+            <Field label="Mobile number" hint={`So ${firstName} can call or WhatsApp you.`} error={problems.phone}>
               <input
                 id={fieldIds.phone}
                 value={draft.phone}
@@ -894,20 +649,17 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
             )}
           </section>
 
-          <div className="space-y-2 text-ink-soft">
-            <p>
-              {preferredPro?.name ?? `The ${proNoun(service)} you chose`} accepts it with a day and time, or lets you know
-              they can&apos;t, and then you choose someone else. Call, WhatsApp or message them whenever you like. You pay
-              them directly once the work is done.
-            </p>
-          </div>
+          <p className="text-ink-soft">
+            {business.name} confirms the time, or lets you know they can&apos;t and you choose someone else. Call,
+            WhatsApp or message them whenever you like, and pay them directly once the work is done.
+          </p>
           {customer && (
             <Notice tone="leaf" data-testid="request-saved-note">
-              This request will be saved under My requests.
+              This booking will be saved under My requests.
             </Notice>
           )}
           <p className="text-body-sm text-ink-soft">
-            Only the business you choose gets your name, number and address. See our{" "}
+            Only {business.name} gets your name, number and address. See our{" "}
             <Link href="/privacy" target="_blank" className="link">
               privacy policy
             </Link>
@@ -922,44 +674,158 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
       )}
 
       <div className="mt-8 flex flex-col gap-3 border-t border-line pt-6 sm:flex-row-reverse sm:items-center sm:justify-between">
-        {step === 0 ? (
-          <Button size="lg" onClick={next} icon={<ArrowRight />} className="w-full sm:w-auto" data-testid="request-continue">
-            Show {plural}
-          </Button>
-        ) : step === CHOOSE ? (
-          preferredPro && (
-            <Button size="lg" onClick={next} icon={<ArrowRight />} className="w-full sm:w-auto" data-testid="request-continue">
-              Continue with {preferredPro.name}
-            </Button>
-          )
-        ) : (
+        {step === CONFIRM ? (
           <Button
             size="lg"
             variant={emergency ? "danger" : "primary"}
             iconStart={emergency ? <Siren /> : undefined}
             icon={emergency ? undefined : <Send />}
             loading={submitting}
-            loadingText="Sending your request..."
+            loadingText="Booking..."
             onClick={submit}
             className="w-full sm:w-auto"
             data-testid="request-submit"
           >
-            {preferredPro ? `Send to ${preferredPro.name}` : "Send my request"}
+            Confirm booking
           </Button>
-        )}
-        {step > 0 && (
-          <Button
-            variant="secondary"
-            onClick={() => goTo(step - 1)}
-            iconStart={<ArrowLeft />}
-            className="w-full sm:w-auto"
-            data-testid="request-back"
-          >
+        ) : step === TIME || listing || draft.custom ? (
+          <Button size="lg" onClick={next} icon={<ArrowRight />} className="w-full sm:w-auto" data-testid="request-continue">
+            Continue
+          </Button>
+        ) : null}
+        {step > SERVICE ? (
+          <Button variant="secondary" onClick={() => goTo(step - 1)} iconStart={<ArrowLeft />} className="w-full sm:w-auto" data-testid="request-back">
             Back
           </Button>
+        ) : (
+          <Link href={`/pros/${business.slug}`} className="link self-center sm:self-auto">
+            Back to {business.name}
+          </Link>
         )}
       </div>
     </div>
+  );
+}
+
+// The business being booked, at the top of every step.
+function BusinessLine({ business, detail }: { business: Business; detail?: string }) {
+  return (
+    <div className="mb-6 flex items-center gap-3 rounded-card border border-line bg-white p-3 sm:p-4" data-testid="request-business">
+      <Avatar name={business.name} color={business.color} logo={business.logo} size="size-12 text-base" />
+      <div className="min-w-0">
+        <p className="font-bold leading-snug">{business.name}</p>
+        {detail ? <p className="price text-body-sm text-ink-soft">{detail}</p> : <RatingLine rating={business.rating} className="text-body-sm" />}
+      </div>
+    </div>
+  );
+}
+
+// One of the business's services, with its price and a Choose button.
+function ServiceRow({
+  title,
+  detail,
+  price,
+  selected,
+  onChoose,
+  testId,
+}: {
+  title: string;
+  detail?: string;
+  price?: string;
+  selected: boolean;
+  onChoose: () => void;
+  testId?: string;
+}) {
+  return (
+    <li className={`flex items-center gap-4 p-4 ${selected ? "bg-brand-50" : ""}`}>
+      <div className="min-w-0 flex-1">
+        <p className="font-bold leading-snug">{title}</p>
+        {detail && <p className="text-body-sm text-ink-soft">{detail}</p>}
+        {price && <p className="price mt-0.5 font-extrabold">{price}</p>}
+      </div>
+      <Button variant={selected ? "primary" : "secondary"} onClick={onChoose} icon={selected ? <Check aria-hidden /> : undefined} className="shrink-0" data-testid={testId ?? "request-choose-service"}>
+        {selected ? "Chosen" : "Choose"}
+        <span className="sr-only">: {title}</span>
+      </Button>
+    </li>
+  );
+}
+
+// Today and the next two weeks as round day buttons, scrolling sideways.
+function DayStrip({ id, days, value, onChange }: { id: string; days: string[]; value: string; onChange: (day: string) => void }) {
+  return (
+    <div id={id} tabIndex={-1} role="radiogroup" aria-labelledby="request-day-label" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2 outline-none">
+      {days.map((day, i) => {
+        const { weekday, day: date, month } = dayParts(day);
+        const on = value === day;
+        return (
+          <button
+            key={day}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            aria-label={formatDay(day)}
+            onClick={() => onChange(day)}
+            className="flex w-16 shrink-0 flex-col items-center gap-1 text-body-sm font-semibold text-ink-soft"
+            data-testid={`request-day-${i}`}
+          >
+            <span>{i === 0 ? "Today" : weekday}</span>
+            <span
+              className={`grid size-14 place-items-center rounded-full border-2 text-xl font-bold transition ${
+                on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-ink hover:border-ink"
+              }`}
+            >
+              {date}
+            </span>
+            <span className="text-badge">{month}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function SummaryRow({ label, value, extra, onChange }: { label: string; value: string; extra?: string; onChange: () => void }) {
+  return (
+    <div className="flex items-start gap-3 px-4 py-3 sm:px-5">
+      <div className="min-w-0 flex-1">
+        <dt className="text-body-sm text-ink-soft">{label}</dt>
+        <dd className="font-semibold [overflow-wrap:anywhere]">
+          {value}
+          {extra && <span className="price block font-medium text-ink-soft">{extra}</span>}
+        </dd>
+      </div>
+      <Button variant="tertiary" onClick={onChange} className="-mr-2 shrink-0">
+        Change <span className="sr-only">{label.toLowerCase()}</span>
+      </Button>
+    </div>
+  );
+}
+
+// "Step 2 of 3: Time" in words, with a bar under it.
+function Progress({ step }: { step: number }) {
+  return (
+    <div className="mb-5">
+      <p id="request-progress" className="text-body-sm font-bold text-ink-soft" data-testid="request-progress">
+        Step {step + 1} of {steps.length}: <span className="text-ink">{steps[step]}</span>
+      </p>
+      <div className="mt-2.5 grid grid-cols-3 gap-1.5" aria-hidden>
+        {steps.map((s, i) => (
+          <span key={s} className={`h-2 rounded-full ${i <= step ? "bg-brand-600" : "bg-line"}`} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Step({ title, headingRef, children }: { title: string; headingRef: RefObject<HTMLHeadingElement | null>; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-6">
+      <h1 ref={headingRef} tabIndex={-1} aria-describedby="request-progress" className="heading-panel outline-none">
+        {title}
+      </h1>
+      {children}
+    </section>
   );
 }
 
@@ -972,103 +838,6 @@ function FieldError({ id, message }: { id: string; message?: string }) {
       <CircleAlert className="mt-px size-[1.375rem] shrink-0" aria-hidden />
       <span className="min-w-0 [overflow-wrap:anywhere]">{message}</span>
     </p>
-  );
-}
-
-function ServiceGroupTiles({
-  title,
-  list,
-  selected,
-  onPick,
-}: {
-  title: string;
-  list: Service[];
-  selected: string;
-  onPick: (s: Service) => void;
-}) {
-  if (!list.length) return null;
-  return (
-    <div>
-      <h3 className="mb-2.5 text-lg font-bold">{title}</h3>
-      <div className="grid grid-cols-1 gap-2 min-[30rem]:grid-cols-2">
-        {list.map((s) => {
-          const on = s.slug === selected;
-          return (
-            <button
-              key={s.slug}
-              type="button"
-              onClick={() => onPick(s)}
-              aria-pressed={on}
-              className={`flex min-h-14 min-w-0 items-center gap-3 rounded-input border-2 px-3 py-2 text-left text-[1.0625rem] font-semibold leading-snug transition ${
-                on ? "border-brand-600 bg-brand-100" : "border-control bg-white hover:border-ink hover:bg-brand-50"
-              }`}
-            >
-              <span
-                className={`grid size-10 shrink-0 place-items-center rounded-xl ${on ? "bg-white text-brand-700" : "bg-brand-50 text-brand-600"}`}
-                aria-hidden
-              >
-                {on ? <Check className="size-5" strokeWidth={2.75} /> : <ServiceIcon icon={s.icon} className="size-5" />}
-              </span>
-              <span className="min-w-0 [overflow-wrap:anywhere]">{s.name}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-// Listings to book instead of describing the job.
-function ListingChoices({
-  list,
-  business,
-  title,
-  onPick,
-}: {
-  list: Listing[];
-  business: string;
-  title: string;
-  onPick: (listing: Listing) => void;
-}) {
-  if (!list.length) return null;
-  return (
-    <section aria-labelledby="request-listings">
-      <h2 id="request-listings" className="label">
-        {title}
-      </h2>
-      <p className="hint">{business}&apos;s own services, with their price.</p>
-      <div className="grid grid-cols-1 gap-2">
-        {list.map((l) => {
-          const details = [l.duration].filter(Boolean);
-          return (
-            <button
-              key={l.id}
-              type="button"
-              onClick={() => onPick(l)}
-              className="flex min-h-14 items-center gap-3 rounded-input border-2 border-control bg-white px-4 py-3 text-left transition hover:border-ink hover:bg-brand-50"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block font-bold leading-snug">{l.name}</span>
-                {details.length > 0 && (
-                  <span className="block text-body-sm text-ink-soft">
-                    {details.map((d, i) => (
-                      <span key={i}>
-                        <span className="whitespace-nowrap">
-                          {d}
-                          {i < details.length - 1 && " ·"}
-                        </span>{" "}
-                      </span>
-                    ))}
-                  </span>
-                )}
-              </span>
-              <span className="price shrink-0 font-bold">{listingPrice(l)}</span>
-              <ChevronRight className="size-5 shrink-0" strokeWidth={2.5} aria-hidden />
-            </button>
-          );
-        })}
-      </div>
-    </section>
   );
 }
 
@@ -1151,157 +920,6 @@ function Photos({
         </p>
       )}
     </div>
-  );
-}
-
-// What a visit costs, when the listing being booked (or the business's
-// first price) says.
-function VisitPriceHint({
-  service,
-  hours,
-  frequency,
-  listing,
-  business,
-}: {
-  service: Service;
-  hours: number;
-  frequency: VisitFrequency;
-  listing?: Listing;
-  business?: string;
-}) {
-  const perMonth = frequencyOptions.find((f) => f.value === frequency)?.perMonth ?? 0;
-  const price = listing?.price ?? null;
-  const perVisit =
-    price === null || !listing ? null : listing.priceType === "hourly" ? price * hours : price;
-  let text = `${business ?? `Your ${proNoun(service)}`} agrees the price with you.`;
-  if (listing && perVisit !== null) {
-    text =
-      listing.priceType === "hourly"
-        ? `${formatMoney(price ?? 0)} an hour, so about ${formatMoney(perVisit)} for ${hours} ${hours === 1 ? "hour" : "hours"}.`
-        : listing.priceType === "from"
-          ? `From ${formatMoney(perVisit)} per visit.`
-          : `${formatMoney(perVisit)} per visit.`;
-    if (perMonth > 0) text += ` That's roughly ${formatMoney(Math.round((perVisit * perMonth) / 10) * 10)} a month.`;
-  }
-  return (
-    <Notice tone="sand">
-      <span className="[font-variant-numeric:tabular-nums]">{text}</span> You pay your pro directly after each visit.
-    </Notice>
-  );
-}
-
-// Big one-of-several cards (how soon, how often), as real radio buttons so
-// the arrow keys move between them. Selected: the kit's orange edge, peach
-// fill and a check mark.
-function ChoiceCards<T extends string>({
-  name,
-  label,
-  showLabel = false,
-  options,
-  value,
-  onChange,
-  columns = "sm:grid-cols-2",
-}: {
-  name: string;
-  label: string;
-  showLabel?: boolean;
-  options: { value: T; label: string; detail?: string }[];
-  value: T;
-  onChange: (value: T) => void;
-  columns?: string;
-}) {
-  return (
-    <fieldset>
-      <legend className={showLabel ? "label" : "sr-only"}>{label}</legend>
-      <div className={`grid gap-3 ${columns}`}>
-        {options.map((o) => {
-          const on = o.value === value;
-          const alarm = o.value === "emergency";
-          return (
-            <label
-              key={o.value}
-              className={`relative flex min-h-14 cursor-pointer items-start gap-3 rounded-card border-2 p-4 transition has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-3 has-[:focus-visible]:outline-ink ${
-                on ? "border-brand-600 bg-brand-100" : "border-control bg-white hover:border-ink hover:bg-brand-50"
-              }`}
-            >
-              <input
-                type="radio"
-                name={name}
-                value={o.value}
-                checked={on}
-                onChange={() => onChange(o.value)}
-                className="sr-only"
-              />
-              <span className="min-w-0 flex-1">
-                <span className={`flex items-center gap-2 font-bold ${alarm ? "text-alarm" : ""}`}>
-                  {alarm && <Siren className="size-5 shrink-0" aria-hidden />}
-                  {o.label}
-                </span>
-                {o.detail && <span className="mt-0.5 block text-body-sm text-ink-soft">{o.detail}</span>}
-              </span>
-              {on && <Check className="mt-0.5 size-6 shrink-0 text-brand-700" strokeWidth={2.75} aria-hidden />}
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
-
-function TimeWindows({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return (
-    <div role="radiogroup" aria-labelledby="request-time">
-      <p id="request-time" className="label">
-        {label}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {timeWindows.map((w) => (
-          <Chip key={w} role="radio" selected={value === w} onClick={() => onChange(w)}>
-            {w}
-          </Chip>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// "Step 2 of 3: Choose" in words on every screen size, with a bar under it.
-function Progress({ step }: { step: number }) {
-  return (
-    <div className="mb-6">
-      <p id="request-progress" className="text-body-sm font-bold text-ink-soft" data-testid="request-progress">
-        Step {step + 1} of {steps.length}: <span className="text-ink">{steps[step]}</span>
-      </p>
-      <div className="mt-2.5 grid grid-cols-3 gap-1.5" aria-hidden>
-        {steps.map((s, i) => (
-          <span key={s} className={`h-2 rounded-full ${i <= step ? "bg-brand-600" : "bg-line"}`} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Step({
-  title,
-  eyebrow,
-  headingRef,
-  children,
-}: {
-  title: string;
-  eyebrow?: ReactNode;
-  headingRef: RefObject<HTMLHeadingElement | null>;
-  children: ReactNode;
-}) {
-  return (
-    <section className="flex flex-col gap-6">
-      <div className="space-y-2">
-        {eyebrow}
-        <h1 ref={headingRef} tabIndex={-1} aria-describedby="request-progress" className="heading-panel outline-none">
-          {title}
-        </h1>
-      </div>
-      {children}
-    </section>
   );
 }
 

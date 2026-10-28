@@ -2,14 +2,14 @@
 
 LekkerFix is "Fresha for home services": homeowners find and book checked local businesses for everything a home needs, from plumbers and electricians to domestic workers, nannies, cleaners, builders, gardeners, pool technicians, security installers and movers.
 
-Real businesses sign up, are approved by the LekkerFix team, and list their own services and prices. Customers describe what they need, compare businesses by price, photos and reviews, choose one, and talk to it directly. There are no quotes. Everything is stored in [Supabase](https://supabase.com) (Postgres and Supabase Auth).
+Real businesses sign up, are approved by the LekkerFix team, and list their own services and prices. Customers search for what they need, where and when, compare businesses by price, photos and reviews, book one of a business's services for a day, and talk to it directly. There are no quotes. Everything is stored in [Supabase](https://supabase.com) (Postgres and Supabase Auth).
 
 ## How it works
 
 1. **A business signs up** at `/signup/business` with its name, main service, where it works from and how far it travels. It starts as *pending* and isn't shown on the site yet.
 2. **An admin reviews it** at `/admin/businesses`, ticks the checks they've confirmed (ID, background, licence, insurance) and approves it. Only confirmed checks are shown to customers.
 3. **The business adds its services, prices and photos** at `/business/services` and `/business/photos`: a fixed price, a starting price, an hourly rate or no set price, plus a logo, a cover photo and up to 12 photos of its work. Approved businesses appear in search, on the home page and on their profile at `/pros/[slug]`, with their photos and star rating.
-4. **A customer asks for help** at `/request`, in three steps: what they need and their suburb, then **the business** (all the ones that do this work there, with prices, photos and reviews), then the details for that business (the problem, photos, when, the address and how to reach them). Customers don't need an account: their request gets a private link (`/jobs/[id]`). Customers who want one can sign up at `/signup/customer` (with an email or with Google): their requests are then saved to it, so they see them on any device, and their details are filled in next time.
+4. **A customer books a business**, like on Fresha: they search for what they need, where and when (the home page), see the businesses that do it there with their photos and prices (`/pros`), open one (`/pros/[slug]`) and press Book on one of its services. Booking (`/request`) has three steps: the service, the day and time of day (the business confirms the exact time), then the details to confirm (the problem, photos, the address and how to reach them). `/request` without a business sends them to `/pros`. Customers don't need an account: their request gets a private link (`/jobs/[id]`). Customers who want one can sign up at `/signup/customer` (with an email or with Google): their requests are then saved to it, so they see them on any device, and their details are filled in next time.
 5. **The business accepts or turns it down** from `/business/requests`. It sees the customer's name, number and address straight away, so it can call or WhatsApp them first, then accept with a day and time (the appointment) or say why it can't (the customer then chooses another). The two can also send messages on the request. The customer pays the business directly; online payments aren't built yet.
 6. **Afterwards** the customer marks the job done and leaves a star review, which shows on the business's profile. If the business didn't do what it should, the customer logs a complaint; the LekkerFix team sees it at `/admin/complaints` and answers within 2 working days.
 
@@ -20,7 +20,7 @@ Real businesses sign up, are approved by the LekkerFix team, and list their own 
 | Everyone | Home: search, services by group, listed services, newest businesses | `/` |
 | Everyone | Find a pro: any service, near any suburb or address | `/pros` |
 | Everyone | Business profile: photos, services and prices, reviews, checks, areas covered | `/pros/[slug]` |
-| Customers | Ask for help: service and suburb, choose a business, then the details | `/request` |
+| Customers | Search what, where and when, compare businesses, then book: service, day and time, confirm | `/`, `/pros`, `/pros/[slug]`, `/request` |
 | Customers | Your request: call, WhatsApp or message the business, choose another, mark it done, review, complain, save to my account | `/jobs/[id]` |
 | Customers | Optional account: sign up, my requests, my details | `/signup/customer`, `/my-requests`, `/account` |
 | Everyone | Sign up as a customer or a business (email or Google), log in, reset password | `/signup`, `/login`, `/forgot-password`, `/welcome` |

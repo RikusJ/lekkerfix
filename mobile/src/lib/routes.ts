@@ -5,17 +5,20 @@
 //   router.push(findHref({ q, service, location }));
 //   router.push(requestHref({ service, pro, location }));   // from @shared/urls: "/request?..." is the app's path too
 //   const location = readLocation(searchParams(useLocalSearchParams()));
-import { prosHref, type ProsQuery } from "@shared/urls";
-import type { Catalog } from "@shared/types";
+import { proHref as webProHref, prosHref, type ProsQuery, type When } from "@shared/urls";
+import type { Catalog, LocationValue } from "@shared/types";
 
-export { readLocation, requestHref, type ProsQuery, type RequestQuery } from "@shared/urls";
+export { readLocation, readWhen, requestHref, whenOptions, type ProsQuery, type RequestQuery, type When } from "@shared/urls";
 
-// The "Find a pro" tab with a search: q, service, loc/lat/lng, emergency, sort.
+// The "Find a pro" tab with a search: q, service, loc/lat/lng, emergency, when, sort.
 export function findHref(query: ProsQuery = {}, catalog?: Catalog) {
   return prosHref(query, catalog).replace(/^\/pros/, "/find");
 }
 
-export const proHref = (slug: string) => `/pros/${encodeURIComponent(slug)}`;
+// A business's page, keeping where and when the customer searched for, so
+// booking from it starts with them.
+export const proHref = (slug: string, search: { location?: LocationValue; when?: When } = {}) =>
+  webProHref(encodeURIComponent(slug), search);
 // A customer's request (the website's /jobs/[id]).
 export const jobHref = (id: string) => `/jobs/${encodeURIComponent(id)}`;
 

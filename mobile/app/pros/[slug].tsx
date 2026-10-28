@@ -1,12 +1,12 @@
-// A business's profile, like the website's /pros/[slug]: who they are,
-// their photos, the checks we've confirmed, their services and prices,
-// reviews, and where they work. Choose them for a listed service, or send
-// them a request for anything else (the footer button).
+// A business's page, like the website's /pros/[slug] and a venue on
+// Fresha: their photos, who they are and the checks we've confirmed, then
+// their services with a Book button each, reviews, about and where they
+// work. Book now (the footer) books them for anything.
 import { useCallback } from "react";
 import { Image, ScrollView, View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { Briefcase, CalendarCheck, Languages, MapPin, Route, SearchX } from "lucide-react-native";
-import { getBusiness, getService, listingsOf } from "@shared/data";
+import { Briefcase, CalendarCheck, Languages, MapPin, Route, SearchX, UserRound } from "lucide-react-native";
+import { getBusiness, getService, pricesFor } from "@shared/data";
 import { placesWithin } from "@shared/places";
 import { businessPrice, listingPrice } from "@shared/prices";
 import { formatDate } from "@shared/jobs";
@@ -18,22 +18,21 @@ import { IconLine, firstName, useCatalogGate, usePullToRefresh } from "@/compone
 import { Avatar, Badge, Button, Card, EmptyState, Heading, RatingLine, Screen, Stars, Text, VerifiedBadges } from "@/components/ui";
 import { api, photoUri } from "@/lib/api";
 import { useCatalog, useCatalogState } from "@/lib/catalog";
-import { findHref, param, requestHref } from "@/lib/routes";
+import { findHref, param, readLocation, readWhen, requestHref, searchParams, type RequestQuery } from "@/lib/routes";
 import { colors, radii } from "@/lib/theme";
 
 // Suburbs named before "and N more".
 const MAX_AREAS = 8;
-
-function ctaLabel(business: Business) {
-  return `Choose ${firstName(business.contactName)}`;
-}
 
 export default function ProScreen() {
   const catalog = useCatalog();
   const { refresh } = useCatalogState();
   const pull = usePullToRefresh(refresh);
   const gate = useCatalogGate();
-  const slug = param(useLocalSearchParams().slug);
+  const params = useLocalSearchParams();
+  const slug = param(params.slug);
+  const location = readLocation(searchParams(params));
+  const when = readWhen(searchParams(params));
   const business = getBusiness(catalog, slug);
   const service = business && (getService(catalog, business.service) ?? getService(catalog, business.services[0]));
   // The latest reviews, which the catalog doesn't carry. The page shows
@@ -59,16 +58,11 @@ export default function ProScreen() {
         <EmptyState
           icon={SearchX}
           title="We couldn't find this pro"
-          message="They may no longer be listed on LekkerFix. Find another pro, or ask for help and choose from businesses nearby."
+          message="They may no longer be listed on LekkerFix. Find another business that does the same work."
           action={
-            <View style={{ gap: 8, alignItems: "center" }}>
-              <Button size="lg" onPress={() => router.replace(findHref())}>
-                Find a pro
-              </Button>
-              <Button variant="secondary" onPress={() => router.replace(requestHref())}>
-                Ask for help
-              </Button>
-            </View>
+            <Button size="lg" onPress={() => router.replace(findHref())}>
+              Find a pro
+            </Button>
           }
         />
       </Screen>
@@ -76,13 +70,14 @@ export default function ProScreen() {
   }
 
   const offered = business.services.map((s) => getService(catalog, s)).filter((s): s is Service => Boolean(s));
-  const listings = listingsOf(catalog, business);
   const { lat, lng } = business;
   const nearby = lat !== null && lng !== null ? placesWithin({ lat, lng }, business.radiusKm).filter((p) => p.name !== business.base) : [];
   const areas = nearby.slice(0, MAX_AREAS).map((p) => p.name);
   const more = nearby.length - areas.length;
   const price = businessPrice(business);
   const first = firstName(business.contactName);
+  // Booking starts with where and when they searched for.
+  const book = (query: RequestQuery) => router.push(requestHref({ location, urgency: when || undefined, ...query }));
 
   const footer = (
     <>
@@ -92,8 +87,8 @@ export default function ProScreen() {
         </Text>
         {price.note ? ` ${price.note}` : ""}
       </Text>
-      <Button size="lg" fullWidth onPress={() => router.push(requestHref({ service: service.slug, pro: business.slug }))} testID="pro-cta">
-        {ctaLabel(business)}
+      <Button size="lg" fullWidth onPress={() => book({ service: service.slug, pro: business.slug })} testID="pro-cta">
+        Book now
       </Button>
     </>
   );
@@ -102,22 +97,22 @@ export default function ProScreen() {
     <Screen footer={footer} gap={28} {...pull} testID="pro">
       <Stack.Screen options={{ title: business.name }} />
 
-      <View style={{ gap: 14 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-          <Avatar name={business.name} color={business.color} logo={business.logo} size={72} />
+      <Gallery business={business} />
+
+      <View style={{ gap: 12 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          <Avatar name={business.name} color={business.color} logo={business.logo} size={56} />
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text weight="bold" color="brand700">
-              {service.pro}
-            </Text>
             <Text size="2xl" weight="bold" tracking="tight" accessibilityRole="header">
               {business.name}
             </Text>
+            <RatingLine rating={business.rating} />
           </View>
         </View>
-        <Text color="inkSoft">
-          {business.contactName} · based in {business.base}
-        </Text>
-        <RatingLine rating={business.rating} />
+        <IconLine icon={MapPin}>
+          {business.base}
+          <Text weight="bold" color="brand700">{` · ${offered.map((s) => s.pro).join(", ")}`}</Text>
+        </IconLine>
         <VerifiedBadges business={business} />
         {business.emergency ? (
           <View style={{ gap: 8 }}>
@@ -125,106 +120,115 @@ export default function ProScreen() {
             <Button
               variant="emergency"
               fullWidth
-              onPress={() => router.push(requestHref({ service: service.slug, pro: business.slug, urgency: "emergency" }))}
-              accessibilityHint={`Asks ${first} for urgent help`}
+              onPress={() => book({ service: service.slug, pro: business.slug, urgency: "emergency" })}
+              accessibilityHint={`Asks ${first} to come out now`}
               testID="pro-emergency"
             >
-              Emergency? Ask {first} now
+              Emergency? Book {first} now
             </Button>
           </View>
         ) : null}
       </View>
 
-      <Gallery business={business} />
-
-      <Card style={{ gap: 10 }} testID="pro-facts">
-        <IconLine icon={CalendarCheck}>On LekkerFix since {sinceText(business.joined)}</IconLine>
-        {business.yearsExperience ? <IconLine icon={Briefcase}>{yearsText(business.yearsExperience)}</IconLine> : null}
-        <IconLine icon={Route}>Travels up to {business.radiusKm} km</IconLine>
-        {business.languages.length > 0 ? <IconLine icon={Languages}>Speaks {business.languages.join(", ")}</IconLine> : null}
-      </Card>
-
-      {offered.length > 1 ? (
-        <View style={{ gap: 10 }}>
-          <Heading size="xl">What they do</Heading>
-          <View accessibilityRole="list" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {offered.map((s, i) => (
-              <Badge key={s.slug} tone={i === 0 ? "brand" : "neutral"}>
-                {s.name}
-              </Badge>
-            ))}
-          </View>
+      <View style={{ gap: 16 }} testID="pro-services">
+        <View style={{ gap: 4 }}>
+          <Heading>Services</Heading>
+          <Text color="inkSoft">Choose a service to book a day.</Text>
         </View>
-      ) : null}
-
-      {business.bio ? (
-        <View style={{ gap: 8 }}>
-          <Heading size="xl">About</Heading>
-          <Text>{business.bio}</Text>
-        </View>
-      ) : null}
-
-      <View style={{ gap: 10 }}>
-        <Heading size="xl">Services and prices</Heading>
-        {listings.length ? (
-          <>
-            <Text color="inkSoft">Choose one of these, or ask them for anything else.</Text>
-            <Card padded={false}>
-              {listings.map((l, i) => {
-                const listingService = getService(catalog, l.service);
-                const details = [offered.length > 1 ? listingService?.name : undefined, l.duration].filter(Boolean);
-                return (
-                  <View key={l.id} style={{ gap: 10, padding: 16, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }} testID={`listing-${l.id}`}>
-                    <View style={{ gap: 2 }}>
-                      <Text size="lg" weight="bold">
-                        {l.name}
-                      </Text>
-                      {details.length > 0 ? <Text color="inkSoft">{details.join(" · ")}</Text> : null}
-                      {l.description ? <Text color="inkSoft">{l.description}</Text> : null}
-                    </View>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 16, rowGap: 8 }}>
-                      <Text size="lg" weight="bold" tabular>
-                        {listingPrice(l)}
-                      </Text>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onPress={() => router.push(requestHref({ service: l.service, listing: l.id, pro: business.slug }))}
-                        accessibilityLabel={`Choose ${l.name}`}
-                        testID={`listing-${l.id}-book`}
-                      >
-                        Choose
-                      </Button>
-                    </View>
-                  </View>
-                );
-              })}
-            </Card>
-          </>
-        ) : (
-          <Card tone="sand">
-            <Text>
-              {business.name} hasn&apos;t listed prices yet. Send them your request and agree the price directly.
-            </Text>
-          </Card>
-        )}
+        {offered.map((s) => {
+          const listed = pricesFor(catalog, business, s.slug);
+          return (
+            <View key={s.slug} style={{ gap: 8 }}>
+              {offered.length > 1 ? <Heading size="xl">{s.name}</Heading> : null}
+              <Card padded={false}>
+                {listed.map((l, i) => (
+                  <ServiceLine
+                    key={l.id}
+                    first={i === 0}
+                    name={l.name}
+                    details={[l.duration, l.description].filter(Boolean).join(" · ")}
+                    price={listingPrice(l)}
+                    onBook={() => book({ service: s.slug, listing: l.id, pro: business.slug })}
+                    testID={`listing-${l.id}`}
+                  />
+                ))}
+                <ServiceLine
+                  first={!listed.length}
+                  name={listed.length ? "Something else" : s.name}
+                  details={listed.length ? `Describe what you need and agree the price with ${first}.` : "Prices agreed with you before any work starts."}
+                  onBook={() => book({ service: s.slug, pro: business.slug })}
+                  testID={`listing-other-${s.slug}`}
+                />
+              </Card>
+            </View>
+          );
+        })}
       </View>
 
       <Reviews business={business} reviews={reviews.data?.reviews ?? []} loading={reviews.loading} />
 
+      <View style={{ gap: 10 }}>
+        <Heading size="xl">About</Heading>
+        {business.bio ? <Text>{business.bio}</Text> : null}
+        <Card style={{ gap: 10 }} testID="pro-facts">
+          <IconLine icon={UserRound}>{business.contactName}</IconLine>
+          <IconLine icon={CalendarCheck}>On LekkerFix since {sinceText(business.joined)}</IconLine>
+          {business.yearsExperience ? <IconLine icon={Briefcase}>{yearsText(business.yearsExperience)}</IconLine> : null}
+          {business.languages.length > 0 ? <IconLine icon={Languages}>Speaks {business.languages.join(", ")}</IconLine> : null}
+        </Card>
+      </View>
+
       <View style={{ gap: 8 }}>
         <Heading size="xl">Areas covered</Heading>
-        <IconLine icon={MapPin} color="ink">
+        <IconLine icon={Route} color="ink">
           {`Travels up to ${business.radiusKm} km from ${business.base}`}
           {areas.length ? `, including ${areas.join(", ")}${more > 0 ? ` and ${more} more` : ""}.` : "."}
         </IconLine>
       </View>
 
       <Text color="inkSoft" align="center">
-        Asking is free. Only {first} gets your request. They accept it with a day and time, you can call, WhatsApp or message
-        them, and you pay {first} directly.
+        Booking is free. You choose the day, {first} confirms the time, and you pay {first} directly once it&apos;s done.
       </Text>
     </Screen>
+  );
+}
+
+// One service on their menu: its name, details and price, and Book.
+function ServiceLine({
+  first,
+  name,
+  details,
+  price,
+  onBook,
+  testID,
+}: {
+  first: boolean;
+  name: string;
+  details?: string;
+  price?: string;
+  onBook: () => void;
+  testID: string;
+}) {
+  return (
+    <View
+      style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderTopWidth: first ? 0 : 1, borderTopColor: colors.line }}
+      testID={testID}
+    >
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text size="lg" weight="bold">
+          {name}
+        </Text>
+        {details ? <Text color="inkSoft">{details}</Text> : null}
+        {price ? (
+          <Text weight="bold" tabular>
+            {price}
+          </Text>
+        ) : null}
+      </View>
+      <Button size="sm" variant="secondary" onPress={onBook} accessibilityLabel={`Book ${name}`} testID={`${testID}-book`}>
+        Book
+      </Button>
+    </View>
   );
 }
 

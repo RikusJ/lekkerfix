@@ -1,11 +1,11 @@
 import { View } from "react-native";
 import { router } from "expo-router";
 import { MapPin } from "lucide-react-native";
-import { getService } from "@shared/data";
+import { getService, listingsOf, offers, pricesFor } from "@shared/data";
 import { formatDate } from "@shared/jobs";
-import { businessPrice } from "@shared/prices";
+import { listingPrice } from "@shared/prices";
 import type { Business } from "@shared/types";
-import { Avatar, Badge, Card, RatingLine, Text, VerifiedBadges } from "@/components/ui";
+import { Badge, Card, RatingLine, Text, VerifiedBadges } from "@/components/ui";
 import { useCatalog } from "@/lib/catalog";
 import { proHref } from "@/lib/routes";
 import { colors } from "@/lib/theme";
@@ -28,83 +28,89 @@ export function yearsText(years: number) {
   return `${years} ${years === 1 ? "year" : "years"} experience`;
 }
 
-// A business in a list, like the website's <ProCard>: their photos, the
-// trade, the name, the rating, where they are, the checks we've confirmed
-// and the price. The whole card opens their profile ("See their profile ›").
-export function ProCard({ business, km }: { business: Business; km?: number }) {
+// A business in a list, like the website's <ProCard> and a venue on
+// Fresha: big photos, the name, rating and area, then a few of its services
+// with their prices. The whole card opens their page, keeping where and
+// when the customer searched for.
+export function ProCard({
+  business,
+  km,
+  service: forService,
+  href = proHref(business.slug),
+}: {
+  business: Business;
+  km?: number;
+  // The service searched for, whose prices come first.
+  service?: string;
+  href?: string;
+}) {
   const catalog = useCatalog();
-  const service = getService(catalog, business.service);
-  const also = business.services
-    .slice(1)
-    .map((slug) => getService(catalog, slug)?.name)
-    .filter(Boolean);
-  const price = businessPrice(business);
+  const service = getService(catalog, forService && offers(business, forService) ? forService : business.service);
+  const all = listingsOf(catalog, business);
+  const first = service ? pricesFor(catalog, business, service.slug) : [];
+  const shown = [...first, ...all.filter((l) => !first.includes(l))].slice(0, 3);
   const rated = business.rating ? `Rated ${business.rating.average.toFixed(1)} from ${business.rating.count} reviews` : "New on LekkerFix";
-  const where = km !== undefined ? `${business.base}, ${formatKm(km)} away` : `Based in ${business.base}`;
+  const where = km !== undefined ? `${business.base} · ${formatKm(km)} away` : business.base;
+  const more = all.length > shown.length ? `See all ${all.length} services ›` : "See their page ›";
 
   return (
     <Card
-      onPress={() => router.push(proHref(business.slug))}
+      onPress={() => router.push(href)}
       chevron={false}
-      accessibilityLabel={[business.name, service?.pro, rated, where, `${price.amount}${price.note ? ` ${price.note}` : ""}`].filter(Boolean).join(". ")}
-      accessibilityHint="Opens their profile"
+      accessibilityLabel={[business.name, rated, where, service?.pro, ...shown.map((l) => `${l.name}, ${listingPrice(l)}`)].filter(Boolean).join(". ")}
+      accessibilityHint="Opens their page"
       padded={false}
       testID={`pro-${business.slug}`}
     >
-      <PhotoStrip business={business} height={130} />
-      <View style={{ padding: 16 }}>
-        <View style={{ flexDirection: "row", gap: 12 }}>
-          <Avatar name={business.name} color={business.color} logo={business.logo} size={48} />
-          <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-            <View style={{ gap: 2 }}>
-              {service ? (
-                <Text weight="bold" color="brand700">
-                  {service.pro}
-                  {also.length > 0 ? (
-                    <Text weight="normal" color="inkSoft">
-                      {` · Also ${also.join(", ")}`}
-                    </Text>
-                  ) : null}
-                </Text>
-              ) : null}
-              <Text size="xl" weight="bold">
-                {business.name}
-              </Text>
-              <Text color="inkSoft">
-                {business.contactName}
-                {business.yearsExperience ? ` · ${yearsText(business.yearsExperience)}` : ""}
-              </Text>
-            </View>
-            <RatingLine rating={business.rating} />
-            {business.emergency ? <Badge tone="emergency">Emergency call-outs</Badge> : null}
-            <IconLine icon={MapPin}>{where}</IconLine>
-            <VerifiedBadges business={business} compact />
+      <View>
+        <PhotoStrip business={business} height={170} />
+        {business.emergency ? (
+          <View style={{ position: "absolute", top: 10, left: 10 }}>
+            <Badge tone="emergency">Emergency call-outs</Badge>
           </View>
-        </View>
-        <View
-          style={{
-            marginTop: 12,
-            paddingTop: 12,
-            borderTopWidth: 1,
-            borderTopColor: colors.line,
-            flexDirection: "row",
-            flexWrap: "wrap",
-            alignItems: "flex-end",
-            justifyContent: "space-between",
-            columnGap: 12,
-            rowGap: 4,
-          }}
-        >
-          <View style={{ flexShrink: 1 }}>
-            <Text size="xl" weight="bold" tabular>
-              {price.amount}
+        ) : null}
+      </View>
+      <View style={{ padding: 16, gap: 4 }}>
+        <Text size="xl" weight="bold">
+          {business.name}
+        </Text>
+        <RatingLine rating={business.rating} />
+        <IconLine icon={MapPin}>
+          {where}
+          {service ? (
+            <Text weight="bold" color="brand700">
+              {` · ${service.pro}`}
             </Text>
-            {price.note ? <Text color="inkSoft">{price.note}</Text> : null}
-          </View>
-          <Text weight="bold" color="brand700">
-            See their profile ›
-          </Text>
+          ) : null}
+        </IconLine>
+        <View style={{ marginTop: 4 }}>
+          <VerifiedBadges business={business} compact />
         </View>
+        <View style={{ marginTop: 8, borderTopWidth: 1, borderTopColor: colors.line }}>
+          {shown.length > 0 ? (
+            shown.map((l) => (
+              <View
+                key={l.id}
+                style={{ flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line }}
+              >
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text weight="bold">{l.name}</Text>
+                  {l.duration ? <Text color="inkSoft">{l.duration}</Text> : null}
+                </View>
+                <Text weight="bold" tabular>
+                  {listingPrice(l)}
+                </Text>
+              </View>
+            ))
+          ) : (
+            <Text color="inkSoft" style={{ paddingTop: 10 }}>
+              Prices agreed with you before any work starts.
+            </Text>
+          )}
+        </View>
+        <Text weight="bold" color="brand700" style={{ marginTop: 8 }}>
+          {more}
+        </Text>
       </View>
     </Card>
   );

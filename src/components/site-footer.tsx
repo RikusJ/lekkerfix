@@ -22,7 +22,6 @@ export function SiteFooter() {
               </p>
             </div>
             <FooterCol title="For customers">
-              <FooterLink href="/request">Ask for help</FooterLink>
               <FooterLink href="/pros">Find a pro</FooterLink>
               <FooterLink href="/#services">All services</FooterLink>
               <FooterLink href={emergencyHref}>Emergency help</FooterLink>
