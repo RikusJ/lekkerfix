@@ -9,6 +9,7 @@ import {
   ChevronRight,
   CircleAlert,
   Clock,
+  Flag,
   Hourglass,
   Inbox,
   MapPin,
@@ -21,6 +22,7 @@ import { ButtonLink, EmptyState, cardLinkClass, tappableCardClass } from "@/comp
 import { site } from "@/lib/config";
 import { formatDate } from "@/lib/jobs";
 import { getAllServices, getOverview } from "@/lib/server/admin";
+import { openComplaintCount } from "@/lib/server/complaints";
 import { requireAdmin } from "@/lib/server/auth";
 import { setBusinessStatus } from "./actions";
 import { ActionForm, FormButton } from "./forms";
@@ -30,7 +32,11 @@ export const metadata: Metadata = { title: "Admin overview" };
 
 export default async function AdminOverviewPage() {
   const me = await requireAdmin("/admin");
-  const [{ counts, waiting, latest }, services] = await Promise.all([getOverview(), getAllServices()]);
+  const [{ counts, waiting, latest }, services, complaints] = await Promise.all([
+    getOverview(),
+    getAllServices(),
+    openComplaintCount(),
+  ]);
   const bySlug = new Map(services.map((s) => [s.slug, s]));
   const firstName = me.name.trim().split(/\s+/)[0];
 
@@ -52,7 +58,14 @@ export default async function AdminOverviewPage() {
         />
         <Stat href="/admin/businesses?status=approved" icon={<BadgeCheck />} label="Approved businesses" value={counts.approved} />
         <Stat href="/admin/businesses?status=suspended" icon={<Ban />} label="Suspended businesses" value={counts.suspended} />
-        <Stat href="/admin/requests?status=open" icon={<Clock />} label="Requests waiting for quotes" value={counts.open} />
+        <Stat
+          href="/admin/complaints"
+          icon={<Flag />}
+          label="Open complaints"
+          value={complaints}
+          attention={complaints > 0 ? "Answer within 2 working days" : undefined}
+        />
+        <Stat href="/admin/requests?status=open" icon={<Clock />} label="Requests waiting for a business" value={counts.open} />
         <Stat href="/admin/requests" icon={<CalendarDays />} label="Requests in the last 7 days" value={counts.week} />
         <Stat href="/admin/accounts" icon={<Users />} label="Accounts" value={counts.accounts} />
         <Stat href="/admin/services" icon={<Shapes />} label="Services on the site" value={counts.services} />

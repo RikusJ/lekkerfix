@@ -54,7 +54,7 @@ export default async function SchedulePage() {
             </ButtonLink>
           }
         >
-          When a customer accepts your quote, the appointment shows here on its day, with the address and their number.
+          When you accept a request, the appointment shows here on its day, with the address and their number.
         </EmptyState>
       ) : (
         <div className="space-y-10">
@@ -73,7 +73,7 @@ export default async function SchedulePage() {
             </Group>
           ))}
           {noTime.length > 0 && (
-            <Group title="Time still to agree" intro="Booked before quotes had a time. Phone the customer to agree one.">
+            <Group title="Time still to agree" intro="Booked without a time. Phone the customer to agree one.">
               {noTime.map((lead) => (
                 <Item key={lead.id} lead={lead} service={services.get(lead.service)} />
               ))}

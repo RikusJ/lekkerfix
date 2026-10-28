@@ -26,6 +26,7 @@ import { setFlash } from "@/components/business/flash";
 import { showBusinessTab } from "@/components/business/navigation";
 import { openPrivacyPolicy } from "@/components/privacy-link";
 import { SignupDone, type SignupDoneState } from "@/components/signup-done";
+import { GoogleButton, OrDivider } from "@/components/google-button";
 import { Button, Card, Heading, Notice, Screen, Text, TextField, Title } from "@/components/ui";
 import { api, errorMessage, fieldErrors } from "@/lib/api";
 import { isCustomer, useAuth } from "@/lib/auth";
@@ -178,6 +179,9 @@ export default function SignupScreen() {
       <Title subtitle="Free to join. Tell us the basics now. You can add your services and prices once you're in.">
         Sign up as a Contractor or Business
       </Title>
+
+      <GoogleButton kind="business" label="Sign up with Google" />
+      <OrDivider />
 
       <View {...place("about")}>
         <Card panel style={{ gap: 20 }}>

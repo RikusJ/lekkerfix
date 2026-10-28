@@ -3,23 +3,22 @@ import { after } from "next/server";
 import { appointmentText } from "@/lib/appointments";
 import { createSecretClient } from "@/lib/supabase/server";
 import type { Party } from "@/lib/types";
-import { getCatalog } from "./catalog";
-import { matchingBusinesses } from "./jobs";
 
-// Emails that tell people something happened: a new request for a
-// business, a quote or an answer for the customer, a confirmed, moved or
-// cancelled appointment, and a reminder the day before. They go through
-// Resend (https://resend.com) once RESEND_API_KEY is set; until then they
-// are only logged. Customers who sent a request without an account have no
-// email address, so they see the news on their request's page instead.
+// Emails that tell people something happened: a new request for the
+// business a customer chose, its answer for the customer, messages between
+// them, a moved or cancelled appointment, a reminder the day before, and
+// complaints for the LekkerFix team. They go through Resend
+// (https://resend.com) once RESEND_API_KEY is set; until then they are only
+// logged. Customers who gave no email address (it's optional without an
+// account) see the news on their request's page instead.
 //
 // Each one is sent after the answer has gone back (next/server's after()),
 // so a slow or failing email never holds up or breaks the change itself.
 
 const FROM = process.env.EMAIL_FROM?.trim() || "LekkerFix <notifications@notifications.lekkerfix.com>";
-// A request goes to at most this many businesses by email; the rest see it
-// in their requests list.
-const MAX_REQUEST_EMAILS = 30;
+// A message is emailed unless the same person already wrote in this long,
+// so a quick back-and-forth sends one email, not one per line.
+const MESSAGE_QUIET_MS = 10 * 60 * 1000;
 
 function siteUrl() {
   return process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "") || "http://localhost:3000";
@@ -78,14 +77,10 @@ type JobRow = {
   lead_id: string;
   number: number;
   title: string;
-  category: string;
   business_id: string | null;
-  direct: boolean;
-  lat: number | null;
-  lng: number | null;
   customer_id: string | null;
   customer_name: string;
-  accepted_quote_id: string | null;
+  customer_email: string;
   starts_at: string | null;
   hours: number | string | null;
   move_starts_at: string | null;
@@ -96,7 +91,7 @@ type JobRow = {
 };
 
 const JOB_COLUMNS =
-  "id, lead_id, number, title, category, business_id, direct, lat, lng, customer_id, customer_name, accepted_quote_id, starts_at, hours, move_starts_at, move_note, cancel_reason, address, location_label";
+  "id, lead_id, number, title, business_id, customer_id, customer_name, customer_email, starts_at, hours, move_starts_at, move_note, cancel_reason, address, location_label";
 
 async function loadJob(jobId: string) {
   const db = createSecretClient();
@@ -113,48 +108,41 @@ function firstName(name: string) {
 
 // A business's name and the email its owner logs in with, or the public
 // email on its profile when the login has none.
-async function businessContacts(ids: string[]) {
-  const contacts = new Map<string, Contact>();
-  if (!ids.length) return contacts;
+async function businessContact(id: string | null): Promise<Contact | null> {
+  if (!id) return null;
   const db = createSecretClient();
-  const { data, error } = await db.from("businesses").select("id, name, contact_name, email, owner_id").in("id", ids);
-  if (error) throw new Error(`Couldn't load businesses: ${error.message}`);
-  const rows = data as { id: string; name: string; contact_name: string; email: string; owner_id: string }[];
-  const owners = await db.from("profiles").select("id, email").in("id", rows.map((b) => b.owner_id));
-  if (owners.error) throw new Error(`Couldn't load business owners: ${owners.error.message}`);
-  const ownerEmail = new Map((owners.data as { id: string; email: string }[]).map((p) => [p.id, p.email]));
-  for (const b of rows) {
-    const email = ownerEmail.get(b.owner_id) || b.email;
-    if (email) contacts.set(b.id, { name: b.name, firstName: firstName(b.contact_name), email });
-  }
-  return contacts;
+  const { data, error } = await db.from("businesses").select("name, contact_name, email, owner_id").eq("id", id).maybeSingle();
+  if (error) throw new Error(`Couldn't load the business: ${error.message}`);
+  const b = data as { name: string; contact_name: string; email: string; owner_id: string } | null;
+  if (!b) return null;
+  const owner = await db.from("profiles").select("email").eq("id", b.owner_id).maybeSingle();
+  if (owner.error) throw new Error(`Couldn't load the business owner: ${owner.error.message}`);
+  const email = (owner.data as { email: string } | null)?.email || b.email;
+  return email ? { name: b.name, firstName: firstName(b.contact_name), email } : null;
 }
 
-async function businessContact(id: string | null) {
-  return id ? ((await businessContacts([id])).get(id) ?? null) : null;
-}
-
-// The customer, when the request is saved to an account with an email.
+// The customer: the email they gave with the request, or their account's.
 async function customerContact(job: JobRow): Promise<Contact | null> {
-  if (!job.customer_id) return null;
-  const db = createSecretClient();
-  const { data, error } = await db.from("profiles").select("email").eq("id", job.customer_id).maybeSingle();
-  if (error) throw new Error(`Couldn't load the customer: ${error.message}`);
-  const email = (data as { email: string } | null)?.email;
+  let email = job.customer_email;
+  if (!email && job.customer_id) {
+    const db = createSecretClient();
+    const { data, error } = await db.from("profiles").select("email").eq("id", job.customer_id).maybeSingle();
+    if (error) throw new Error(`Couldn't load the customer: ${error.message}`);
+    email = (data as { email: string } | null)?.email ?? "";
+  }
   return email ? { name: job.customer_name, firstName: firstName(job.customer_name), email } : null;
 }
 
-// The business the customer booked.
-async function bookedBusinessId(job: JobRow) {
-  if (!job.accepted_quote_id) return null;
+// Everyone who can open the admin area, for complaints.
+async function adminEmails() {
   const db = createSecretClient();
-  const { data, error } = await db.from("quotes").select("business_id").eq("id", job.accepted_quote_id).maybeSingle();
-  if (error) throw new Error(`Couldn't load the quote: ${error.message}`);
-  return (data as { business_id: string } | null)?.business_id ?? null;
+  const { data, error } = await db.from("profiles").select("email").eq("role", "admin");
+  if (error) throw new Error(`Couldn't load admins: ${error.message}`);
+  return (data as { email: string }[]).map((p) => p.email).filter(Boolean);
 }
 
-const customerLink = (job: JobRow) => `${siteUrl()}/jobs/${job.id}`;
-const leadLink = (job: JobRow) => `${siteUrl()}/business/requests/${job.lead_id}`;
+const customerLink = (job: Pick<JobRow, "id">) => `${siteUrl()}/jobs/${job.id}`;
+const leadLink = (job: Pick<JobRow, "lead_id">) => `${siteUrl()}/business/requests/${job.lead_id}`;
 const scheduleLink = () => `${siteUrl()}/business/schedule`;
 
 function when(job: JobRow, iso = job.starts_at) {
@@ -167,81 +155,33 @@ function place(job: JobRow) {
 
 // --- The emails ----------------------------------------------------------------
 
-// A new request, to the businesses it went to.
+// A new request, to the business the customer chose. Also tells the
+// customer it's on its way, with their private link, when they gave an email.
 export function newRequest(jobId: string) {
   later("new request", async () => {
     const job = await loadJob(jobId);
     if (!job) return;
-    const declines = await createSecretClient().from("lead_declines").select("business_id").eq("job_id", jobId);
-    if (declines.error) throw new Error(`Couldn't load the request: ${declines.error.message}`);
-    const declined = new Set((declines.data as { business_id: string }[]).map((d) => d.business_id));
-    const ids = matchingBusinesses(await getCatalog(), job)
-      .map((b) => b.id)
-      .filter((id) => !declined.has(id))
-      .slice(0, MAX_REQUEST_EMAILS);
-    const contacts = await businessContacts(ids);
-    for (const business of contacts.values()) {
-      await sendEmail({
-        to: business.email,
-        subject: job.direct ? `${firstName(job.customer_name)} asked you directly: ${job.title}` : `New request near you: ${job.title}`,
-        lines: [
-          `Hi ${business.firstName},`,
-          job.direct
-            ? `${firstName(job.customer_name)} in ${job.location_label} asked ${business.name} for "${job.title}". Accept it with a day and time you can come, or let them know you can't take it.`
-            : `Someone in ${job.location_label} needs "${job.title}". Send a quote with a day and time you can come.`,
-        ],
-        button: { label: "Open the request", url: leadLink(job) },
-      });
-    }
-  });
-}
-
-// A quote, new or changed, to the customer.
-export function quoteSent(jobId: string, businessId: string, updated: boolean) {
-  later("quote", async () => {
-    const job = await loadJob(jobId);
-    if (!job) return;
-    const [customer, business] = await Promise.all([customerContact(job), businessContact(businessId)]);
-    if (!customer || !business) return;
-    await sendEmail({
-      to: customer.email,
-      subject: `${business.name} ${updated ? "changed their quote" : "sent you a quote"}`,
-      lines: [
-        `Hi ${customer.firstName},`,
-        `${business.name} ${updated ? "changed their quote" : "replied"} to your request "${job.title}". Open your request to see their price and the time they can come, and accept it if it suits you.`,
-      ],
-      button: { label: "See the quote", url: customerLink(job) },
-    });
-  });
-}
-
-// The customer accepted a quote: the appointment is confirmed.
-export function booked(jobId: string) {
-  later("booking", async () => {
-    const job = await loadJob(jobId);
-    if (!job) return;
-    const business = await businessContact(await bookedBusinessId(job));
-    const customer = await customerContact(job);
+    const [business, customer] = await Promise.all([businessContact(job.business_id), customerContact(job)]);
     if (business) {
       await sendEmail({
         to: business.email,
-        subject: `Booked: ${job.title}, ${when(job)}`,
+        subject: `${firstName(job.customer_name)} chose you: ${job.title}`,
         lines: [
           `Hi ${business.firstName},`,
-          `${job.customer_name} accepted your quote. You're booked for ${when(job)} at ${place(job)}.`,
-          "Their phone number and address are on the request, and the job is in your schedule.",
+          `${job.customer_name} in ${job.location_label} chose ${business.name} for "${job.title}".`,
+          "Open the request to see the details, phone or message them, and accept it with a day and time you can come. If you can't take it, let them know there so they can choose someone else.",
         ],
-        button: { label: "Open your schedule", url: scheduleLink() },
+        button: { label: "Open the request", url: leadLink(job) },
       });
     }
     if (customer && business) {
       await sendEmail({
         to: customer.email,
-        subject: `Confirmed: ${business.name}, ${when(job)}`,
+        subject: `Request #${job.number} sent to ${business.name}`,
         lines: [
           `Hi ${customer.firstName},`,
-          `You're booked with ${business.name} for ${when(job)}. They have your phone number and address.`,
-          "Need a different time? You can ask for one on your request.",
+          `We've sent "${job.title}" to ${business.name}. They'll accept it with a day and time, or let you know if they can't help. You can message or phone them from your request.`,
+          "Keep this email: the button below is your private link to the request.",
         ],
         button: { label: "Open your request", url: customerLink(job) },
       });
@@ -249,25 +189,129 @@ export function booked(jobId: string) {
   });
 }
 
-// A business turned down a request asked of it directly.
-export function declined(jobId: string, businessId: string) {
+// The customer cancelled the request, or sent it to another business,
+// before this one accepted it.
+export function requestWithdrawn(jobId: string, businessId: string) {
+  later("request withdrawn", async () => {
+    const job = await loadJob(jobId);
+    const business = await businessContact(businessId);
+    if (!job || !business) return;
+    await sendEmail({
+      to: business.email,
+      subject: `No longer needed: ${job.title}`,
+      lines: [`Hi ${business.firstName},`, `${job.customer_name} no longer needs you for "${job.title}". There's nothing more to do.`],
+    });
+  });
+}
+
+// The business accepted the request with a day and time: it's booked.
+export function accepted(jobId: string) {
+  later("booking", async () => {
+    const job = await loadJob(jobId);
+    if (!job) return;
+    const [business, customer] = await Promise.all([businessContact(job.business_id), customerContact(job)]);
+    if (customer && business) {
+      await sendEmail({
+        to: customer.email,
+        subject: `Booked: ${business.name}, ${when(job)}`,
+        lines: [
+          `Hi ${customer.firstName},`,
+          `${business.name} accepted your request "${job.title}". They're coming ${when(job)}.`,
+          "Need a different time? You can ask for one, or message them, on your request.",
+        ],
+        button: { label: "Open your request", url: customerLink(job) },
+      });
+    }
+    if (business) {
+      await sendEmail({
+        to: business.email,
+        subject: `Booked: ${job.title}, ${when(job)}`,
+        lines: [`Hi ${business.firstName},`, `You're booked for ${when(job)} at ${place(job)}, for ${job.customer_name}. It's in your schedule.`],
+        button: { label: "Open your schedule", url: scheduleLink() },
+      });
+    }
+  });
+}
+
+// The business turned the request down: the customer chooses another.
+export function declined(jobId: string, businessId: string, reason: string) {
   later("turned down", async () => {
     const job = await loadJob(jobId);
     if (!job) return;
     const [customer, business] = await Promise.all([customerContact(job), businessContact(businessId)]);
     if (!customer) return;
-    const name = business?.name ?? "The business you asked";
+    const name = business?.name ?? "The business you chose";
     await sendEmail({
       to: customer.email,
       subject: `${name} can't take your request`,
       lines: [
         `Hi ${customer.firstName},`,
-        `${name} can't help with "${job.title}" this time. We've sent your request to other businesses near you, and their quotes will show on your request.`,
+        `${name} can't help with "${job.title}" this time.`,
+        ...(reason ? [`They said: "${reason}"`] : []),
+        "Open your request to choose another business. Your details are kept, so it takes one tap.",
       ],
-      button: { label: "Open your request", url: customerLink(job) },
+      button: { label: "Choose another business", url: customerLink(job) },
     });
-    // The businesses it now goes to hear about it too.
-    newRequest(jobId);
+  });
+}
+
+// A new message: tell the other side, unless the writer already wrote a
+// moment ago (they were emailed then).
+export function newMessage(jobId: string, businessId: string, from: Party) {
+  later("message", async () => {
+    const db = createSecretClient();
+    const recent = await db
+      .from("messages")
+      .select("id")
+      .eq("job_id", jobId)
+      .eq("business_id", businessId)
+      .eq("sender", from)
+      .gte("created_at", new Date(Date.now() - MESSAGE_QUIET_MS).toISOString())
+      .limit(2);
+    if (recent.error) throw new Error(`Couldn't load messages: ${recent.error.message}`);
+    if ((recent.data ?? []).length > 1) return;
+    const job = await loadJob(jobId);
+    if (!job || job.business_id !== businessId) return;
+    const business = await businessContact(businessId);
+    if (!business) return;
+    if (from === "customer") {
+      await sendEmail({
+        to: business.email,
+        subject: `New message from ${firstName(job.customer_name)}: ${job.title}`,
+        lines: [`Hi ${business.firstName},`, `${job.customer_name} sent you a message about "${job.title}".`],
+        button: { label: "Read and reply", url: leadLink(job) },
+      });
+      return;
+    }
+    const customer = await customerContact(job);
+    if (customer) {
+      await sendEmail({
+        to: customer.email,
+        subject: `New message from ${business.name}`,
+        lines: [`Hi ${customer.firstName},`, `${business.name} sent you a message about "${job.title}".`],
+        button: { label: "Read and reply", url: customerLink(job) },
+      });
+    }
+  });
+}
+
+// The business marked the job done: ask the customer how it went.
+export function jobDone(jobId: string) {
+  later("job done", async () => {
+    const job = await loadJob(jobId);
+    if (!job) return;
+    const [customer, business] = await Promise.all([customerContact(job), businessContact(job.business_id)]);
+    if (!customer || !business) return;
+    await sendEmail({
+      to: customer.email,
+      subject: `How did ${business.name} do?`,
+      lines: [
+        `Hi ${customer.firstName},`,
+        `${business.name} marked "${job.title}" as done. A short review helps other people choose.`,
+        "Something not right? You can log a complaint on your request, and our team will look into it.",
+      ],
+      button: { label: "Leave a review", url: customerLink(job) },
+    });
   });
 }
 
@@ -276,7 +320,7 @@ export function moveAsked(jobId: string, by: Party) {
   later("new time", async () => {
     const job = await loadJob(jobId);
     if (!job?.move_starts_at) return;
-    const business = await businessContact(await bookedBusinessId(job));
+    const business = await businessContact(job.business_id);
     const newTime = when(job, job.move_starts_at);
     const note = job.move_note ? [`Their note: "${job.move_note}"`] : [];
     if (by === "customer" && business) {
@@ -314,10 +358,10 @@ export function moveAnswered(jobId: string, askedBy: Party, accepted: boolean) {
   later("new time answer", async () => {
     const job = await loadJob(jobId);
     if (!job) return;
-    const business = await businessContact(await bookedBusinessId(job));
+    const business = await businessContact(job.business_id);
     const outcome = accepted
       ? `The appointment is now ${when(job)}.`
-      : `The appointment stays at ${when(job)}. Call each other if you need to find another time.`;
+      : `The appointment stays at ${when(job)}. Message or call each other if you need to find another time.`;
     if (askedBy === "business" && business) {
       await sendEmail({
         to: business.email,
@@ -343,7 +387,7 @@ export function bookingCancelled(jobId: string, by: Party) {
   later("cancelled booking", async () => {
     const job = await loadJob(jobId);
     if (!job) return;
-    const business = await businessContact(await bookedBusinessId(job));
+    const business = await businessContact(job.business_id);
     const reason = job.cancel_reason ? [`The reason given: "${job.cancel_reason}"`] : [];
     if (by === "customer" && business) {
       await sendEmail({
@@ -362,11 +406,58 @@ export function bookingCancelled(jobId: string, by: Party) {
           `Hi ${customer.firstName},`,
           `${business.name} cancelled the appointment for "${job.title}" on ${when(job)}.`,
           ...reason,
-          "You can send a new request and get quotes from other businesses.",
+          "You can ask for help again and choose another business. If this wasn't fair, you can log a complaint on your request.",
         ],
         button: { label: "Ask for help again", url: `${siteUrl()}/request` },
       });
     }
+  });
+}
+
+// --- Complaints --------------------------------------------------------------------
+
+// A customer logged a complaint: tell the LekkerFix team, and confirm it to
+// the customer.
+export function complaintLogged(jobId: string, number: number, businessName: string) {
+  later("complaint", async () => {
+    const job = await loadJob(jobId);
+    if (!job) return;
+    for (const email of await adminEmails()) {
+      await sendEmail({
+        to: email,
+        subject: `Complaint #${number} about ${businessName}`,
+        lines: [`${job.customer_name} logged a complaint about ${businessName}, for request #${job.number} "${job.title}".`],
+        button: { label: "Open the complaint", url: `${siteUrl()}/admin/complaints` },
+      });
+    }
+    const customer = await customerContact(job);
+    if (customer) {
+      await sendEmail({
+        to: customer.email,
+        subject: `We've got your complaint #${number}`,
+        lines: [
+          `Hi ${customer.firstName},`,
+          `Thank you for telling us about ${businessName}. Our team reads every complaint and will get back to you within 2 working days.`,
+        ],
+        button: { label: "Open your request", url: customerLink(job) },
+      });
+    }
+  });
+}
+
+// The team resolved a complaint: tell the customer what they did.
+export function complaintResolved(jobId: string, number: number, note: string) {
+  later("complaint resolved", async () => {
+    const job = await loadJob(jobId);
+    if (!job) return;
+    const customer = await customerContact(job);
+    if (!customer) return;
+    await sendEmail({
+      to: customer.email,
+      subject: `Your complaint #${number} is resolved`,
+      lines: [`Hi ${customer.firstName},`, ...(note ? [note] : ["Our team has looked into your complaint and closed it."])],
+      button: { label: "Open your request", url: customerLink(job) },
+    });
   });
 }
 
@@ -393,8 +484,7 @@ export async function sendReminders(now = new Date()) {
   const jobs = data as JobRow[];
   for (const job of jobs) {
     try {
-      const business = await businessContact(await bookedBusinessId(job));
-      const customer = await customerContact(job);
+      const [business, customer] = await Promise.all([businessContact(job.business_id), customerContact(job)]);
       if (business) {
         await sendEmail({
           to: business.email,

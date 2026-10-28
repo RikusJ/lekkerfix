@@ -1,34 +1,28 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ComponentType, ReactNode } from "react";
-import { CalendarClock, CalendarPlus, Clock, FileText, MapPin, MessageCircle, Navigation, Phone, UserRound } from "lucide-react";
+import { CalendarClock, CalendarPlus, Clock, MapPin, Navigation, Star, UserRound } from "lucide-react";
 import { DashboardHeading, Panel } from "@/components/dashboard-shell";
 import { ServiceIcon } from "@/components/service-icon";
 import { SubmitButton } from "@/components/form";
 import { Badge, ButtonLink, Card, Notice, cardClass } from "@/components/ui";
+import { ContactButtons } from "@/components/conversation";
+import { Stars } from "@/components/rating";
 import { getService } from "@/lib/data";
-import {
-  appointmentText,
-  directionsUrl,
-  googleCalendarUrl,
-  hourOptions,
-  localDay,
-  localTime,
-  wazeUrl,
-} from "@/lib/appointments";
+import { appointmentText, directionsUrl, googleCalendarUrl, hourOptions, wazeUrl } from "@/lib/appointments";
 import { formatDateTime, whenText } from "@/lib/jobs";
-import { defaultQuoteType, listingPrice } from "@/lib/prices";
+import { listingPrice } from "@/lib/prices";
 import { requireBusinessAccount } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
 import { leadFor } from "@/lib/server/jobs";
-import type { Appointment, BookingType, Lead, QuoteType } from "@/lib/types";
+import type { Appointment, Lead } from "@/lib/types";
 import { answerNewTime, markJobDone } from "../../actions";
 import { BackLink } from "../../back-link";
-import { kmText, LeadBadges, leadState, quoteLine, quotesSoFar } from "../../lead-card";
+import { kmText, LeadBadges, leadState } from "../../lead-card";
 import { SetupBusiness } from "../../setup-business";
 import { ConfirmAction } from "../../ui";
 import { BookingActions } from "./booking-actions";
-import { QuotePanel } from "./quote-panel";
+import { AcceptPanel, LeadConversation } from "./accept-panel";
 
 export const metadata: Metadata = { title: "Request" };
 
@@ -46,10 +40,6 @@ export default async function RequestPage({ params }: Props) {
   const service = getService(catalog, lead.service);
   const booking = service?.booking ?? "quote";
   const customer = lead.customerFirstName || "the customer";
-  const canQuote =
-    !lead.contact &&
-    lead.status === "open" &&
-    (!lead.myQuote || lead.myQuote.status === "sent" || lead.myQuote.status === "withdrawn");
 
   return (
     <>
@@ -84,9 +74,7 @@ export default async function RequestPage({ params }: Props) {
 
           {lead.listing && (
             <Card tone="peach" padding="sm" className="mt-4">
-              <p className="font-bold text-brand-700">
-                {lead.direct ? `${capitalise(customer)} chose one of your services` : "First booked with another business"}
-              </p>
+              <p className="font-bold text-brand-700">{capitalise(customer)} chose one of your services</p>
               <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{lead.listing.name}</p>
               <p>
                 <span className="price font-bold">{listingPrice(lead.listing)}</span>
@@ -108,9 +96,6 @@ export default async function RequestPage({ params }: Props) {
             </Detail>
             <Detail icon={Clock} label="Sent">
               {formatDateTime(lead.createdAt)}
-            </Detail>
-            <Detail icon={FileText} label="Quotes from businesses">
-              {quotesSoFar(lead.quoteCount)}
             </Detail>
           </dl>
 
@@ -134,24 +119,30 @@ export default async function RequestPage({ params }: Props) {
           )}
         </Panel>
 
-        {lead.contact ? (
-          <Booked lead={lead} contact={lead.contact} />
-        ) : canQuote ? (
-          <QuotePanel
-            leadId={lead.id}
-            quote={lead.myQuote}
-            customer={customer}
-            initial={quoteDefaults(lead, booking)}
-            direct={lead.direct}
-            note={
-              lead.listing && lead.listing.price !== null
-                ? `${capitalise(customer)} chose "${lead.listing.name}" at ${listingPrice(lead.listing)}. Quote a different price if the job needs it.`
-                : undefined
-            }
-          />
-        ) : (
-          <Closed lead={lead} />
+        {lead.status === "open" && lead.contact && (
+          <>
+            <Contact lead={lead} contact={lead.contact} />
+            <AcceptPanel
+              leadId={lead.id}
+              customer={customer}
+              initial={acceptDefaults(lead)}
+              priceNote={
+                lead.listing
+                  ? `${capitalise(customer)} chose "${lead.listing.name}" at ${listingPrice(lead.listing)}. If the job needs a different price, agree it with ${customer} before you start.`
+                  : `There's no set price for this. Agree the price with ${customer} before you start, by phone or a message here.`
+              }
+            />
+          </>
         )}
+        {(lead.status === "booked" || lead.status === "done") && lead.contact && <Booked lead={lead} contact={lead.contact} />}
+        {lead.status === "cancelled" && <Closed lead={lead} />}
+        {lead.review && <ReviewCard review={lead.review} customer={customer} />}
+        <LeadConversation
+          leadId={lead.id}
+          customer={capitalise(customer)}
+          messages={lead.messages}
+          closed={lead.status === "cancelled"}
+        />
       </div>
     </>
   );
@@ -161,40 +152,62 @@ function capitalise(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-// The quote form starts from the quote already sent, or from the listing the
-// customer picked.
-function quoteDefaults(lead: Lead, booking: BookingType): Record<string, string> {
-  const quote = lead.myQuote;
-  if (quote) {
-    return {
-      priceType: quote.priceType,
-      price: String(quote.price),
-      priceMax: quote.priceMax === null ? "" : String(quote.priceMax),
-      message: quote.message,
-      available: quote.available,
-      ...(quote.startsAt ? { date: localDay(quote.startsAt), time: localTime(quote.startsAt) } : {}),
-      hours: quote.hours === null ? "" : String(quote.hours),
-    };
-  }
-  const listing = lead.listing;
-  const priceType: QuoteType = defaultQuoteType(booking, listing?.priceType);
+// The accept form starts from the day and length the customer asked for.
+function acceptDefaults(lead: Lead): Record<string, string> {
   return {
-    priceType,
-    price: listing?.price != null ? String(listing.price) : "",
-    priceMax: "",
-    message: "",
-    available: "",
-    // The day the customer asked for, when they picked one.
     date: lead.visit?.date ?? "",
     time: "",
     hours: lead.visit && hourOptions.includes(lead.visit.hours) ? String(lead.visit.hours) : "",
+    message: "",
   };
+}
+
+// Who asked, and how to reach them before accepting.
+function Contact({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["contact"]> }) {
+  const first = contact.name.split(" ")[0] || "the customer";
+  return (
+    <section className={cardClass()} aria-labelledby="contact-heading">
+      <h2 id="contact-heading" className="heading-3">
+        {capitalise(first)} chose you
+      </h2>
+      <p className="mt-1 text-ink-soft">
+        Only you can see these details. Call or WhatsApp {first} if you have questions before you accept.
+      </p>
+      <div className="mt-4">
+        <ContactButtons phone={contact.phone} name={first} whatsappText={`Hi ${first}, it's about your LekkerFix request #${lead.number}: ${lead.title}`} />
+      </div>
+      <dl className="mt-5 divide-y divide-line border-y border-line">
+        <ContactRow label="Name">{contact.name}</ContactRow>
+        <ContactRow label="Mobile number">{contact.phone}</ContactRow>
+        <ContactRow label="Address">{[contact.address, lead.location.label].filter(Boolean).join(", ")}</ContactRow>
+        {contact.accessNotes && (
+          <ContactRow label="Getting in">
+            <span className="whitespace-pre-line">{contact.accessNotes}</span>
+          </ContactRow>
+        )}
+      </dl>
+    </section>
+  );
+}
+
+function ReviewCard({ review, customer }: { review: NonNullable<Lead["review"]>; customer: string }) {
+  return (
+    <section className={cardClass()} aria-labelledby="review-heading">
+      <h2 id="review-heading" className="heading-3 flex items-center gap-2">
+        <Star className="size-6 text-amber-600" aria-hidden />
+        {capitalise(customer)}&apos;s review
+      </h2>
+      <div className="mt-2">
+        <Stars value={review.rating} className="size-6" />
+      </div>
+      {review.body && <p className="mt-2 whitespace-pre-line [overflow-wrap:anywhere]">&ldquo;{review.body}&rdquo;</p>}
+      <p className="mt-2 text-body-sm text-ink-soft">It shows on your public page.</p>
+    </section>
+  );
 }
 
 function Booked({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["contact"]> }) {
   const done = lead.status === "done";
-  const tel = contact.phone.replace(/[^\d+]/g, "");
-  const whatsapp = whatsappNumber(contact.phone);
   const first = contact.name.split(" ")[0] || "the customer";
   const state = leadState(lead);
   const appointment = lead.appointment;
@@ -215,26 +228,13 @@ function Booked({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["cont
       <p className="mt-1 text-ink-soft">
         {done
           ? "You marked this job as done. Thanks for using LekkerFix."
-          : `${first} accepted your quote${startsAt ? " and this time" : ""}. Only you can see these details.`}
+          : `You accepted ${first}'s request. Only you can see these details.`}
       </p>
 
       {move && !done && <MoveNotice lead={lead} move={move} customer={first} />}
 
-      <div className="mt-5 flex flex-wrap gap-3">
-        <ButtonLink href={`tel:${tel}`} variant={done ? "secondary" : "primary"} icon={<Phone aria-hidden />}>
-          Call {contact.phone}
-        </ButtonLink>
-        {whatsapp && (
-          <ButtonLink
-            href={`https://wa.me/${whatsapp}`}
-            target="_blank"
-            rel="noreferrer"
-            variant="secondary"
-            icon={<MessageCircle aria-hidden />}
-          >
-            WhatsApp {first}
-          </ButtonLink>
-        )}
+      <div className="mt-5">
+        <ContactButtons phone={contact.phone} name={first} />
       </div>
 
       {!done && (
@@ -259,9 +259,9 @@ function Booked({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["cont
             <span className="whitespace-pre-line">{contact.accessNotes}</span>
           </ContactRow>
         )}
-        {lead.myQuote && (
-          <ContactRow label="Your quote">
-            <span className="tabular-nums">{quoteLine(lead.myQuote)}</span>
+        {lead.listing && (
+          <ContactRow label="Service">
+            {lead.listing.name}, <span className="tabular-nums">{listingPrice(lead.listing)}</span>
           </ContactRow>
         )}
       </dl>
@@ -374,27 +374,14 @@ function Closed({ lead }: { lead: Lead }) {
       ) : (
         <>
           <h2 className="heading-3 mt-3">This request is closed</h2>
-          <p className="mt-1 text-ink-soft">It&apos;s no longer open for quotes, so there&apos;s nothing more to do here.</p>
+          <p className="mt-1 text-ink-soft">There&apos;s nothing more to do here.</p>
         </>
-      )}
-      {lead.myQuote && (
-        <p className="mt-3">
-          You quoted <span className="font-bold tabular-nums">{quoteLine(lead.myQuote)}</span>.
-        </p>
       )}
       <ButtonLink href="/business/requests" variant="secondary" className="mt-5">
         See your other requests
       </ButtonLink>
     </Panel>
   );
-}
-
-// "082 123 4567" -> "27821234567" for a wa.me link; other formats get none.
-function whatsappNumber(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  if (/^0\d{9}$/.test(digits)) return `27${digits.slice(1)}`;
-  if (/^27\d{9}$/.test(digits)) return digits;
-  return null;
 }
 
 function ContactRow({ label, children }: { label: string; children: ReactNode }) {

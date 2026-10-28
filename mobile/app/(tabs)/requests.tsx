@@ -54,28 +54,25 @@ type Row = {
   service: string;
   createdAt: string;
   status?: JobStatus;
-  quotes?: number;
-  bookedWith?: string | null;
+  business?: string | null; // the business it's with
   startsAt?: string | null;
   missing?: boolean;
 };
 
 function fromAccount(r: RequestListItem): Row {
-  return { id: r.id, title: r.title, service: r.service, createdAt: r.createdAt, status: r.status, quotes: r.quotes, bookedWith: r.bookedWith, startsAt: r.startsAt };
+  return { id: r.id, title: r.title, service: r.service, createdAt: r.createdAt, status: r.status, business: r.business, startsAt: r.startsAt };
 }
 
 function fromPhone(r: MyRequest, live?: Live): Row {
   const job = live?.job;
   if (!job) return { id: r.id, title: r.title, service: r.service, createdAt: r.createdAt, missing: live?.missing };
-  const booked = job.quotes.find((q) => q.status === "accepted");
   return {
     id: r.id,
     title: job.title,
     service: job.service,
     createdAt: job.createdAt,
     status: job.status,
-    quotes: job.status === "open" ? job.quotes.filter((q) => q.status === "sent").length : 0,
-    bookedWith: booked?.business.name ?? null,
+    business: job.business?.name ?? null,
     startsAt: job.status === "booked" ? (job.appointment?.startsAt ?? null) : null,
   };
 }
@@ -212,7 +209,7 @@ export default function MyRequestsScreen() {
         <EmptyState
           icon={ClipboardList}
           title="No requests yet"
-          message="Requests you send appear here, so you can compare quotes and book."
+          message="Requests you send appear here, so you can follow them and message the business."
           action={
             <Button size="lg" onPress={ask} testID="requests-start">
               Ask for help
@@ -274,7 +271,8 @@ export default function MyRequestsScreen() {
 function RequestRow({ row }: { row: Row }) {
   const catalog = useCatalog();
   const service = getService(catalog, row.service);
-  const status = row.status ? jobStatusBadge(row.status, row.quotes).label : row.missing ? "Not found" : "";
+  const needsBusiness = row.status === "open" && row.business === null;
+  const status = row.status ? jobStatusBadge(row.status, needsBusiness).label : row.missing ? "Not found" : "";
   const meta = `Sent ${formatDate(row.createdAt)} · ${service?.name ?? "Home service"}`;
   return (
     <Card onPress={() => router.push(jobHref(row.id))} accessibilityLabel={[row.title, status, meta].filter(Boolean).join(". ")} testID={`request-${row.id}`}>
@@ -285,12 +283,12 @@ function RequestRow({ row }: { row: Row }) {
             {row.title}
           </Text>
           {row.status ? (
-            <JobStatusBadge status={row.status} quotes={row.quotes} />
+            <JobStatusBadge status={row.status} needsBusiness={needsBusiness} />
           ) : row.missing ? (
             <Badge tone="danger">Not found</Badge>
           ) : null}
           {row.missing ? <Text color="inkSoft">We can&apos;t find this request any more.</Text> : null}
-          {(row.status === "booked" || row.status === "done") && row.bookedWith ? <Text>Booked with {row.bookedWith}</Text> : null}
+          {row.business ? <Text>{row.status === "open" ? `Sent to ${row.business}` : `With ${row.business}`}</Text> : null}
           {row.status === "booked" && row.startsAt ? <Text weight="bold">{appointmentText(row.startsAt)}</Text> : null}
           <Text color="inkSoft">{meta}</Text>
         </View>

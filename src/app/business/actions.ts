@@ -4,22 +4,25 @@ import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireBusinessAccount } from "@/lib/server/auth";
 import { readBusinessFields } from "@/lib/server/business-form";
-import { readListingFields, readQuoteInput } from "@/lib/server/business-dashboard";
+import { readAcceptInput, readListingFields } from "@/lib/server/business-dashboard";
 import { insertBusiness, updateBusiness } from "@/lib/server/businesses";
 import { CATALOG_TAG, getCatalog } from "@/lib/server/catalog";
 import { text, typedValues, type FormState } from "@/lib/server/form";
 import { readCancelReason, readMoveAnswer, readMoveInput } from "@/lib/server/appointment-form";
 import {
+  acceptLead,
   businessAnswerMove,
   businessCancelBooking,
   businessMove,
+  businessSendMessage,
   declineLead,
   isUuid,
   markDone,
-  saveQuote,
-  withdrawQuote,
 } from "@/lib/server/jobs";
+import { TOO_MANY_MESSAGES, overLimit } from "@/lib/server/rate-limit";
+import { readMessage } from "@/lib/server/requests";
 import * as listings from "@/lib/server/listings";
+import { MAX_WORK_PHOTOS, addPhoto, deletePhoto, isPhotoKind } from "@/lib/server/photos";
 import { createUserClient } from "@/lib/supabase/server";
 
 // Every action checks who is signed in and works only on their own
@@ -144,32 +147,51 @@ export async function deleteListing(form: FormData) {
   redirect("/business/services?done=deleted");
 }
 
-// --- Requests and quotes -----------------------------------------------------
-// The helpers in src/lib/server/jobs.ts check that the request is one this
-// business may see, and that the business is approved.
+// --- Requests -----------------------------------------------------------------
+// The helpers in src/lib/server/jobs.ts check that the request was sent to
+// this business, and that the business is approved.
 
-export async function sendQuote(_: FormState, form: FormData): Promise<FormState> {
+// Accepts a request with the day and time the business will come: the
+// appointment is then booked, and the customer is told.
+export async function acceptRequest(_: FormState, form: FormData): Promise<FormState> {
   const leadId = text(form, "leadId", 40);
   const { business } = await ownBusiness(isUuid(leadId) ? `/business/requests/${leadId}` : "/business/requests");
   if (!business) return { error: NO_BUSINESS };
   if (!isUuid(leadId)) return { error: "We can't find this request." };
 
-  const { input, errors } = readQuoteInput(form);
+  const { input, errors } = readAcceptInput(form);
   const values = typedValues(form);
   if (Object.keys(errors).length) return { error: CHECK_FIELDS, fields: errors, values };
 
-  const error = await saveQuote(business, leadId, input);
-  if (error) return { error, values };
+  if (!(await acceptLead(business, leadId, input.startsAt, input.hours, input.message))) {
+    return { error: "This request isn't waiting for you any more. Reload the page to see the latest.", values };
+  }
   refresh();
-  return { ok: "Your quote is sent. The customer sees it on their request page.", values };
+  return { ok: "Accepted. The customer is told the day and time.", values };
 }
 
-export async function withdrawMyQuote(form: FormData) {
+// Turns down a request, with a reason the customer sees. They then choose
+// another business.
+export async function declineRequest(_: FormState, form: FormData): Promise<FormState> {
   const leadId = text(form, "leadId", 40);
   const { business } = await ownBusiness("/business/requests");
-  if (business?.status !== "approved" || !isUuid(leadId)) return;
-  await withdrawQuote(business, leadId);
+  if (business?.status !== "approved" || !isUuid(leadId)) return { error: "We can't find this request." };
+  const reason = text(form, "reason", 300);
+  await declineLead(business, leadId, reason);
+  redirect("/business/requests?done=declined");
+}
+
+export async function sendBusinessMessage(leadId: string, body: string): Promise<{ error?: string }> {
+  const { business } = await ownBusiness("/business/requests");
+  if (business?.status !== "approved" || !isUuid(leadId)) return { error: "We can't find this request." };
+  const message = readMessage(body);
+  if (!message.ok) return { error: message.error };
+  if (await overLimit("message")) return { error: TOO_MANY_MESSAGES };
+  if (!(await businessSendMessage(business, leadId, message.body))) {
+    return { error: "This request is closed, so new messages can't be sent." };
+  }
   refresh();
+  return {};
 }
 
 export async function markJobDone(form: FormData) {
@@ -178,16 +200,6 @@ export async function markJobDone(form: FormData) {
   if (!business || !isUuid(leadId)) return;
   await markDone(business, leadId);
   refresh();
-}
-
-// Turns down a request a customer asked of this business directly. It goes
-// to other businesses nearby instead.
-export async function declineRequest(form: FormData) {
-  const leadId = text(form, "leadId", 40);
-  const { business } = await ownBusiness("/business/requests");
-  if (business?.status !== "approved" || !isUuid(leadId)) return;
-  await declineLead(business, leadId);
-  redirect("/business/requests?done=declined");
 }
 
 // --- Booked appointments ------------------------------------------------------
@@ -229,4 +241,33 @@ export async function cancelAppointment(_: FormState, form: FormData): Promise<F
   }
   refresh();
   return { ok: "The appointment is cancelled, and the customer has been told.", values };
+}
+
+// --- Photos ------------------------------------------------------------------------
+
+export async function addBusinessPhoto(kind: string, photo: string): Promise<{ error?: string }> {
+  const { business } = await ownBusiness("/business/photos");
+  if (!business) return { error: NO_BUSINESS };
+  if (!isPhotoKind(kind)) return { error: "Choose where the photo goes." };
+  const added = await addPhoto(business.id, kind, photo);
+  if ("problem" in added) {
+    return {
+      error:
+        added.problem === "full"
+          ? `You can show up to ${MAX_WORK_PHOTOS} photos of your work. Remove one to add another.`
+          : "That photo is too big or isn't a JPG or PNG. Try another.",
+    };
+  }
+  updateTag(CATALOG_TAG);
+  refresh();
+  return {};
+}
+
+export async function deleteBusinessPhoto(id: string): Promise<{ error?: string }> {
+  const { business } = await ownBusiness("/business/photos");
+  if (!business || !isUuid(id)) return { error: "We can't find that photo." };
+  await deletePhoto(business.id, id);
+  updateTag(CATALOG_TAG);
+  refresh();
+  return {};
 }

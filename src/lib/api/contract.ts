@@ -4,8 +4,8 @@
 // - Every response is JSON. Errors come back with a 4xx or 5xx status and an
 //   ApiError body: 400 for invalid input, 401 when the app must log in
 //   (again), 403 when the account may not do this, 404 when it doesn't exist
-//   or isn't theirs, 409 when it is no longer possible (a request closed, a
-//   quote already answered), 503 when Supabase isn't set up yet.
+//   or isn't theirs, 409 when it is no longer possible (a request closed or
+//   already accepted), 503 when Supabase isn't set up yet.
 // - Signed-in endpoints need `Authorization: Bearer <Supabase access token>`.
 //   The app signs in with supabase-js and the publishable key, and sends its
 //   current access token. Business endpoints answer 403 for a customer
@@ -19,14 +19,15 @@
 
 import type {
   Account,
+  AccountKind,
   Catalog,
   CustomerJob,
   Lead,
   OwnBusiness,
   OwnListing,
   PriceType,
-  QuoteType,
   RequestListItem,
+  Review,
 } from "../types";
 
 export type ApiError = {
@@ -40,10 +41,22 @@ export type Ok = { ok: true };
 // --- Public --------------------------------------------------------------------
 
 // GET /api/v1/catalog -> Catalog
+//   Photo addresses in it (business.logo, cover, photos) are paths on the
+//   website, such as /photos/<id>: put the website's address in front.
 export type CatalogResponse = Catalog;
+
+// GET /api/v1/businesses/:slug -> BusinessPageResponse (404 when not listed)
+// What a business's page shows beyond the catalog: its latest reviews.
+export type BusinessPageResponse = { reviews: Review[] };
 
 // --- Customer requests (no account needed; the id is the private link) -----------
 
+// A request goes to the one business the customer chose (pro, or the
+// business of the listing). That business accepts it with a day and time,
+// which books it, or turns it down; the customer then chooses another.
+// There are no quotes: prices come from the business's listings, and the
+// two agree the rest directly (phone, WhatsApp or messages).
+//
 // POST /api/v1/requests -> 201 CreatedRequest (429 after too many)
 //   Send `Authorization: Bearer <token>` of a signed-in customer to save the
 //   request to their account too. Without one, or with an expired one or a
@@ -51,7 +64,7 @@ export type CatalogResponse = Catalog;
 export type RequestInput = {
   service: string; // category slug
   listing?: string; // listing id, when booking a listed service
-  pro?: string; // business slug, when asking one business
+  pro?: string; // the chosen business's slug; needed unless `listing` is given
   problem: string; // one of the service's problems, or ""
   description: string;
   photos: string[]; // data:image/jpeg;base64,... each under 400,000 characters, at most 6
@@ -63,6 +76,7 @@ export type RequestInput = {
   accessNotes: string;
   name: string;
   phone: string;
+  email?: string; // optional, for news about the request by email
   // Optional: a new random uuid for each request. Sending again with the
   // same key (after a lost answer) returns the first request's id instead
   // of making a second one.
@@ -72,18 +86,33 @@ export type CreatedRequest = { id: string };
 
 // GET /api/v1/requests/:id -> CustomerJob
 //   ?photos=0 leaves out the photos (photos: []), for checking for news.
-// POST /api/v1/requests/:id/accept { quoteId } -> CustomerJob (409 when it can't be accepted any more)
-// POST /api/v1/requests/:id/cancel -> CustomerJob (409 when it can't be cancelled any more)
-// POST /api/v1/requests/:id/ask-everyone -> CustomerJob (409 when no longer open)
-//   Accepting a quote books the day and time on it (job.appointment). Once
-//   booked:
+// POST /api/v1/requests/:id/choose ChooseBusinessInput -> CustomerJob
+//   Sends an open request to another business (job.business is null after
+//   one turned it down). 400 when that business doesn't offer the service
+//   or turned this request down; 409 when the request is no longer open.
+// POST /api/v1/requests/:id/cancel -> CustomerJob (409 once booked: use cancel-booking)
+// POST /api/v1/requests/:id/messages MessageInput -> CustomerJob (409 with no business, or once cancelled)
+//   Once booked (job.appointment):
 // POST /api/v1/requests/:id/move MoveInput -> CustomerJob (asks the business for a new time; 409 when not booked)
 // POST /api/v1/requests/:id/move/answer MoveAnswerInput -> CustomerJob
 //   Answers the business's new time, or takes back the customer's own ask
 //   (409 when there is no new time waiting, or it has changed).
 // POST /api/v1/requests/:id/cancel-booking CancelBookingInput -> CustomerJob (409 when not booked)
+// POST /api/v1/requests/:id/done -> CustomerJob (the customer says it's finished; 409 before its time)
+//   Afterwards:
+// POST /api/v1/requests/:id/review ReviewInput -> CustomerJob (409 until done; again to change it)
+// POST /api/v1/requests/:id/complaint ComplaintInput -> CustomerJob
+//   To the LekkerFix team, about the business. One per request (409 after
+//   that, or with no business).
 export type CustomerJobResponse = CustomerJob;
-export type AcceptQuoteInput = { quoteId: string };
+export type ChooseBusinessInput = { business: string; listing?: string }; // business slug; a listing of theirs
+export type MessageInput = { body: string }; // 1 to 2000 characters
+export type ReviewInput = { rating: number; body?: string }; // rating 1 to 5; body up to 1000 characters
+export type ComplaintInput = {
+  reason: string; // a ComplaintReason (src/lib/complaints.ts)
+  details: string; // 10 to 2000 characters
+  photos?: string[]; // like a request's, at most 4
+};
 
 // A new time for a booked appointment, in the launch city's time.
 export type MoveInput = {
@@ -148,6 +177,12 @@ export type SignupResult = {
 // holds a customer's saved details, null for everyone else.
 export type MeResponse = { account: Account };
 
+// Signing in with Google: sign in with supabase-js
+// (signInWithOAuth({ provider: "google" })), which makes the login the
+// first time. Such a login hasn't chosen a kind yet (account.chooseKind):
+// POST /api/v1/me/kind ChooseKindInput -> MeResponse (403 once chosen)
+export type ChooseKindInput = { kind: AccountKind };
+
 // PATCH /api/v1/me CustomerDetailsInput -> MeResponse (customer accounts only; 403 otherwise)
 // Changes a customer's saved details, like /account. Fields left out keep
 // their values; an empty address or locationLabel clears it. A place sent
@@ -162,7 +197,7 @@ export type CustomerDetailsInput = {
 };
 
 // DELETE /api/v1/me -> Ok
-// Deletes the login with its business, services and quotes. A customer's
+// Deletes the login with its business, services and photos. A customer's
 // requests stay without an account, still opened by their ids; the ones not
 // booked yet are cancelled. Admin accounts can't be deleted this way (403).
 
@@ -206,26 +241,35 @@ export type ListingResponse = { listing: OwnListing };
 export type ListingActiveInput = { active: boolean };
 export type MoveListingInput = { direction: "up" | "down" };
 
-// GET /api/v1/business/leads -> LeadsResponse (empty lists until approved)
-// GET /api/v1/business/leads/:id -> LeadResponse
-// POST /api/v1/business/leads/:id/quote QuoteInput -> LeadResponse (sends or updates the quote)
-// POST /api/v1/business/leads/:id/withdraw -> LeadResponse
-// POST /api/v1/business/leads/:id/done -> LeadResponse (only the booked business)
-// POST /api/v1/business/leads/:id/decline -> Ok
-//   Turns down a request asked of this business directly (lead.direct). It
-//   then goes to the other businesses nearby, and no longer shows here.
-// POST /api/v1/business/leads/:id/move MoveInput -> LeadResponse (only the booked business)
-// POST /api/v1/business/leads/:id/move/answer MoveAnswerInput -> LeadResponse (only the booked business)
-// POST /api/v1/business/leads/:id/cancel CancelBookingInput -> LeadResponse (only the booked business)
-export type LeadsResponse = { open: Lead[]; quoted: Lead[]; booked: Lead[]; closed: Lead[] };
-export type LeadResponse = { lead: Lead };
-export type QuoteInput = {
-  priceType: QuoteType;
-  price: number; // whole rand; 0 only for a free call-out
-  priceMax?: number | null; // top of the range, for "estimate"
-  message?: string;
-  date: string; // the day they can come, YYYY-MM-DD in the launch city
-  time: string; // the time they can start, HH:MM
-  hours?: number | null; // roughly how long: 1, 2, 3, 4, 6 or 8
-  available?: string; // a note about timing, optional
+// GET /api/v1/business/photos -> PhotosResponse
+// POST /api/v1/business/photos PhotoInput -> 201 PhotosResponse (409 with 12 work photos already)
+//   A new logo or cover replaces the old one.
+// DELETE /api/v1/business/photos/:id -> PhotosResponse
+export type BusinessPhoto = { id: string; url: string }; // url: a path on the website, like the catalog's
+export type PhotosResponse = { logo: BusinessPhoto | null; cover: BusinessPhoto | null; work: BusinessPhoto[]; maxWork: number };
+export type PhotoInput = {
+  kind: "logo" | "cover" | "work";
+  photo: string; // data:image/jpeg;base64,... under 600,000 characters
 };
+
+// GET /api/v1/business/leads -> LeadsResponse (empty lists until approved)
+//   open: waiting for this business to accept or turn down; booked: booked
+//   and done; closed: cancelled.
+// GET /api/v1/business/leads/:id -> LeadResponse (with lead.messages)
+// POST /api/v1/business/leads/:id/accept AcceptInput -> LeadResponse (books it; 409 when no longer waiting)
+// POST /api/v1/business/leads/:id/decline DeclineInput -> Ok
+//   The customer is told and chooses another business; it no longer shows here.
+// POST /api/v1/business/leads/:id/messages MessageInput -> LeadResponse (409 once cancelled)
+// POST /api/v1/business/leads/:id/done -> LeadResponse (only once booked)
+// POST /api/v1/business/leads/:id/move MoveInput -> LeadResponse (only once booked)
+// POST /api/v1/business/leads/:id/move/answer MoveAnswerInput -> LeadResponse (only once booked)
+// POST /api/v1/business/leads/:id/cancel CancelBookingInput -> LeadResponse (only once booked)
+export type LeadsResponse = { open: Lead[]; booked: Lead[]; closed: Lead[] };
+export type LeadResponse = { lead: Lead };
+export type AcceptInput = {
+  date: string; // the day they'll come, YYYY-MM-DD in the launch city
+  time: string; // the time they'll start, HH:MM
+  hours?: number | null; // roughly how long: 1, 2, 3, 4, 6 or 8
+  message?: string; // to the customer, up to 2000 characters
+};
+export type DeclineInput = { reason?: string }; // up to 300 characters, shown to the customer

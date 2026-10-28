@@ -12,9 +12,9 @@ import {
   getService,
   groups,
   offers,
+  pricesFor,
   proNoun,
   servicesInGroup,
-  withDistance,
   type Business,
   type Catalog,
   type Listing,
@@ -43,12 +43,15 @@ import { focusQuietly } from "@/components/combobox";
 import { Field, FormMessage } from "@/components/form";
 import { ServiceIcon, ServiceIconDisc } from "@/components/service-icon";
 import { ServiceSearch, type ServiceSearchValue } from "@/components/service-search";
+import { BusinessChoice, type ChosenBusiness } from "@/components/business-choice";
 import { LocationInput } from "@/components/location-input";
 import { Button, Chip, Notice, TrustLine } from "@/components/ui";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 import { submitRequest } from "./actions";
 
 // One question per step. Each step's Continue button names the next one.
-const steps = ["Service", "Details", "When", "Where", "Check"] as const;
+const steps = ["Service", "Details", "When", "Where", "Choose", "Check"] as const;
+const CHOOSE = 4;
 const CHECK = steps.length - 1;
 
 type Draft = {
@@ -67,7 +70,8 @@ type Draft = {
   accessNotes: string;
   name: string;
   phone: string;
-  preferredPro?: string; // business slug
+  email: string;
+  preferredPro?: string; // the chosen business's slug
 };
 
 // What a step can be missing, and the id of the box to fix it in. The
@@ -80,6 +84,8 @@ const fieldIds = {
   address: "request-address",
   name: "request-name",
   phone: "request-phone",
+  email: "request-email",
+  business: "request-choose",
 } as const;
 type Problems = Partial<Record<keyof typeof fieldIds, string>>;
 
@@ -117,9 +123,9 @@ const detailExamples = {
 const MAX_PHOTOS = 6;
 
 const photoHints = {
-  callout: "Photos help pros quote accurately and bring the right parts.",
+  callout: "Photos help them see the problem and bring the right parts.",
   visit: "Photos of the space help them plan the time.",
-  quote: "Photos help pros give a closer estimate, sometimes without a site visit.",
+  quote: "Photos help them understand the job, sometimes without a site visit.",
 };
 
 function urgencyChoices(service: Service | undefined) {
@@ -146,14 +152,12 @@ function bestMatchNote(q: string, service: Service) {
 }
 
 function catchAllNote(q: string) {
-  return `“${q}” isn't one of our listed services, so we'll send it to pros who take on odd jobs. Prefer a specific service? Pick one below.`;
+  return `“${q}” isn't one of our listed services, so you can choose from pros who take on odd jobs. Prefer a specific service? Pick one below.`;
 }
 
-// The listings to offer for a service: the chosen business's own, or a few
-// from everyone.
-function listingsFor(catalog: Catalog, service: Service, business?: Business) {
-  const list = catalog.listings.filter((l) => l.service === service.slug && (!business || l.businessId === business.id));
-  return business ? list : list.slice(0, 8);
+// The chosen business's own listings for a service, to book one of them.
+function listingsFor(catalog: Catalog, service: Service, business: Business) {
+  return catalog.listings.filter((l) => l.service === service.slug && l.businessId === business.id);
 }
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -204,6 +208,7 @@ function initialState(params: URLSearchParams, catalog: Catalog, customer: Custo
     accessNotes: "",
     name: customer?.name ?? "",
     phone: customer?.phone ?? "",
+    email: "",
     preferredPro: pro && service && offers(pro, service.slug) ? pro.slug : undefined,
   };
   const search: ServiceSearchValue = service && q ? { q, service: service.slug } : { q };
@@ -259,6 +264,9 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
   const emergency = draft.urgency === "emergency" && booking === "callout" && (!service || service.emergency);
   const preferredPro = getBusiness(catalog, draft.preferredPro);
   const plural = proNoun(service, true);
+  // The price the Check step shows: the listing booked, or the chosen
+  // business's first price for this service.
+  const chosenPrice = listing ?? (preferredPro && service ? pricesFor(catalog, preferredPro, service.slug)[0] : undefined);
 
   const label = draft.location.label.trim();
   const { lat, lng } = draft.location;
@@ -268,16 +276,8 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
   // The suburb pros are matched on: the one typed, or the nearest to a
   // picked address or the person's current location.
   const placeName = point ? placeAt(label, point).name : typedPlace?.name;
-  // Listed businesses this request would go to right now.
-  const where = point ?? typedPlace;
-  const reach = preferredPro
-    ? 1
-    : service
-      ? withDistance(
-          catalog.businesses.filter((b) => offers(b, service.slug)),
-          where,
-        ).filter((r) => r.covers).length
-      : 0;
+  // Where businesses' distances are measured from.
+  const where = point ?? (typedPlace ? { lat: typedPlace.lat, lng: typedPlace.lng } : undefined);
 
   // What stops a step from going on, in words to show under the field.
   function check(at: number): Problems {
@@ -299,11 +299,16 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     }
     if (at === 3) {
       if (!label) found.where = "Add your suburb, for example Rondebosch.";
-      if (!draft.address.trim()) found.address = "Add your street address. Only the business you book sees it.";
+      if (!draft.address.trim()) found.address = "Add your street address. Only the business you choose sees it.";
       if (!draft.name.trim()) found.name = "Add your name.";
       const digits = draft.phone.replace(/\D/g, "").length;
       if (!digits) found.phone = "Add your mobile number, like 082 123 4567, so the business can call you.";
       else if (digits < 9) found.phone = "Add the whole number, like 082 123 4567.";
+      const email = draft.email.trim();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) found.email = "Check your email address, or leave it empty.";
+    }
+    if (at === CHOOSE && !(preferredPro && service && offers(preferredPro, service.slug))) {
+      found.business = `Choose the ${service ? proNoun(service) : "business"} to send your request to.`;
     }
     return found;
   }
@@ -348,8 +353,22 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     });
   }
 
-  function askEveryone() {
-    update({ preferredPro: undefined, listingId: undefined });
+  // A business (and maybe one of its prices) from the Choose step.
+  function chooseBusiness(choice: ChosenBusiness) {
+    if (!service) return;
+    setProblems((p) => ({ ...p, business: undefined }));
+    const picked = getListing(catalog, choice.listingId);
+    const own = picked && businessOf(catalog, picked)?.slug === choice.slug ? picked : undefined;
+    // Keep a listing booked earlier when it is this business's own.
+    const kept = !own && listing && businessOf(catalog, listing)?.slug === choice.slug ? listing : undefined;
+    const booked = own ?? kept;
+    setDraft((d) => ({
+      ...d,
+      preferredPro: choice.slug,
+      listingId: booked?.id,
+      problem: booked ? "" : d.problem,
+      hours: (booked && hoursFromDuration(booked.duration)) || d.hours,
+    }));
   }
 
   function changeSearch(value: ServiceSearchValue) {
@@ -418,7 +437,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     }
     if (step === 3 && !hasCoords && typedPlace) update({ location: locationFromText(label) ?? draft.location });
     if (editing) {
-      const stuck = [1, 2, 3].find((s) => s !== step && Object.keys(check(s)).length);
+      const stuck = [1, 2, 3, CHOOSE].find((s) => s !== step && Object.keys(check(s)).length);
       goTo(stuck ?? CHECK);
     } else {
       goTo(step + 1);
@@ -465,6 +484,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
       accessNotes: draft.accessNotes.trim(),
       name: draft.name.trim(),
       phone: draft.phone.trim(),
+      email: customer ? undefined : draft.email.trim(),
     };
   }
 
@@ -486,7 +506,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     if (!service) return goTo(0);
     // Answers can go stale (a date that is now in the past), so check them
     // all once more before sending.
-    const stuck = [1, 2, 3].find((s) => Object.keys(check(s)).length);
+    const stuck = [1, 2, 3, CHOOSE].find((s) => Object.keys(check(s)).length);
     if (stuck !== undefined) {
       setEditing(true);
       goTo(stuck);
@@ -513,12 +533,11 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     </div>
   );
 
-  const listingChoices = service && !listing && (
+  const listingChoices = service && !listing && preferredPro && (
     <ListingChoices
-      catalog={catalog}
       list={listingsFor(catalog, service, preferredPro)}
-      showBusiness={!preferredPro}
-      title={booking === "visit" ? "Book a listed service" : "Or book at a set price"}
+      business={preferredPro.name}
+      title={booking === "visit" ? `Book one of ${preferredPro.name}'s services` : `Or book ${preferredPro.name} at a set price`}
       onPick={(l) => chooseService(service, { listingId: l.id })}
     />
   );
@@ -530,7 +549,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
     >
       {emergency && (
         <Notice tone="alarm" icon={<Siren />} title="Emergency request" className="mb-6">
-          Businesses nearby see it marked as urgent. Emergency rates apply.
+          The business you choose sees it marked as urgent. Emergency rates apply.
         </Notice>
       )}
 
@@ -569,17 +588,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
               <Button onClick={next} icon={<ArrowRight />} className="w-full sm:w-auto">
                 Continue to {steps[1]}
               </Button>
-              {preferredPro && (
-                <Button variant="tertiary" onClick={askEveryone} className="-ml-3 self-start sm:order-first sm:hidden">
-                  Ask all pros instead
-                </Button>
-              )}
             </div>
-          )}
-          {service && preferredPro && (
-            <Button variant="tertiary" onClick={askEveryone} className="-mt-3 hidden self-start sm:inline-flex">
-              Ask all pros instead
-            </Button>
           )}
 
           <section aria-labelledby="request-services" className="space-y-6">
@@ -777,7 +786,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
           <Notice tone="sand">
             {fixed
               ? `This has a listed price, so no site visit should be needed. ${preferredPro?.name ?? `Your ${proNoun(service)}`} confirms the start time.`
-              : `A ${proNoun(service)} may need to visit to measure up before giving a final price. You agree a time once you pick a quote.`}
+              : `The ${proNoun(service)} you choose may visit to measure up first. They agree the price with you before any work starts.`}
           </Notice>
         </Step>
       )}
@@ -806,7 +815,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
                 <Info className="mt-0.5 size-5 shrink-0" aria-hidden />
                 <span>
                   We can&apos;t place “{label}” on the map yet. Add your suburb so we can find {plural} near you, or carry
-                  on and we&apos;ll ask {plural} across {site.city}.
+                  on and we&apos;ll show you {plural} across {site.city}.
                 </span>
               </p>
             ) : placeName ? (
@@ -815,7 +824,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
               </p>
             ) : null}
           </div>
-          <Field label="Street address" hint="Only shared with the business you book." error={problems.address}>
+          <Field label="Street address" hint="Only shared with the business you choose." error={problems.address}>
             <input
               id={fieldIds.address}
               value={draft.address}
@@ -844,7 +853,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
               autoComplete="name"
             />
           </Field>
-          <Field label="Mobile number" hint="Only the business you book gets it, so they can call you." error={problems.phone}>
+          <Field label="Mobile number" hint="Only the business you choose gets it, so they can call or WhatsApp you." error={problems.phone}>
             <input
               id={fieldIds.phone}
               value={draft.phone}
@@ -856,6 +865,38 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
               placeholder="For example: 082 123 4567"
             />
           </Field>
+          {!customer && (
+            <Field label="Email" hint="We email you when they reply. Leave it empty to check by text message instead." optional error={problems.email}>
+              <input
+                id={fieldIds.email}
+                value={draft.email}
+                onChange={(e) => update({ email: e.target.value }, "email")}
+                type="email"
+                inputMode="email"
+                className="input"
+                autoComplete="email"
+                placeholder="For example: thandi@gmail.com"
+              />
+            </Field>
+          )}
+        </Step>
+      )}
+
+      {step === CHOOSE && service && (
+        <Step headingRef={headingRef} eyebrow={serviceTag} title={`Choose your ${proNoun(service)}`}>
+          <p className="-mt-2 text-ink-soft">
+            Compare their prices, reviews and photos. Your request goes only to the one you choose, and you talk to them
+            directly.
+          </p>
+          <div id={fieldIds.business} tabIndex={-1} className="outline-none">
+            <FieldError id={`${fieldIds.business}-error`} message={problems.business} />
+          </div>
+          <BusinessChoice
+            service={service}
+            point={where}
+            chosen={preferredPro ? { slug: preferredPro.slug, listingId: listing?.id } : undefined}
+            onChoose={chooseBusiness}
+          />
         </Step>
       )}
 
@@ -895,35 +936,24 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
             )}
             <Row label="Contact" onChange={() => edit(3)}>
               {draft.name}, <span className="whitespace-nowrap">{draft.phone}</span>
+              {!customer && draft.email.trim() && <span className="block font-medium">{draft.email.trim()}</span>}
             </Row>
             {preferredPro && (
-              <Row
-                label="Sent to"
-                action={
-                  !listing && (
-                    <Button variant="tertiary" onClick={askEveryone}>
-                      Ask all pros instead
-                    </Button>
-                  )
-                }
-              >
+              <Row label="Sent to" onChange={() => edit(CHOOSE)}>
                 {preferredPro.name}
+                <span className="block font-medium text-ink-soft">
+                  {chosenPrice ? listingPrice(chosenPrice) : "Price agreed with you"}
+                </span>
               </Row>
             )}
           </dl>
           <div className="space-y-2 text-ink-soft">
             <p>
-              {preferredPro
-                ? `Only ${preferredPro.name} sees this. They confirm the price and time, and nothing is booked until you accept. You can ask other pros too at any time.`
-                : reach === 0
-                  ? `No ${plural} cover your area yet. We'll keep your request open and new ${plural} who join will see it.`
-                  : booking === "visit"
-                    ? `${reach} ${reach === 1 ? proNoun(service) : plural} near you will see this and reply with their price. Nothing is booked until you accept one.`
-                    : booking === "quote"
-                      ? `${reach} local ${reach === 1 ? proNoun(service) : plural} will see this and can send estimates. The final price is confirmed before any work starts.`
-                      : `${reach} local ${reach === 1 ? proNoun(service) : plural} will see this and can send quotes. Nothing is booked until you accept one.`}
+              Only {preferredPro?.name ?? `the ${proNoun(service)} you chose`} sees this. They accept it with a day and
+              time, or let you know they can&apos;t, and then you choose someone else. Call, WhatsApp or message them
+              here whenever you like.
             </p>
-            <p>You pay the pro directly once the work is done.</p>
+            <p>You pay them directly once the work is done.</p>
           </div>
           {customer && (
             <Notice tone="leaf" data-testid="request-saved-note">
@@ -931,7 +961,7 @@ export function RequestWizard({ customer = null }: { customer?: CustomerPrefill 
             </Notice>
           )}
           <p className="text-body-sm text-ink-soft">
-            Only the business you book gets your name, number and address. See our{" "}
+            Only the business you choose gets your name, number and address. See our{" "}
             <Link href="/privacy" target="_blank" className="link">
               privacy policy
             </Link>
@@ -1038,15 +1068,13 @@ function ServiceGroupTiles({
 
 // Listings to book instead of describing the job.
 function ListingChoices({
-  catalog,
   list,
-  showBusiness,
+  business,
   title,
   onPick,
 }: {
-  catalog: Catalog;
   list: Listing[];
-  showBusiness: boolean;
+  business: string;
   title: string;
   onPick: (listing: Listing) => void;
 }) {
@@ -1056,10 +1084,10 @@ function ListingChoices({
       <h2 id="request-listings" className="label">
         {title}
       </h2>
-      <p className="hint">Businesses&apos; own services, with their price.</p>
+      <p className="hint">{business}&apos;s own services, with their price.</p>
       <div className="grid grid-cols-1 gap-2">
         {list.map((l) => {
-          const details = [showBusiness ? businessOf(catalog, l)?.name : undefined, l.duration].filter(Boolean);
+          const details = [l.duration].filter(Boolean);
           return (
             <button
               key={l.id}
@@ -1190,7 +1218,7 @@ function VisitPriceHint({
   const price = listing?.price ?? null;
   const perVisit =
     price === null || !listing ? null : listing.priceType === "hourly" ? price * hours : price;
-  let text = `${proNoun(service, true).replace(/^./, (c) => c.toUpperCase())} reply with their price per visit.`;
+  let text = `You'll see each ${proNoun(service)}'s price when you choose one.`;
   if (listing && perVisit !== null) {
     text =
       listing.priceType === "hourly"
@@ -1289,7 +1317,7 @@ function Progress({ step }: { step: number }) {
       <p id="request-progress" className="text-body-sm font-bold text-ink-soft" data-testid="request-progress">
         Step {step + 1} of {steps.length}: <span className="text-ink">{steps[step]}</span>
       </p>
-      <div className="mt-2.5 grid grid-cols-5 gap-1.5" aria-hidden>
+      <div className="mt-2.5 grid grid-cols-6 gap-1.5" aria-hidden>
         {steps.map((s, i) => (
           <span key={s} className={`h-2 rounded-full ${i <= step ? "bg-brand-600" : "bg-line"}`} />
         ))}
@@ -1358,21 +1386,6 @@ const MAX_PHOTO_CHARS = 380_000;
 
 // Shrinks a photo to a JPEG small enough to send with the request, while
 // keeping enough detail for a pro to see the problem.
-async function toPhoto(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  for (const [side, quality] of [
-    [1280, 0.75],
-    [1024, 0.7],
-    [800, 0.65],
-    [640, 0.6],
-  ] as const) {
-    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const url = canvas.toDataURL("image/jpeg", quality);
-    if (url.length <= MAX_PHOTO_CHARS) return url;
-  }
-  throw new Error("Photo too large");
+function toPhoto(file: File) {
+  return shrinkPhoto(file, MAX_PHOTO_CHARS);
 }

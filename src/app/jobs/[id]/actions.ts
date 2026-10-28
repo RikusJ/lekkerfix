@@ -1,18 +1,23 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { getAccount, isCustomer } from "@/lib/server/auth";
 import { checkAppointment } from "@/lib/appointments";
+import { CATALOG_TAG } from "@/lib/server/catalog";
+import { checkComplaint, logComplaint } from "@/lib/server/complaints";
 import {
-  acceptQuote,
   cancelJob,
   claimJobs,
   customerAnswerMove,
   customerCancelBooking,
+  customerMarkDone,
   customerMove,
+  customerSendMessage,
   jobCustomerId,
-  openToEveryone,
+  saveReview,
 } from "@/lib/server/jobs";
+import { TOO_MANY_MESSAGES, overLimit } from "@/lib/server/rate-limit";
+import { chooseRequestBusiness, readMessage, readReview } from "@/lib/server/requests";
 
 // The request's id is the customer's private link, so knowing it is what
 // allows these, with or without an account. Each change only acts while the
@@ -31,16 +36,61 @@ async function run(action: () => Promise<boolean>, stale: string): Promise<Resul
   }
 }
 
-export async function acceptQuoteAction(jobId: string, quoteId: string) {
-  return run(() => acceptQuote(jobId, quoteId), "That quote can't be accepted any more. The page now shows the latest.");
-}
-
 export async function cancelRequestAction(jobId: string) {
   return run(() => cancelJob(jobId), "This request can no longer be cancelled.");
 }
 
-export async function askEveryoneAction(jobId: string) {
-  return run(() => openToEveryone(jobId), "This request is no longer open.");
+// Sends the request to another business the customer chose.
+export async function chooseBusinessAction(jobId: string, slug: string, listingId?: string): Promise<Result> {
+  try {
+    const problem = await chooseRequestBusiness(jobId, slug, listingId);
+    refresh();
+    return problem ? { error: problem.error } : {};
+  } catch (error) {
+    console.error(error);
+    return { error: "Something went wrong. Please try again." };
+  }
+}
+
+export async function sendMessageAction(jobId: string, body: string): Promise<Result> {
+  const message = readMessage(body);
+  if (!message.ok) return { error: message.error, fields: { body: message.error } };
+  if (await overLimit("message")) return { error: TOO_MANY_MESSAGES };
+  return run(() => customerSendMessage(jobId, message.body), "There's no business to write to on this request any more.");
+}
+
+export async function markDoneAction(jobId: string) {
+  return run(() => customerMarkDone(jobId), "This job can't be marked as done yet.");
+}
+
+export async function reviewAction(jobId: string, rating: number, body: string): Promise<Result> {
+  const review = readReview(rating, body);
+  if (!review.ok) return { error: review.error, fields: { rating: review.error } };
+  if (await overLimit("message")) return { error: TOO_MANY_MESSAGES };
+  return run(async () => {
+    const saved = await saveReview(jobId, review.rating, review.body);
+    // The business's rating changes on its cards.
+    if (saved) updateTag(CATALOG_TAG);
+    return saved;
+  }, "You can review the business once the job is done.");
+}
+
+export async function complaintAction(
+  jobId: string,
+  input: { reason: string; details: string; photos: string[] },
+): Promise<Result> {
+  const checked = checkComplaint(input);
+  if ("fields" in checked) return { error: "Please check the highlighted fields.", fields: checked.fields };
+  if (await overLimit("message")) return { error: TOO_MANY_MESSAGES };
+  try {
+    const result = await logComplaint(jobId, checked.complaint);
+    refresh();
+    if (result === "exists") return { error: "You've already logged a complaint for this request. Our team will be in touch." };
+    return result === "logged" ? {} : { error: "There's no business to complain about on this request." };
+  } catch (error) {
+    console.error(error);
+    return { error: "Something went wrong. Please try again." };
+  }
 }
 
 // Saves the request to the signed-in customer's account, so it shows under

@@ -38,7 +38,7 @@ export default async function AdminRequestsPage({ searchParams }: { searchParams
 
   return (
     <>
-      <DashboardHeading title="Requests" subtitle="Every request customers have sent, with the quotes they got." />
+      <DashboardHeading title="Requests" subtitle="Every request customers have sent, and the business each one is with." />
 
       <ListTools
         q={q}

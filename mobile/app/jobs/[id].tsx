@@ -1,4 +1,4 @@
-// A customer's request with its quotes (the website's /jobs/[id]). Param:
+// A customer's request (the website's /jobs/[id]). Param:
 // id; new=1 right after sending it. Knowing the id is what allows seeing
 // and changing it, as on the website. It checks for news while it's on
 // screen: every 20 seconds at first, then every minute, without the photos
@@ -12,12 +12,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, View } from "react-native";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SearchX } from "lucide-react-native";
-import { appointmentText } from "@shared/appointments";
 import { getService } from "@shared/data";
-import { quotePrice } from "@shared/prices";
 import type { CustomerJob } from "@shared/types";
-import { Booked, Cancelled, JobHeader, KeepRequest, Offers, Summary, type JobQuote, type KeepState } from "@/components/customer/job-view";
-import { firstName } from "@/components/customer/parts";
+import {
+  Booked,
+  Cancelled,
+  ChooseAnother,
+  ComplaintBox,
+  JobConversation,
+  JobHeader,
+  KeepRequest,
+  ReviewBox,
+  Summary,
+  Waiting,
+  type KeepState,
+} from "@/components/customer/job-view";
 import { Button, EmptyState, ErrorView, LoadingView, Notice, Screen, confirm } from "@/components/ui";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { isCustomer, useAuth } from "@/lib/auth";
@@ -33,7 +42,7 @@ import {
 } from "@/lib/my-requests";
 import { param, requestHref } from "@/lib/routes";
 
-// How often a request on screen checks for new quotes: every 20 seconds,
+// How often a request on screen checks for news (an answer, a message): every 20 seconds,
 // every minute once nothing has changed for 5 minutes, and not at all after
 // 15 quiet minutes (until it's opened again, the app comes back to the
 // front, or it's pulled down).
@@ -64,14 +73,12 @@ export default function JobScreen() {
   // Why the latest check failed, while the last answer is still shown.
   const [stale, setStale] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [accepting, setAccepting] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const shown = useRef<CustomerJob | null>(null);
   // Every load and change is numbered, so an answer to an older one (a
-  // check still on its way when "Yes, book" was answered) can't undo a
+  // check still on its way when a message was sent) can't undo a
   // newer one.
   const started = useRef(0);
   const applied = useRef(0);
@@ -166,45 +173,26 @@ export default function JobScreen() {
     setRefreshing(false);
   }
 
-  // A change the customer makes, answered with the request as it is now.
-  async function act(change: () => Promise<CustomerJob>) {
-    setActionError(null);
-    setPending(true);
-    const seq = ++started.current;
-    try {
-      show(await change(), seq);
-    } catch (e) {
-      setActionError(errorMessage(e));
-      // It moved on (a quote withdrawn, already booked): show the latest.
-      if (e instanceof ApiError && (e.status === 409 || e.status === 404)) void load();
-    } finally {
-      setPending(false);
-      setAccepting(null);
-    }
-  }
-
-  async function accept(quote: JobQuote) {
-    const { business } = quote;
-    const ok = await confirm({
-      title: `Book ${business.name} for ${quotePrice(quote)}${quote.startsAt ? `, ${appointmentText(quote.startsAt, quote.hours)}` : ""}?`,
-      message: "We'll share your name, number and address with them, and close the other quotes.",
-      confirmText: `Yes, book ${firstName(business.contactName)}`,
-      cancelText: "Not yet",
-    });
-    if (!ok) return;
-    setAccepting(quote.id);
-    await act(() => api.acceptQuote(id, quote.id));
-  }
+  // Shows the request as a change left it.
+  const onJob = useCallback((next: CustomerJob) => show(next, ++started.current), [show]);
 
   async function cancel() {
     const ok = await confirm({
       title: "Cancel this request?",
-      message: "Businesses can no longer see it or send quotes. This can't be undone.",
+      message: "The business can no longer see it. This can't be undone.",
       confirmText: "Yes, cancel it",
       cancelText: "Keep it",
       destructive: true,
     });
-    if (ok) await act(() => api.cancelRequest(id));
+    if (!ok) return;
+    setActionError(null);
+    try {
+      onJob(await api.cancelRequest(id));
+    } catch (e) {
+      setActionError(errorMessage(e));
+      // It moved on (already booked): show the latest.
+      if (e instanceof ApiError && (e.status === 409 || e.status === 404)) void load();
+    }
   }
 
   async function removeFromPhone() {
@@ -272,7 +260,7 @@ export default function JobScreen() {
   }
 
   const service = getService(catalog, job.service);
-  const acceptedQuote = job.quotes.find((q) => q.status === "accepted");
+  const business = job.business;
   const inAccount = accountRequests?.some((r) => r.id === job.id) ?? false;
   const keepState: KeepState = !session ? "guest" : customer && accountRequests ? (inAccount ? "yours" : "can-save") : null;
 
@@ -281,22 +269,16 @@ export default function JobScreen() {
       <Stack.Screen options={{ title: `Request #${job.number}` }} />
       {stale ? <Notice tone="warning">{stale}</Notice> : null}
       <JobHeader job={job} service={service} fresh={fresh} />
-      {job.status === "open" ? (
-        <Offers
-          job={job}
-          service={service}
-          pending={pending}
-          accepting={accepting}
-          error={actionError}
-          onAccept={(q) => void accept(q)}
-          onAskEveryone={() => void act(() => api.askEveryone(id))}
-        />
+      {actionError ? <Notice tone="error">{actionError}</Notice> : null}
+      {job.status === "open" && business ? (
+        <Waiting job={job} business={business} service={service} onJob={onJob} onCancel={() => void cancel()} />
       ) : null}
-      {job.status !== "open" && actionError ? <Notice tone="error">{actionError}</Notice> : null}
-      {(job.status === "booked" || job.status === "done") && acceptedQuote ? (
-        <Booked job={job} service={service} quote={acceptedQuote} onJob={(next) => show(next, ++started.current)} />
-      ) : null}
+      {job.status === "open" && !business ? <ChooseAnother job={job} service={service} onJob={onJob} onCancel={() => void cancel()} /> : null}
+      {(job.status === "booked" || job.status === "done") && business ? <Booked job={job} service={service} business={business} onJob={onJob} /> : null}
       {job.status === "cancelled" ? <Cancelled job={job} /> : null}
+      {business ? <JobConversation job={job} business={business} onJob={onJob} /> : null}
+      {job.status === "done" && business ? <ReviewBox job={job} business={business} onJob={onJob} /> : null}
+      {business && job.status !== "open" ? <ComplaintBox job={job} business={business} onJob={onJob} /> : null}
       <Summary job={job} service={service} />
       <KeepRequest
         job={job}
@@ -308,19 +290,10 @@ export default function JobScreen() {
         onKeep={() => void (customer ? saveToAccount(job) : keep(job))}
         onSaveToAccount={() => void saveToAccount(job)}
       />
-      {job.status === "open" || (onPhone && !inAccount) ? (
-        <View style={{ gap: 4, alignItems: "center" }}>
-          {job.status === "open" ? (
-            <Button variant="ghost" onPress={() => void cancel()} disabled={pending} style={{ alignSelf: "center" }} testID="job-cancel">
-              Cancel request
-            </Button>
-          ) : null}
-          {onPhone && !inAccount ? (
-            <Button variant="ghost" onPress={() => void removeFromPhone()} style={{ alignSelf: "center" }} testID="job-remove">
-              Remove from My requests on this phone
-            </Button>
-          ) : null}
-        </View>
+      {onPhone && !inAccount ? (
+        <Button variant="ghost" onPress={() => void removeFromPhone()} style={{ alignSelf: "center" }} testID="job-remove">
+          Remove from My requests on this phone
+        </Button>
       ) : null}
     </Screen>
   );

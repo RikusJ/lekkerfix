@@ -32,7 +32,11 @@ export const businessHref = {
   profile: "/business/profile",
   account: "/business/account",
   howItWorks: "/business/how-it-works", // the pitch, from the signed-out Account tab
+  photos: "/business/photos", // logo, cover and photos of their work
 } as const;
+
+// A new Google login chooses customer or business here.
+export const welcomeHref = "/welcome";
 
 export const customerHref = {
   // ?job= saves that request to the new account.

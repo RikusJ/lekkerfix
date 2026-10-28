@@ -7,12 +7,14 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { Urgency, VisitFrequency } from "@/lib/types";
 import { getCatalog } from "./catalog";
 import { rememberRequestDetails } from "./customers";
-import { bookableListing, createJob, isUuid, type NewJob } from "./jobs";
+import { MAX_MESSAGE, bookableListing, chooseBusiness, createJob, isUuid, type NewJob } from "./jobs";
+import { EMAIL } from "./form";
 import { TOO_MANY_REQUESTS, overLimit } from "./rate-limit";
 
-// A customer's new request, from the website's form or the app. Everything
-// is checked again here: both run on the customer's device, so none of it
-// can be trusted as is. Nobody needs an account to send one.
+// A customer's new request, from the website's form or the app, to the one
+// business they chose. Everything is checked again here: both run on the
+// customer's device, so none of it can be trusted as is. Nobody needs an
+// account to send one.
 
 const MAX_PHOTOS = 6;
 const MAX_PHOTO_CHARS = 400_000;
@@ -69,6 +71,13 @@ export async function createRequest(input: RequestInput, customerId: string | nu
   }
   const asked = listingBusiness ?? getBusiness(catalog, clean(input.pro, 80));
   const business = asked && offers(asked, service.slug) ? asked : undefined;
+  if (!business) {
+    return invalid(
+      asked
+        ? `${asked.name} doesn't offer ${service.name.toLowerCase()} any more. Choose another business.`
+        : "Choose the business to send your request to.",
+    );
+  }
 
   const problem = clean(input.problem, 120);
   const description = clean(input.description, 4000);
@@ -107,10 +116,12 @@ export async function createRequest(input: RequestInput, customerId: string | nu
   const address = clean(input.address, 200);
   const name = clean(input.name, 80);
   const phone = clean(input.phone, 30);
+  const email = clean(input.email, 200).toLowerCase();
   if (!label) return invalid("Add your suburb or area.");
-  if (!address) return invalid("Add your street address. Only the pro you book sees it.");
+  if (!address) return invalid("Add your street address. Only the business you choose sees it.");
   if (!name) return invalid("Add your name.");
-  if (phone.replace(/\D/g, "").length < 9) return invalid("Add a mobile number the pro can reach you on.");
+  if (phone.replace(/\D/g, "").length < 9) return invalid("Add a mobile number the business can reach you on.");
+  if (email && !EMAIL.test(email)) return invalid("Check your email address, or leave it empty.");
 
   // The website and the app shrink photos before sending them, so one that
   // is too big or not a picture means something went wrong on the way.
@@ -141,7 +152,7 @@ export async function createRequest(input: RequestInput, customerId: string | nu
             duration: listing.duration,
           }
         : null,
-      businessId: business?.id ?? null,
+      businessId: business.id,
       urgency,
       timeWindow,
       visit,
@@ -150,6 +161,7 @@ export async function createRequest(input: RequestInput, customerId: string | nu
       accessNotes: clean(input.accessNotes, 400),
       name,
       phone,
+      email,
       photos,
       clientKey: key || null,
       customerId,
@@ -163,4 +175,39 @@ export async function createRequest(input: RequestInput, customerId: string | nu
     console.error(error);
     return { error: "We couldn't send your request. Please try again in a moment.", status: 500 };
   }
+}
+
+// --- After sending -------------------------------------------------------------
+
+// Sends an open request to another business the customer chose (by its
+// slug), with one of its listings for this service if they picked one.
+// Null once done, or what to tell the customer.
+export async function chooseRequestBusiness(
+  jobId: string,
+  slug: unknown,
+  listingId: unknown,
+): Promise<{ error: string; status: 400 | 409 } | null> {
+  const catalog = await getCatalog();
+  const business = getBusiness(catalog, clean(slug, 80));
+  if (!business) return { error: "That business isn't on LekkerFix any more. Choose another.", status: 400 };
+  const listing = listingId ? catalog.listings.find((l) => l.id === listingId && l.businessId === business.id) : undefined;
+  if (listingId && !listing) return { error: "That service is no longer listed. Choose another.", status: 400 };
+  const problem = await chooseBusiness(jobId, business, listing ?? null);
+  if (problem === "closed") return { error: "This request is no longer open.", status: 409 };
+  if (problem === "gone") return { error: `${business.name} doesn't offer this service. Choose another business.`, status: 400 };
+  if (problem === "declined") return { error: `${business.name} can't take this request. Choose another business.`, status: 400 };
+  return null;
+}
+
+// A message as typed: its text, or what's wrong with it.
+export function readMessage(value: unknown) {
+  const body = typeof value === "string" ? value.trim().slice(0, MAX_MESSAGE) : "";
+  return body ? { ok: true as const, body } : { ok: false as const, error: "Write your message first." };
+}
+
+// A review as typed: 1 to 5 stars and an optional few words.
+export function readReview(rating: unknown, body: unknown) {
+  const stars = typeof rating === "number" ? rating : Number(typeof rating === "string" ? rating : NaN);
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5) return { ok: false as const, error: "Choose from 1 to 5 stars." };
+  return { ok: true as const, rating: stars, body: clean(body, 1000) };
 }

@@ -8,7 +8,7 @@ import { BusinessForm } from "./business-form";
 const nextSteps = [
   "Fill in this form about your business.",
   "Our team checks your details. You can add your services and prices while you wait.",
-  "Once you're approved, customers near you can find you and ask you for quotes.",
+  "Once you're approved, customers near you can find you and choose you for their jobs.",
 ];
 
 // Shown on every business page while the account has no business yet, for

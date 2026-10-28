@@ -2,15 +2,16 @@
 
 LekkerFix is "Fresha for home services": homeowners find and book checked local businesses for everything a home needs, from plumbers and electricians to domestic workers, nannies, cleaners, builders, gardeners, pool technicians, security installers and movers.
 
-Real businesses sign up, are approved by the LekkerFix team, and list their own services and prices. Customers search, book a listed service or post a request, compare quotes and book. Everything is stored in [Supabase](https://supabase.com) (Postgres and Supabase Auth).
+Real businesses sign up, are approved by the LekkerFix team, and list their own services and prices. Customers describe what they need, compare businesses by price, photos and reviews, choose one, and talk to it directly. There are no quotes. Everything is stored in [Supabase](https://supabase.com) (Postgres and Supabase Auth).
 
 ## How it works
 
 1. **A business signs up** at `/signup/business` with its name, main service, where it works from and how far it travels. It starts as *pending* and isn't shown on the site yet.
 2. **An admin reviews it** at `/admin/businesses`, ticks the checks they've confirmed (ID, background, licence, insurance) and approves it. Only confirmed checks are shown to customers.
-3. **The business adds its services and prices** at `/business/services`: a fixed price, a starting price, an hourly rate or quote only. Approved businesses and their services appear in search, on the home page and on their profile at `/pros/[slug]`.
-4. **A customer books or asks for quotes** at `/request`. Customers don't need an account: their request gets a private link (`/jobs/[id]`) where quotes appear. A request goes to every approved business that offers the service and travels to the customer's area, or only to the business they picked. Customers who want one can create a free account at `/signup/customer`: their requests are then saved to it, so they see them on any device, and their details are filled in next time.
-5. **Businesses quote** from `/business`. When the customer accepts a quote, that business gets the customer's name, number and address, and the other quotes close. The customer pays the business directly; online payments aren't built yet.
+3. **The business adds its services, prices and photos** at `/business/services` and `/business/photos`: a fixed price, a starting price, an hourly rate or no set price, plus a logo, a cover photo and up to 12 photos of its work. Approved businesses appear in search, on the home page and on their profile at `/pros/[slug]`, with their photos and star rating.
+4. **A customer asks for help** at `/request`: what they need, when and where, then **chooses the business** to send it to, comparing prices, photos and reviews. Customers don't need an account: their request gets a private link (`/jobs/[id]`). Customers who want one can sign up at `/signup/customer` (with an email or with Google): their requests are then saved to it, so they see them on any device, and their details are filled in next time.
+5. **The business accepts or turns it down** from `/business/requests`. It sees the customer's name, number and address straight away, so it can call or WhatsApp them first, then accept with a day and time (the appointment) or say why it can't (the customer then chooses another). The two can also send messages on the request. The customer pays the business directly; online payments aren't built yet.
+6. **Afterwards** the customer marks the job done and leaves a star review, which shows on the business's profile. If the business didn't do what it should, the customer logs a complaint; the LekkerFix team sees it at `/admin/complaints` and answers within 2 working days.
 
 ## Pages
 
@@ -18,16 +19,16 @@ Real businesses sign up, are approved by the LekkerFix team, and list their own 
 | --- | --- | --- |
 | Everyone | Home: search, services by group, listed services, newest businesses | `/` |
 | Everyone | Find a pro: any service, near any suburb or address | `/pros` |
-| Everyone | Business profile: services and prices, checks, areas covered | `/pros/[slug]` |
-| Customers | Ask for help: service, details and photos, when, where | `/request` |
-| Customers | Your request: quotes, accept, cancel, ask more pros, save to my account | `/jobs/[id]` |
+| Everyone | Business profile: photos, services and prices, reviews, checks, areas covered | `/pros/[slug]` |
+| Customers | Ask for help: service, details and photos, when, where, then choose a business | `/request` |
+| Customers | Your request: call, WhatsApp or message the business, choose another, mark it done, review, complain, save to my account | `/jobs/[id]` |
 | Customers | Optional account: sign up, my requests, my details | `/signup/customer`, `/my-requests`, `/account` |
-| Everyone | Sign up as a customer or a business, log in, reset password | `/signup`, `/login`, `/forgot-password` |
+| Everyone | Sign up as a customer or a business (email or Google), log in, reset password | `/signup`, `/login`, `/forgot-password`, `/welcome` |
 | Businesses | Sign up | `/signup/business` |
-| Businesses | Requests and quotes, services and prices, business profile | `/business` |
+| Businesses | Requests (accept, turn down, messages), schedule, services and prices, photos, business profile | `/business` |
 | Customers and businesses | Delete their account (also in the app) | `/account/delete` |
 | Everyone | Privacy policy (also linked in the app and for Google Play) | `/privacy` |
-| Admin | Approve and check businesses, edit service categories, see requests and accounts | `/admin` |
+| Admin | Approve and check businesses, edit service categories, see requests and accounts, answer complaints, hide reviews | `/admin` |
 
 ## Set up (Windows PowerShell)
 
@@ -36,7 +37,7 @@ You need Node.js 20 or newer and a free Supabase account.
 ### 1. Create the Supabase project
 
 1. Go to [supabase.com/dashboard](https://supabase.com/dashboard) and create a new project. Pick the region closest to your customers and save the database password somewhere safe.
-2. In the project, open **SQL Editor**, click **New query**, and run the five files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
+2. In the project, open **SQL Editor**, click **New query**, and run the six files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
 
    ```powershell
    Get-Content supabase\migrations\20261012150000_initial_schema.sql -Raw | Set-Clipboard
@@ -66,8 +67,14 @@ You need Node.js 20 or newer and a free Supabase account.
    Get-Content supabase\migrations\20261026090000_appointments.sql -Raw | Set-Clipboard
    ```
 
-   All five are safe to run again later. If you set up the project before a file existed, run just the newer ones, in order, **before** you deploy the code that needs them: the site reads the columns they add, so logging in and the app's signed-in screens fail until they have run.
-3. Open **Authentication > URL Configuration**. Set **Site URL** to `http://localhost:3000` (your real domain once the site is live) and add `http://localhost:3000/**` under **Redirect URLs**.
+   Then the sixth, which replaces quotes with choosing a business, and adds messages, reviews, complaints, business photos and Google sign-in:
+
+   ```powershell
+   Get-Content supabase\migrations\20261027090000_choose_a_business.sql -Raw | Set-Clipboard
+   ```
+
+   All six are safe to run again later. If you set up the project before a file existed, run just the newer ones, in order, **before** you deploy the code that needs them: the site reads the columns they add, so logging in and the app's signed-in screens fail until they have run.
+3. Open **Authentication > URL Configuration**. Set **Site URL** to `http://localhost:3000` (your real domain once the site is live) and add these under **Redirect URLs**: `http://localhost:3000/**` (and `https://www.lekkerfix.com/**` once live), plus `lekkerfix://auth-callback` and `exp://**` for the app (see "Sign in with Google" below).
 4. While you're testing, you can turn off **Confirm email** under **Authentication > Sign In / Providers > Email**, so a new account can log in straight away. Turn it back on before you launch, and set up your own email sender under **Authentication > Emails > SMTP Settings**, with `LekkerFix` as the **Sender name**: Supabase's built-in sender only sends a few emails an hour (and every customer and business sign-up sends one), and the sender name is what people see on their sign-up and password reset emails.
 
 ### 2. Connect the site to it
@@ -79,15 +86,26 @@ notepad .env.local
 
 Fill in the three values from **Project Settings > API Keys** and **Project Settings > Data API**, and save. `.env.local` is never committed. The secret key gives full access to the database, so keep it private.
 
+### Sign in with Google (optional while testing)
+
+Customers and businesses can sign up and log in with their Google (Gmail) account, on the website and in the app. A new Google login is asked once whether it's a customer or a business (`/welcome`).
+
+1. In the [Google Cloud console](https://console.cloud.google.com), create a project, then **APIs & Services > OAuth consent screen**: choose **External**, the app name `LekkerFix`, your support email, and add `lekkerfix.com` as an authorised domain. Publish it when you launch.
+2. **APIs & Services > Credentials > Create credentials > OAuth client ID**, type **Web application**. Under **Authorised redirect URIs** add the callback Supabase shows in the next step (it looks like `https://<project>.supabase.co/auth/v1/callback`). Copy the client ID and secret.
+3. In Supabase, **Authentication > Sign In / Providers > Google**: turn it on, paste the client ID and secret, and save.
+4. Check the redirect URLs from step 3 of "Create the Supabase project": the website comes back to `/auth/callback`, and the app to `lekkerfix://auth-callback` (or an `exp://` address in Expo Go).
+
+Until Google is turned on in Supabase, the Google buttons don't work; signing up with an email still does.
+
 ### Emails and reminders (optional while testing)
 
-LekkerFix emails people when something happens: a new request for a business, a quote for the customer, a confirmed, moved or cancelled appointment, and a reminder the day before. They go through [Resend](https://resend.com). Until `RESEND_API_KEY` is set, they're only written to the server log, so everything else works without it.
+LekkerFix emails people when something happens: a new request for the business the customer chose, the business's answer for the customer, new messages, a confirmed, moved or cancelled appointment, a reminder the day before, and complaints for the LekkerFix team (everyone with admin access). They go through [Resend](https://resend.com). Until `RESEND_API_KEY` is set, they're only written to the server log, so everything else works without it.
 
 1. In Resend, add and verify the domain `notifications.lekkerfix.com` (it gives you DNS records to add at Porkbun), then create an API key.
 2. Put the key in `RESEND_API_KEY` (in `.env.local`, and in Vercel's environment variables once live). `EMAIL_FROM` is optional.
 3. The day-before reminders run once a day from `vercel.json` (17:00 in South Africa). Set `CRON_SECRET` in Vercel to a long random text; Vercel sends it with each run, and `/api/cron/reminders` turns away anything without it.
 
-Customers who send a request without an account have no email address, so they see the news on their request's page instead (it updates by itself).
+Customers who send a request without an account can give an email address for news about it (it's optional); without one they see the news on their request's page instead (it updates by itself).
 
 ### 3. Install, create your admin account, and run
 
@@ -107,8 +125,9 @@ To make someone else an admin later, run `npm run create-admin` again with their
 - The public pages read approved businesses, active services and active categories on the server, with only public columns: never phone numbers, emails or admin notes.
 - Business owners edit their own business and services through their own session. Database triggers stop them changing their status, checks, admin notes or profile link.
 - Admins work through their own session, so the database itself checks they are an admin. Only cancelling a request and deleting an account use the secret key, after the site has checked.
-- Customer requests, photos and quotes are only reached through server code, which decides who sees what: a business sees requests it can quote on, and a customer's contact details, address and exact location only once their quote is accepted. Businesses know a request by an id of its own (`jobs.lead_id`), never by the customer's private link.
-- A request asked of one business stays with it. If that business leaves LekkerFix, the request goes to nobody until the customer chooses "Ask other pros too".
+- Customer requests, photos, messages, reviews and complaints are only reached through server code, which decides who sees what: a business sees only the requests sent to it, with the customer's name, number and address so it can call them before accepting. Businesses know a request by an id of its own (`jobs.lead_id`), never by the customer's private link.
+- A request goes to the one business the customer chose. If that business turns it down or leaves LekkerFix, it goes to nobody until the customer chooses another; a business that turned a request down can't be chosen for it again.
+- Complaints go to the LekkerFix team only, never to the business. Admins can hide a review that breaks the rules; hidden reviews don't count in the rating.
 - Every account is a business account (admins too) or a customer account, chosen at sign-up and fixed after that (`profiles.account_type`); support can change it in the SQL Editor. A customer account can never own a business (a database trigger), and customers are kept out of the business area and the business endpoints.
 - Customers with an account read their own requests through their own session (row level security); only the server links a request to an account (`jobs.customer_id`), when a signed-in customer sends it or saves it with its link. A request is never saved to a login whose email isn't confirmed yet: with **Confirm email** on, the request a customer signs up from (`/signup/customer?job=<id>`) waits in that browser (an httpOnly cookie, never in the email) and is saved when they open the confirmation link or log in there; in another browser, the request's page still offers *Save to my account*. Signing up with an email that already has a login, confirmed or not, answers that there's already an account (log in, or reset the password). Businesses never see which account a request belongs to. Deleting a customer account cancels their requests that aren't booked yet; the rest stay, without the account, and still open with their links.
 - `SUPABASE_SECRET_KEY` is only used on the server and must never be put in a `NEXT_PUBLIC_` variable.
@@ -119,15 +138,14 @@ The Android app (`mobile/`) talks to the website through a JSON API under `/api/
 
 - Customer accounts are optional, as on the website: a request's id is still its private link. A request sent with a signed-in customer's token is also saved to their account, and the app saves the requests made on the phone to the account when the customer signs up (only when that signs them in straight away) or logs in.
 - Signed-in endpoints need `Authorization: Bearer <access token>` from the app's Supabase sign-in. They act as that person, so row level security applies. Business endpoints answer 403 for customer accounts, and customer endpoints (`/api/v1/me/requests`) for businesses. The API never reads cookies, so it allows calls from any origin (CORS).
-- `DELETE /api/v1/me` deletes the signed-in account with its business, services and quotes, like `/account/delete` on the website. Google Play asks for both.
+- `DELETE /api/v1/me` deletes the signed-in account with its business, services and photos, like `/account/delete` on the website. Google Play asks for both.
 - Sending requests and signing up are rate limited, on the website and in the app (`src/lib/server/rate-limit.ts`): 30 requests an hour per internet address, 10 a day per mobile number, and 10 sign-ups an hour per address (customers and businesses together). The address comes from the `x-real-ip` or `x-forwarded-for` header, which Vercel sets; on a host that passes them on from the visitor unchecked, only the per-number limit really holds.
 
 ## Not built yet
 
 - Online payments: customers pay businesses directly for now.
-- Email and SMS notifications about new requests, quotes and bookings. Customers keep their request's link; businesses check `/business`.
-- Reviews.
-- Photos are stored in the database, shrunk in the browser to under 400 KB each. Move them to Supabase Storage before traffic grows.
+- SMS and WhatsApp notifications. Emails go through Resend; customers without an email keep their request's link.
+- Photos are stored in the database, shrunk on the phone or in the browser before they're sent (under 400 KB for a request, 600 KB for a business photo). Move them to Supabase Storage before traffic grows.
 
 ## Search
 
@@ -154,7 +172,7 @@ The support address is `supportEmail` in `src/lib/config.ts`: `hello@lekkerfix.c
 ## Code map
 
 - `supabase/migrations/`: tables, access rules, triggers and the starting service categories.
-- `src/lib/server/`: everything that talks to Supabase (`catalog.ts` for the public catalog, `auth.ts`, `jobs.ts` for requests and quotes, plus the dashboards' data).
+- `src/lib/server/`: everything that talks to Supabase (`catalog.ts` for the public catalog, `auth.ts`, `jobs.ts` for requests, messages, reviews and complaints, plus the dashboards' data).
 - `src/lib/supabase/`: the Supabase clients and environment settings. `src/proxy.ts` keeps sign-ins fresh.
 - `src/app/`: pages. `business/` and `admin/` are the dashboards.
 - `src/app/api/v1/`: the JSON API the Android app uses, described in `src/lib/api/contract.ts`.

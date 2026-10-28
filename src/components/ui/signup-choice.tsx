@@ -11,12 +11,12 @@ export const signupPaths = {
   customer: {
     href: "/signup/customer",
     title: "Sign up as a Customer",
-    line: "I need help at home. Keep my requests and quotes in one place.",
+    line: "I need help at home. Choose a business and keep my requests in one place.",
   },
   business: {
     href: "/signup/business",
     title: "Sign up as a Contractor or Business",
-    line: "I offer a home service. Get requests nearby and send quotes. Free to join.",
+    line: "I offer a home service. Show my prices and photos, and get chosen. Free to join.",
   },
 } as const;
 

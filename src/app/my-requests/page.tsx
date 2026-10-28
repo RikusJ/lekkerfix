@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "My requests", robots: { index: false
 export default function MyRequestsPage(props: PageProps<"/my-requests">) {
   return (
     <CustomerShell>
-      <DashboardHeading title="My requests" subtitle="Your requests and their quotes, on any device." />
+      <DashboardHeading title="My requests" subtitle="Your requests and the businesses you chose, on any device." />
       <ButtonLink
         href="/request"
         size="lg"
@@ -61,7 +61,7 @@ async function Requests({ searchParams }: Pick<PageProps<"/my-requests">, "searc
           <ForgetParam name="welcome" />
           {requests?.length
             ? "Your account is ready, and your request is saved below. Requests you send while logged in are saved here too."
-            : "Your account is ready. When you ask for help while logged in, your request and its quotes show up here."}
+            : "Your account is ready. When you ask for help while logged in, your request shows up here."}
         </Notice>
       )}
 
@@ -84,7 +84,7 @@ async function Requests({ searchParams }: Pick<PageProps<"/my-requests">, "searc
         </section>
       ) : (
         <EmptyState icon={<Inbox />} title="No requests yet">
-          When you ask for help while logged in, your request and its quotes show up here.
+          When you ask for help while logged in, your request shows up here.
         </EmptyState>
       )}
 
@@ -106,7 +106,7 @@ function sentOn(iso: string) {
 }
 
 function RequestCard({ request, catalog }: { request: RequestListItem; catalog: Catalog }) {
-  const withBusiness = request.bookedWith && (request.status === "booked" || request.status === "done");
+  const needsBusiness = request.status === "open" && !request.business;
   return (
     <CardLink href={`/jobs/${request.id}`} data-testid="my-request">
       <span className="heading-3 block [overflow-wrap:anywhere]">{request.title}</span>
@@ -116,8 +116,8 @@ function RequestCard({ request, catalog }: { request: RequestListItem; catalog: 
       </span>
       {/* "[Booked] with Mokoena Plumbing" reads as one phrase and wraps like text. */}
       <span className="mt-3 block font-semibold leading-8 [overflow-wrap:anywhere]">
-        <JobStatusBadge status={request.status} quotes={request.quotes} className="mr-2 align-middle" />
-        {withBusiness && <>with {request.bookedWith}</>}
+        <JobStatusBadge status={request.status} needsBusiness={needsBusiness} className="mr-2 align-middle" />
+        {request.business && request.status !== "cancelled" && <>{request.status === "open" ? "· sent to" : "with"} {request.business}</>}
       </span>
       {request.status === "booked" && request.startsAt && (
         <span className="mt-1 block font-bold">{appointmentText(request.startsAt)}</span>

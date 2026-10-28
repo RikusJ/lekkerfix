@@ -5,21 +5,19 @@ import {
   ArrowLeft,
   Ban,
   BadgeCheck,
-  CalendarCheck,
   ChevronRight,
-  CircleMinus,
+  CircleCheck,
   Eye,
   EyeOff,
+  Flag,
   Hourglass,
   House,
   Search,
-  Send,
   ShieldCheck,
   Store,
-  Undo2,
 } from "lucide-react";
 import { Badge, ButtonLink, ChipLink, buttonClass, type BadgeTone } from "@/components/ui";
-import type { AccountKind, BusinessStatus, QuoteStatus, Role } from "@/lib/types";
+import type { AccountKind, BusinessStatus, Role } from "@/lib/types";
 
 // Small pieces shared by the admin pages. Statuses always show an icon and
 // words, never colour alone.
@@ -55,18 +53,14 @@ export function BusinessStatusBadge({ status }: { status: BusinessStatus }) {
   );
 }
 
-const quoteLooks: Record<QuoteStatus, Look> = {
-  sent: { tone: "sand", icon: <Send aria-hidden />, label: "Sent" },
-  accepted: { tone: "leaf", icon: <CalendarCheck aria-hidden />, label: "Booked" },
-  declined: { tone: "oat", icon: <CircleMinus aria-hidden />, label: "Not chosen" },
-  withdrawn: { tone: "oat", icon: <Undo2 aria-hidden />, label: "Withdrawn" },
-};
-
-export function QuoteStatusBadge({ status }: { status: QuoteStatus }) {
-  const { tone, icon, label } = quoteLooks[status];
-  return (
-    <Badge tone={tone} icon={icon}>
-      {label}
+export function ComplaintStatusBadge({ status }: { status: "open" | "resolved" }) {
+  return status === "open" ? (
+    <Badge tone="alarm" icon={<Flag aria-hidden />}>
+      Open
+    </Badge>
+  ) : (
+    <Badge tone="leaf" icon={<CircleCheck aria-hidden />}>
+      Resolved
     </Badge>
   );
 }

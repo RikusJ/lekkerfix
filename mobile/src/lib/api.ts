@@ -15,18 +15,23 @@
 // saved to their account; it never signs anyone out.
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import type {
-  AcceptQuoteInput,
+  AcceptInput,
   ApiError as ApiErrorBody,
+  BusinessPageResponse,
   BusinessInput,
   BusinessResponse,
   CancelBookingInput,
   CatalogResponse,
+  ChooseBusinessInput,
+  ChooseKindInput,
   ClaimRequestsInput,
   ClaimRequestsResponse,
   CreatedRequest,
   CustomerDetailsInput,
   CustomerJobResponse,
   CustomerSignupInput,
+  ComplaintInput,
+  DeclineInput,
   LeadResponse,
   LeadsResponse,
   ListingActiveInput,
@@ -34,13 +39,16 @@ import type {
   ListingResponse,
   ListingsResponse,
   MeResponse,
+  MessageInput,
   MoveAnswerInput,
   MoveInput,
   MoveListingInput,
   MyRequestsResponse,
   Ok,
-  QuoteInput,
+  PhotoInput,
+  PhotosResponse,
   RequestInput,
+  ReviewInput,
   SignupInput,
   SignupResult,
 } from "@shared/api/contract";
@@ -193,6 +201,8 @@ export const api = {
   // --- Public ------------------------------------------------------------------
 
   getCatalog: () => request<CatalogResponse>("/catalog"),
+  // A business's latest reviews, for its page.
+  getBusinessPage: (slug: string) => request<BusinessPageResponse>(`/businesses/${id(slug)}`),
 
   // --- Customer requests (no account needed; the id is the private link) -------
 
@@ -205,17 +215,26 @@ export const api = {
   // photos: false leaves out the photos (photos: []), for checking for news.
   getRequest: (requestId: string, { photos = true } = {}) =>
     request<CustomerJobResponse>(`/requests/${id(requestId)}${photos ? "" : "?photos=0"}`),
-  // 409 when it can't be accepted any more.
-  acceptQuote: (requestId: string, quoteId: string) =>
-    request<CustomerJobResponse>(`/requests/${id(requestId)}/accept`, {
-      method: "POST",
-      body: { quoteId } satisfies AcceptQuoteInput,
-    }),
   // 409 when it can't be cancelled any more.
   cancelRequest: (requestId: string) => request<CustomerJobResponse>(`/requests/${id(requestId)}/cancel`, { method: "POST" }),
-  // Sends a request made to one business to every matching business. 409 when no longer open.
-  askEveryone: (requestId: string) =>
-    request<CustomerJobResponse>(`/requests/${id(requestId)}/ask-everyone`, { method: "POST" }),
+  // Sends an open request to another business (by slug), with one of its
+  // listings if chosen. 400 when that business can't take it.
+  chooseBusiness: (requestId: string, business: string, listing?: string) =>
+    request<CustomerJobResponse>(`/requests/${id(requestId)}/choose`, {
+      method: "POST",
+      body: { business, listing } satisfies ChooseBusinessInput,
+    }),
+  sendMessage: (requestId: string, body: string) =>
+    request<CustomerJobResponse>(`/requests/${id(requestId)}/messages`, {
+      method: "POST",
+      body: { body } satisfies MessageInput,
+    }),
+  // The customer says the job is finished (409 before its time).
+  markDone: (requestId: string) => request<CustomerJobResponse>(`/requests/${id(requestId)}/done`, { method: "POST" }),
+  saveReview: (requestId: string, input: ReviewInput) =>
+    request<CustomerJobResponse>(`/requests/${id(requestId)}/review`, { method: "POST", body: input }),
+  logComplaint: (requestId: string, input: ComplaintInput) =>
+    request<CustomerJobResponse>(`/requests/${id(requestId)}/complaint`, { method: "POST", body: input }),
   // A booked appointment: ask the business for a new time, answer theirs
   // (or take back your own with accept: false), or cancel with a reason.
   askNewTime: (requestId: string, input: MoveInput) =>
@@ -240,10 +259,14 @@ export const api = {
   signUpCustomer: (input: CustomerSignupInput) =>
     request<SignupResult>("/signup/customer", { method: "POST", body: input }),
   getMe: () => request<MeResponse>("/me", { auth: true }),
+  // A new Google login says once whether it's a customer or a business
+  // (403 once chosen). `claim` saves the phone's requests to a customer.
+  chooseKind: (kind: ChooseKindInput["kind"], claim?: string[]) =>
+    request<MeResponse>("/me/kind", { method: "POST", body: { kind, claim }, auth: true }),
   // A customer's saved details; fields left out keep their values (403 for
   // businesses). Call useAuth().refreshAccount() afterwards.
   updateMe: (input: CustomerDetailsInput) => request<MeResponse>("/me", { method: "PATCH", body: input, auth: true }),
-  // Deletes the login with its business, services and quotes (403 for admins).
+  // Deletes the login with its business, services and photos (403 for admins).
   // A customer's requests stay, without the account. Use
   // useAuth().deleteAccount(), which also signs the phone out.
   deleteMe: () => request<Ok>("/me", { method: "DELETE", auth: true }),
@@ -293,16 +316,25 @@ export const api = {
   // Empty lists until the business is approved.
   getLeads: () => request<LeadsResponse>("/business/leads", { auth: true }),
   getLead: (leadId: string) => request<LeadResponse>(`/business/leads/${id(leadId)}`, { auth: true }),
-  // Sends the quote, or updates the one already sent.
-  sendQuote: (leadId: string, input: QuoteInput) =>
-    request<LeadResponse>(`/business/leads/${id(leadId)}/quote`, { method: "POST", body: input, auth: true }),
-  withdrawQuote: (leadId: string) =>
-    request<LeadResponse>(`/business/leads/${id(leadId)}/withdraw`, { method: "POST", auth: true }),
+  // Accepts a request with the day and time the business will come.
+  acceptLead: (leadId: string, input: AcceptInput) =>
+    request<LeadResponse>(`/business/leads/${id(leadId)}/accept`, { method: "POST", body: input, auth: true }),
+  sendLeadMessage: (leadId: string, body: string) =>
+    request<LeadResponse>(`/business/leads/${id(leadId)}/messages`, {
+      method: "POST",
+      body: { body } satisfies MessageInput,
+      auth: true,
+    }),
   // Only for the booked business.
   markLeadDone: (leadId: string) =>
     request<LeadResponse>(`/business/leads/${id(leadId)}/done`, { method: "POST", auth: true }),
-  // Turns down a request asked of this business directly; it goes to others.
-  declineLead: (leadId: string) => request<Ok>(`/business/leads/${id(leadId)}/decline`, { method: "POST", auth: true }),
+  // Turns down a request; the customer sees the reason and chooses another.
+  declineLead: (leadId: string, reason = "") =>
+    request<Ok>(`/business/leads/${id(leadId)}/decline`, {
+      method: "POST",
+      body: { reason } satisfies DeclineInput,
+      auth: true,
+    }),
   // Only for the booked business: ask for a new time, answer the customer's
   // (or take back your own with accept: false), or cancel with a reason.
   askLeadNewTime: (leadId: string, input: MoveInput) =>
@@ -315,4 +347,17 @@ export const api = {
       body: { reason } satisfies CancelBookingInput,
       auth: true,
     }),
+
+  // Logo, cover photo and photos of their work.
+  getPhotos: () => request<PhotosResponse>("/business/photos", { auth: true }),
+  addPhoto: (input: PhotoInput) =>
+    request<PhotosResponse>("/business/photos", { method: "POST", body: input, auth: true }),
+  deletePhoto: (photoId: string) =>
+    request<PhotosResponse>(`/business/photos/${id(photoId)}`, { method: "DELETE", auth: true }),
 };
+
+// Photo addresses from the API are paths on the website (/photos/<id>).
+export function photoUri(path: string | null | undefined) {
+  if (!path) return undefined;
+  return /^https?:|^data:/.test(path) ? path : `${API_URL}${path}`;
+}

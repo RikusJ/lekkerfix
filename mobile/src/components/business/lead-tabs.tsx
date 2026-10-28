@@ -1,7 +1,7 @@
-// The requests in tabs (New, Quoted, Booked, Closed), like the website's
-// src/app/business/requests/lead-tabs.tsx: four equal segments, each with
-// its count and its name, that fit a 360dp phone without scrolling
-// sideways. With large text they make two rows of two.
+// The requests in tabs (New, Booked, Closed), like the website's
+// src/app/business/requests/lead-tabs.tsx: equal segments, each with its
+// count and its name, that fit a 360dp phone without scrolling sideways.
+// With large text they wrap onto more rows.
 import { type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { Text, focusOutline, useFocusRing, useLargeText } from "@/components/ui";

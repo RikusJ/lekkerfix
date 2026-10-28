@@ -73,8 +73,8 @@ function Schedule({ business }: { business: OwnBusiness }) {
           title="No appointments yet"
           message={
             business.status === "approved"
-              ? "When a customer accepts your quote, the appointment shows here on its day, with the address and their number."
-              : "Once your business is approved and customers accept your quotes, appointments show here."
+              ? "When you accept a request, the appointment shows here on its day, with the address and their number."
+              : "Once your business is approved and you accept requests, appointments show here."
           }
           action={
             <Button variant="secondary" onPress={() => router.navigate(businessHref.home)}>
@@ -99,7 +99,7 @@ function Schedule({ business }: { business: OwnBusiness }) {
             </Group>
           ))}
           {noTime.length ? (
-            <Group title="Time still to agree" intro="Booked before quotes had a time. Phone the customer to agree one.">
+            <Group title="Time still to agree" intro="Booked without a time. Phone the customer to agree one.">
               {noTime.map((lead) => (
                 <Item key={lead.id} lead={lead} />
               ))}

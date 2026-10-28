@@ -6,7 +6,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 export type LeadTab = { id: string; label: string; count: number; intro?: string; content: ReactNode };
 
 // Tabs over lists the server already rendered, so switching is instant. The
-// chosen tab goes in the address (?tab=quoted) so a reload keeps it. Each tab
+// chosen tab goes in the address (?tab=booked) so a reload keeps it. Each tab
 // shows its count above its name, four across even on a small phone; the
 // chosen one has the kit's selected look plus a thick bar along its foot.
 export function LeadTabs({ tabs, initial }: { tabs: LeadTab[]; initial: string }) {

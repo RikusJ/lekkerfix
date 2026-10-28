@@ -10,10 +10,11 @@
 //   if (isCustomer(account)) router.dismissTo("/requests");
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import type { CustomerSignupInput } from "@shared/api/contract";
-import type { Account } from "@shared/types";
+import type { Account, AccountKind } from "@shared/types";
 import { ApiError, OFFLINE_MESSAGE, api, errorMessage, setUnauthorizedHandler } from "./api";
 import { siteUrl } from "./env";
 import { clearAccountRequests, phoneRequestIds, syncAccountRequests } from "./my-requests";
@@ -51,6 +52,14 @@ type AuthValue = {
   // account, or null when it couldn't be loaded yet (see accountError). For
   // a customer, the phone's requests are saved to the account first.
   signIn: (email: string, password: string) => Promise<Account | null>;
+  // Opens Google in a browser tab and signs in with the account picked
+  // there, making the login the first time. `kind` (from a sign-up screen)
+  // makes a new login that kind of account; without it, a new login has
+  // account.chooseKind and must call chooseKind(). "cancelled" when the tab
+  // was closed. Throws an ApiError.
+  signInWithGoogle: (kind?: AccountKind) => Promise<Account | null | "cancelled">;
+  // A new Google login says once whether it's a customer or a business.
+  chooseKind: (kind: AccountKind) => Promise<Account>;
   // POST /signup/customer with the phone's requests to save to the new
   // account, then signs in when Supabase allows it straight away. Throws an
   // ApiError with field messages (name, phone, email, password).
@@ -177,6 +186,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadAccount, claimPhoneRequests],
   );
 
+  const chooseKind = useCallback(
+    async (kind: AccountKind) => {
+      const { account: chosen } = await api.chooseKind(kind, kind === "customer" ? await phoneRequestIds() : undefined);
+      setAccount(chosen);
+      return chosen;
+    },
+    [],
+  );
+
+  const signInWithGoogle = useCallback(
+    async (kind?: AccountKind): Promise<Account | null | "cancelled"> => {
+      // lekkerfix://auth-callback in the app; exp://…/--/auth-callback in
+      // Expo Go. Both must be in Supabase's Redirect URLs.
+      const redirectTo = Linking.createURL("auth-callback");
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },
+      });
+      if (error || !data.url) {
+        if (error && isAuthRetryableFetchError(error)) throw new ApiError(0, OFFLINE_MESSAGE);
+        throw new ApiError(503, "Google sign-in isn't available right now. Log in with your email instead.");
+      }
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+      if (result.type !== "success") return "cancelled";
+      const back = new URL(result.url.replace(/#/, "?"));
+      const code = back.searchParams.get("code");
+      if (!code) throw new ApiError(400, back.searchParams.get("error_description") ?? "Google didn't sign you in. Try again.");
+      const exchanged = await supabase.auth.exchangeCodeForSession(code);
+      if (exchanged.error || !exchanged.data.session) {
+        if (exchanged.error && isAuthRetryableFetchError(exchanged.error)) throw new ApiError(0, OFFLINE_MESSAGE);
+        throw new ApiError(401, "Google didn't sign you in. Try again.");
+      }
+      const user = exchanged.data.session.user.id;
+      currentUser.current = user;
+      setSession(exchanged.data.session);
+      let signedIn = await loadAccount(user);
+      if (signedIn?.chooseKind && kind) signedIn = await chooseKind(kind).catch(() => signedIn);
+      return claimPhoneRequests(signedIn);
+    },
+    [loadAccount, chooseKind, claimPhoneRequests],
+  );
+
   const setSessionFromTokens = useCallback(
     async ({ accessToken, refreshToken }: Tokens) => {
       const { data, error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
@@ -224,6 +275,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading: restoring || (Boolean(userId) && !account && !accountError),
       accountError,
       signIn,
+      signInWithGoogle,
+      chooseKind,
       signUpCustomer,
       signOut: signOutLocally,
       refreshAccount,
@@ -238,6 +291,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       userId,
       accountError,
       signIn,
+      signInWithGoogle,
+      chooseKind,
       signUpCustomer,
       signOutLocally,
       refreshAccount,

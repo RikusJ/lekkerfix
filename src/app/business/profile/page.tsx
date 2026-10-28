@@ -114,7 +114,7 @@ export default async function BusinessProfilePage() {
       <Panel className="mt-6">
         <h2 className="heading-3">Delete my account</h2>
         <p className="mt-1 max-w-[40em] text-ink-soft">
-          Removes your login, this business, its services and your quotes. It can&apos;t be undone. You&apos;ll be asked
+          Removes your login, this business, its services and photos. It can&apos;t be undone. You&apos;ll be asked
           to confirm on the next page.
         </p>
         <ButtonLink href="/account/delete" variant="secondary" className="mt-4">

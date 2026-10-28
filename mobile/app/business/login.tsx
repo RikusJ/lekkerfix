@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { View, type TextInputInstance } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { leaveToBusiness, showBusinessTab } from "@/components/business/navigation";
+import { GoogleButton, OrDivider } from "@/components/google-button";
 import { Button, ChoiceRow, Heading, Notice, Screen, TextField, Title } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { isCustomer, useAuth } from "@/lib/auth";
@@ -78,6 +79,9 @@ export default function LoginScreen() {
       }
     >
       <Title subtitle="For customers, contractors and businesses.">Log in to LekkerFix</Title>
+
+      <GoogleButton />
+      <OrDivider />
 
       <View style={{ gap: 20 }}>
         <TextField

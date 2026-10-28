@@ -25,7 +25,7 @@ const removedFor = {
     "your login, so you can no longer log in with this email",
     "your business profile and its page on LekkerFix",
     "your services and prices",
-    "the quotes you've sent, including ones customers accepted",
+    "your photos and the messages you've sent",
   ],
 };
 
@@ -314,7 +314,7 @@ function DeleteAccount({ account }: { account: Account }) {
       </View>
       {customer ? (
         <Notice tone="warning" testID="delete-requests-note">
-          Your requests that aren't booked yet are cancelled, so businesses stop quoting on them. Booked and finished requests stay,
+          Your requests that aren't booked yet are cancelled, so businesses stop seeing them. Booked and finished requests stay,
           without your account, and still open with their links.
         </Notice>
       ) : null}

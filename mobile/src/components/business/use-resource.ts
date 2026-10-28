@@ -124,7 +124,7 @@ export function useResource<T>(load: () => Promise<T>, { reloadOnFocus = true } 
   return {
     data,
     // Replace the data with an answer the API just gave, such as the
-    // request after sending a quote. Takes a value or an update function.
+    // request after accepting it. Takes a value or an update function.
     setData: replace,
     error,
     loading: data === null && error === null,

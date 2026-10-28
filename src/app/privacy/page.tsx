@@ -98,10 +98,10 @@ export default function PrivacyPage() {
                 what you need, your photos, when, your suburb, how far away it is and your first name.
               </li>
               <li>
-                Only the business whose quote you accept gets your full name, number, street address, access notes and
+                Only the business you choose gets your full name, number, street address, access notes and
                 exact location, so they can come to you.
               </li>
-              <li>The {site.name} team can see requests and quotes to run the service and help when something goes wrong.</li>
+              <li>The {site.name} team can see requests, messages and complaints to run the service and help when something goes wrong.</li>
             </ul>
           </Part>
 
@@ -133,7 +133,7 @@ export default function PrivacyPage() {
             <p>
               We keep your login email and password (stored scrambled, never readable), your business name, contact
               name, phone number, the details on your profile, your services and prices, where you work from and how far
-              you travel, and the quotes you send. We also note which checks we&apos;ve confirmed (ID, background,
+              you travel, your photos, and the messages you send. We also note which checks we&apos;ve confirmed (ID, background,
               licence, insurance).
             </p>
             <p>
@@ -159,7 +159,7 @@ export default function PrivacyPage() {
 
           <Part id="keeping">
             <p>
-              We keep requests, photos and quotes while {site.name} needs them to run the service and handle questions
+              We keep requests, photos, messages and reviews while {site.name} needs them to run the service and handle questions
               about a job, and delete them sooner when you ask.
             </p>
             <p>
@@ -169,7 +169,7 @@ export default function PrivacyPage() {
               them.
             </p>
             <p>
-              A business that deletes its account loses its login, profile, services and quotes straight away. Customers
+              A business that deletes its account loses its login, profile, services and photos straight away. Customers
               keep the requests they made.
             </p>
           </Part>

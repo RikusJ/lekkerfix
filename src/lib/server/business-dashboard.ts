@@ -1,11 +1,10 @@
 import "server-only";
 import { isHours } from "@/lib/appointments";
 import { getService } from "@/lib/data";
-import { isPriceType, isQuoteType } from "@/lib/prices";
-import type { Catalog, OwnBusiness, OwnListing, PriceType, QuoteType } from "@/lib/types";
+import { isPriceType } from "@/lib/prices";
+import type { Catalog, OwnBusiness, OwnListing, PriceType } from "@/lib/types";
 import { readAppointment } from "./appointment-form";
 import { checked, int, text, type Fields } from "./form";
-import type { QuoteInput } from "./jobs";
 
 // Form values and form checks for the business dashboard (src/app/business).
 // The checks also read the app's JSON (src/app/api/v1). Listings themselves
@@ -67,7 +66,7 @@ export function readListingFields(form: Fields, catalog: Catalog) {
   if (name.length < 2) errors.name = "Give this service a short name.";
   if (!isPriceType(type)) errors.priceType = "Choose how you charge for it.";
   else if (priceType !== "quote" && (price === null || price < 1)) {
-    errors.price = "Add a price in Rand, or choose Quote only.";
+    errors.price = "Add a price in Rand, or choose No set price.";
   }
 
   const fields: ListingFields = {
@@ -82,33 +81,14 @@ export function readListingFields(form: Fields, catalog: Catalog) {
   return { fields, errors };
 }
 
-// Reads and checks the quote form, or the app's QuoteInput.
-export function readQuoteInput(form: Fields) {
+// Reads and checks the accept form, or the app's AcceptInput: the day and
+// time the business will come, roughly how long, and a message.
+export function readAcceptInput(form: Fields) {
   const errors: Record<string, string> = {};
-  const type = text(form, "priceType", 20);
-  const priceType: QuoteType = isQuoteType(type) ? type : "fixed";
-  const price = int(form, "price", { min: 0, max: 10_000_000 });
-  let priceMax = priceType === "estimate" ? int(form, "priceMax", { min: 0, max: 10_000_000 }) : null;
-
-  if (!isQuoteType(type)) errors.priceType = "Choose the kind of price you're giving.";
-  // A free call-out is fine; anything else needs a price.
-  if (price === null || (price < 1 && priceType !== "callout")) errors.price = "Add your price in Rand.";
-  if (price !== null && priceMax !== null) {
-    if (priceMax < price) errors.priceMax = "The top of the range can't be less than the starting price.";
-    else if (priceMax === price) priceMax = null;
-  }
-
-  const time = readAppointment(form, errors);
+  const startsAt = readAppointment(form, errors);
   const hours = Number(text(form, "hours", 4));
-
-  const input: QuoteInput = {
-    priceType,
-    price: price ?? 0,
-    priceMax,
-    message: text(form, "message", 2000),
-    available: text(form, "available", 120),
-    startsAt: time ?? "",
-    hours: isHours(hours) ? hours : null,
+  return {
+    input: { startsAt: startsAt ?? "", hours: isHours(hours) ? hours : null, message: text(form, "message", 2000) },
+    errors,
   };
-  return { input, errors };
 }

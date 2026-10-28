@@ -6,9 +6,9 @@ import {
   CircleCheck,
   CircleX,
   Clock,
-  FileText,
   Info,
   Siren,
+  Store,
   type LucideIcon,
 } from "lucide-react-native";
 import { jobStatusLabels } from "@shared/jobs";
@@ -27,7 +27,7 @@ export type BadgeTone =
   | "info"
   | "dark"
   | "waiting"
-  | "quotes"
+  | "choose"
   | "booked"
   | "done"
   | "cancelled"
@@ -38,21 +38,21 @@ export type BadgeTone =
 type Look = { bg: string; text: string; icon?: LucideIcon; iconColor?: string; border?: string; dashed?: boolean };
 
 const waiting: Look = { bg: colors.sand, text: colors.inkSoft, icon: Clock };
-const quotes: Look = { bg: colors.brand100, text: colors.brand700 };
+const peach: Look = { bg: colors.brand100, text: colors.brand700 };
 const check: Look = { bg: colors.successTint, text: colors.successInk, icon: CircleCheck, iconColor: colors.success };
 const done: Look = { bg: colors.white, text: colors.ink, icon: CircleCheck, border: colors.lineStrong };
 const alarm: Look = { bg: colors.dangerTint, text: colors.dangerInk, iconColor: colors.danger };
 
 const tones: Record<BadgeTone, Look> = {
   neutral: { bg: colors.sand, text: colors.inkSoft },
-  brand: quotes,
+  brand: peach,
   success: check,
   warning: waiting,
   danger: { ...alarm, icon: CircleAlert },
   info: { ...done, icon: Info },
   dark: { bg: colors.cocoa, text: colors.onDark },
   waiting,
-  quotes: { ...quotes, icon: FileText },
+  choose: peach,
   booked: { ...check, icon: CalendarCheck },
   done,
   cancelled: { bg: colors.stone, text: colors.inkSoft, icon: CircleX },
@@ -113,33 +113,30 @@ export function Badge({
   );
 }
 
-// How a customer's request stands, with its icon: "Waiting for quotes",
-// "2 quotes to compare" (an open request with quotes), "Booked", "Done",
-// "Cancelled".
+// How a customer's request stands, with its icon: "Waiting for the
+// business", "Choose a business" (an open request nobody has now: the one
+// chosen turned it down), "Confirmed", "Done", "Cancelled".
 export function JobStatusBadge({
   status,
-  quotes = 0,
+  needsBusiness = false,
   testID,
   style,
 }: {
   status: JobStatus;
-  // Quotes sent and not yet declined or withdrawn.
-  quotes?: number;
+  needsBusiness?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { tone, label } = jobStatusBadge(status, quotes);
+  const { tone, label } = jobStatusBadge(status, needsBusiness);
   return (
-    <Badge tone={tone} testID={testID} style={style}>
+    <Badge tone={tone} icon={tone === "choose" ? Store : undefined} testID={testID} style={style}>
       {label}
     </Badge>
   );
 }
 
-export function jobStatusBadge(status: JobStatus, quotes = 0): { tone: BadgeTone; label: string } {
-  if (status === "open" && quotes > 0) {
-    return { tone: "quotes", label: quotes === 1 ? "1 quote to compare" : `${quotes} quotes to compare` };
-  }
+export function jobStatusBadge(status: JobStatus, needsBusiness = false): { tone: BadgeTone; label: string } {
+  if (status === "open" && needsBusiness) return { tone: "choose", label: "Choose a business" };
   const tone: Record<JobStatus, BadgeTone> = { open: "waiting", booked: "booked", done: "done", cancelled: "cancelled" };
   return { tone: tone[status], label: jobStatusLabels[status] };
 }

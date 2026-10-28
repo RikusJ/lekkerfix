@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { GoogleButton, OrDivider } from "@/components/google-button";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -41,6 +42,10 @@ export default async function BusinessSignupPage() {
         <AlreadySignedIn />
       </Suspense>
       {!catalog.configured && <SetupNotice className="mb-6" />}
+      <div className="mb-6 grid gap-5">
+        <GoogleButton kind="business" next="/business" label="Sign up with Google" />
+        <OrDivider />
+      </div>
       <SignupForm services={catalog.services} />
     </AuthShell>
   );

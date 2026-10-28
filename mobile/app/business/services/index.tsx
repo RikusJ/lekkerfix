@@ -271,7 +271,7 @@ function FirstService({ service }: { service?: Service }) {
         <Heading size="xl">Add your first service</Heading>
         <Text color="inkSoft">
           Services are what customers book from your page. Fixed prices can be booked straight away; starting prices and hourly
-          rates help customers compare. Choose quote only for work you need to see first.
+          rates help customers compare. Choose No set price only for work you need to see first.
         </Text>
         <Button size="lg" icon={Plus} onPress={() => router.push(businessHref.newService)} fullWidth testID="add-first-service">
           Add a service

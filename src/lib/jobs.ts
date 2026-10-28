@@ -9,14 +9,14 @@ export const urgencyOptions: UrgencyOption[] = [
   { value: "emergency", label: "Emergency", detail: "Someone out as soon as possible. Emergency rates apply." },
   { value: "today", label: "Today", detail: "Booked for later today." },
   { value: "week", label: "This week", detail: "Pick a day and time that suits you." },
-  { value: "flexible", label: "I'm flexible", detail: "Often the best prices." },
+  { value: "flexible", label: "I'm flexible", detail: "Any day that suits the business." },
 ];
 
 export const timeframeOptions: UrgencyOption[] = [
-  { value: "asap", label: "As soon as possible", detail: "We ask pros who can start soonest." },
+  { value: "asap", label: "As soon as possible", detail: "The business starts as soon as it can." },
   { value: "week", label: "This week", detail: "Work done in the next 7 days." },
-  { value: "month", label: "This month", detail: "Time to compare quotes properly." },
-  { value: "flexible", label: "I'm flexible", detail: "Often the best prices." },
+  { value: "month", label: "This month", detail: "Any time in the next few weeks." },
+  { value: "flexible", label: "I'm flexible", detail: "Any day that suits the business." },
 ];
 
 export const timeWindows = ["Morning (08:00 to 12:00)", "Afternoon (12:00 to 17:00)", "Evening (17:00 to 20:00)"];
@@ -135,7 +135,7 @@ export function whenText(job: Pick<JobSummary, "visit" | "urgency" | "timeWindow
 }
 
 export const jobStatusLabels = {
-  open: "Waiting for quotes",
+  open: "Waiting for the business",
   booked: "Confirmed",
   done: "Done",
   cancelled: "Cancelled",

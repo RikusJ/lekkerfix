@@ -17,7 +17,7 @@ import { usePreventRemove } from "expo-router/react-navigation";
 import { ArrowLeft, Camera, Check, ChevronDown, ChevronUp, Images, MapPin, Siren, UserRound, X } from "lucide-react-native";
 import type { RequestInput } from "@shared/api/contract";
 import { formatMoney, site } from "@shared/config";
-import { businessOf, getBusiness, getListing, getService, groups, offers, proNoun, servicesInGroup, withDistance } from "@shared/data";
+import { businessOf, getBusiness, getListing, getService, groups, offers, pricesFor, proNoun, servicesInGroup } from "@shared/data";
 import { normalize } from "@shared/fuzzy";
 import {
   frequencyOptions,
@@ -60,13 +60,14 @@ import { useCatalog } from "@/lib/catalog";
 import { addMyRequest, syncAccountRequests } from "@/lib/my-requests";
 import { jobHref, readLocation } from "@/lib/routes";
 import { colors, radii } from "@/lib/theme";
+import { BusinessChoice, type ChosenBusiness } from "./business-choice";
 import { DayPicker } from "./day-picker";
 import { ServiceTiles, topServices } from "./parts";
 import { addPhotos, MAX_PHOTOS } from "./photos";
 import { loadContact, saveContact, type SavedContact } from "./saved-contact";
 
-const steps = ["Service", "Details", "When", "Where", "Contact", "Check"] as const;
-const [SERVICE, DETAILS, WHEN, WHERE, CONTACT, CHECK] = [0, 1, 2, 3, 4, 5];
+const steps = ["Service", "Details", "When", "Where", "Contact", "Choose", "Check"] as const;
+const [SERVICE, DETAILS, WHEN, WHERE, CONTACT, CHOOSE, CHECK] = [0, 1, 2, 3, 4, 5, 6];
 
 type Draft = {
   service: string;
@@ -84,11 +85,12 @@ type Draft = {
   accessNotes: string;
   name: string;
   phone: string;
-  preferredPro?: string; // business slug
+  email: string; // optional, for guests: news about the request by email
+  preferredPro?: string; // the chosen business's slug
 };
 
 // The fields a message can be shown on, in the order they appear.
-const fieldOrder = ["search", "details", "photos", "when", "location", "address", "name", "phone"] as const;
+const fieldOrder = ["search", "details", "photos", "when", "location", "address", "name", "phone", "email", "business"] as const;
 type FieldName = (typeof fieldOrder)[number];
 type Errors = Partial<Record<FieldName, string>>;
 
@@ -107,6 +109,8 @@ const fieldOf: Partial<Record<keyof Draft, FieldName>> = {
   address: "address",
   name: "name",
   phone: "phone",
+  email: "email",
+  preferredPro: "business",
 };
 
 // What the "Tell the pro more" box asks for, per service where it helps.
@@ -141,9 +145,9 @@ const detailExamples = {
 };
 
 const photoHints = {
-  callout: "Photos help pros quote accurately and bring the right parts.",
+  callout: "Photos help them see the problem and bring the right parts.",
   visit: "Photos of the space help them plan the time.",
-  quote: "Photos help pros give a closer estimate, sometimes without a site visit.",
+  quote: "Photos help them understand the job, sometimes without a site visit.",
 };
 
 // The step and field for a message the API sent back (it checks the same
@@ -158,12 +162,14 @@ const serverMessages: [RegExp, number, FieldName?][] = [
   [/street address/, WHERE, "address"],
   [/^Add your name/, CONTACT, "name"],
   [/mobile number/, CONTACT, "phone"],
+  [/email address/, CONTACT, "email"],
+  [/^Choose the|doesn't offer/, CHOOSE, "business"],
 ];
 
 const serverFields: Record<string, [number, FieldName?]> = {
   service: [SERVICE, "search"],
   listing: [DETAILS],
-  pro: [SERVICE],
+  pro: [CHOOSE, "business"],
   problem: [DETAILS, "details"],
   description: [DETAILS, "details"],
   photos: [DETAILS, "photos"],
@@ -175,6 +181,7 @@ const serverFields: Record<string, [number, FieldName?]> = {
   accessNotes: [WHERE],
   name: [CONTACT, "name"],
   phone: [CONTACT, "phone"],
+  email: [CONTACT, "email"],
 };
 
 function errorPlace(error: unknown): { step: number; field?: FieldName } | undefined {
@@ -214,7 +221,7 @@ function bestMatchNote(q: string, service: Service) {
 }
 
 function catchAllNote(q: string) {
-  return `“${q}” isn't one of our listed services, so we'll send it to pros who take on odd jobs. Prefer a specific service? Pick one below.`;
+  return `“${q}” isn't one of our listed services, so you can choose from pros who take on odd jobs. Prefer a specific service? Pick one below.`;
 }
 
 // The listings to offer for a service: the chosen business's own, or a few
@@ -272,6 +279,7 @@ function initialState(params: URLSearchParams, catalog: Catalog) {
     accessNotes: "",
     name: "",
     phone: "",
+    email: "",
     preferredPro: pro && service && offers(pro, service.slug) ? pro.slug : undefined,
   };
   const search: ServiceSearchValue = service && q ? { q, service: service.slug } : { q };
@@ -333,16 +341,10 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
   // The suburb pros are matched on: the one typed, or the nearest to a
   // picked address or the phone's location.
   const placeName = point ? placeAt(label, point).name : typedPlace?.name;
-  // Listed businesses this request would go to right now.
+  // Where the businesses to choose from are measured from.
   const where = point ?? typedPlace;
-  const reach = preferredPro
-    ? 1
-    : service
-      ? withDistance(
-          catalog.businesses.filter((b) => offers(b, service.slug)),
-          where,
-        ).filter((r) => r.covers).length
-      : 0;
+  // The price shown for the chosen business: the listing booked, or its first.
+  const chosenPrice = listing ?? (preferredPro && service ? pricesFor(catalog, preferredPro, service.slug)[0] : undefined);
 
   // What was filled in for them, to say so.
   const saved = customer?.customer;
@@ -482,8 +484,19 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
     });
   }
 
-  function askEveryone() {
-    update({ preferredPro: undefined, listingId: undefined });
+  // A business (and maybe one of its prices) from the Choose step.
+  function chooseBusiness(choice: ChosenBusiness) {
+    const picked = getListing(catalog, choice.listingId);
+    const own = picked && businessOf(catalog, picked)?.slug === choice.slug ? picked : undefined;
+    // Keep a listing booked earlier when it is this business's own.
+    const kept = !own && listing && businessOf(catalog, listing)?.slug === choice.slug ? listing : undefined;
+    const booked = own ?? kept;
+    update({
+      preferredPro: choice.slug,
+      listingId: booked?.id,
+      problem: booked ? "" : draft.problem,
+      hours: (booked && hoursFromDuration(booked.duration)) || draft.hours,
+    });
   }
 
   function changeSearch(value: ServiceSearchValue) {
@@ -538,14 +551,19 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
     if (at === WHERE) {
       const e: Errors = {};
       if (!label) e.location = "Add your suburb or area.";
-      if (!draft.address.trim()) e.address = "Add your street address. Only the pro you book sees it.";
+      if (!draft.address.trim()) e.address = "Add your street address. Only the business you choose sees it.";
       return Object.keys(e).length ? e : null;
     }
     if (at === CONTACT) {
       const e: Errors = {};
       if (!draft.name.trim()) e.name = "Add your name.";
       if (draft.phone.replace(/\D/g, "").length < 9) e.phone = "Add a mobile number the pro can reach you on.";
+      const email = draft.email.trim();
+      if (!customer && email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Check your email address, or leave it empty.";
       return Object.keys(e).length ? e : null;
+    }
+    if (at === CHOOSE && !(preferredPro && service && offers(preferredPro, service.slug))) {
+      return { business: `Choose the ${service ? proNoun(service) : "business"} to send your request to.` };
     }
     return null;
   }
@@ -599,6 +617,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
       accessNotes: draft.accessNotes.trim(),
       name: draft.name.trim(),
       phone: draft.phone.trim(),
+      email: customer ? undefined : draft.email.trim() || undefined,
     };
   }
 
@@ -661,13 +680,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
     </View>
   ) : null;
 
-  const sendLabel = preferredPro
-    ? `Send to ${preferredPro.contactName.split(" ")[0]}`
-    : emergency
-      ? "Get help now"
-      : booking === "visit"
-        ? "See who's available"
-        : "Get quotes";
+  const sendLabel = emergency ? "Get help now" : "Send my request";
 
   const mainButton =
     step < CHECK ? (
@@ -736,7 +749,22 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
         { label: "When", value: whenPreview(), at: WHEN, key: "when" },
         { label: "Where", value: `${draft.address.trim()}, ${buildRequest().location.label}`, at: WHERE, key: "where" },
         ...(draft.accessNotes.trim() ? [{ label: "Access", value: draft.accessNotes.trim(), at: WHERE, key: "where" }] : []),
-        { label: "Contact", value: `${draft.name.trim()}, ${draft.phone.trim()}`, at: CONTACT, key: "contact" },
+        {
+          label: "Contact",
+          value: [`${draft.name.trim()}, ${draft.phone.trim()}`, customer ? "" : draft.email.trim()].filter(Boolean).join("\n"),
+          at: CONTACT,
+          key: "contact",
+        },
+        ...(preferredPro
+          ? [
+              {
+                label: "Sent to",
+                value: `${preferredPro.name}\n${chosenPrice ? listingPrice(chosenPrice) : "Price agreed with you"}`,
+                at: CHOOSE,
+                key: "choose",
+              },
+            ]
+          : []),
       ]
     : [];
 
@@ -744,7 +772,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
     <Screen scrollRef={scroller} footer={footer} gap={24} testID="wizard">
       {emergency ? (
         <Notice tone="alarm" icon={Siren} title="Emergency request" testID="wizard-emergency">
-          Pros nearby see it marked as urgent.
+          The business you choose sees it marked as urgent.
         </Notice>
       ) : null}
 
@@ -783,11 +811,6 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
                     Selected: <Text weight="bold">{service.name}</Text>
                     {preferredPro ? ` with ${preferredPro.name}` : null}
                   </Text>
-                  {preferredPro ? (
-                    <Button variant="ghost" size="sm" onPress={askEveryone} style={{ marginLeft: -12 }} testID="wizard-ask-all-service">
-                      Ask all pros instead
-                    </Button>
-                  ) : null}
                 </View>
               </View>
             </Card>
@@ -861,13 +884,13 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
                 value={draft.problem || null}
                 onChange={(problem) => update({ problem: problem ?? "" })}
               />
-              <ListingChoices
-                catalog={catalog}
-                list={listingsFor(catalog, service, preferredPro)}
-                showBusiness={!preferredPro}
-                open={booking === "visit"}
-                onPick={(l) => chooseService(service, { listingId: l.id })}
-              />
+              {preferredPro ? (
+                <ListingChoices
+                  list={listingsFor(catalog, service, preferredPro)}
+                  open={booking === "visit"}
+                  onPick={(l) => chooseService(service, { listingId: l.id })}
+                />
+              ) : null}
             </>
           )}
 
@@ -1015,7 +1038,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
           <Notice tone="info">
             {fixed
               ? `This has a listed price, so no site visit should be needed. ${preferredPro?.name ?? `Your ${proNoun(service)}`} confirms the start time.`
-              : `A ${proNoun(service)} may need to visit to measure up before giving a final price. You agree a time once you pick a quote.`}
+              : `A ${proNoun(service)} may need to visit to measure up before agreeing the final price with you.`}
           </Notice>
         </>
       ) : null}
@@ -1040,7 +1063,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
             />
             {label && !placeName ? (
               <Text color="inkSoft">
-                We can&apos;t place “{label}” on the map yet. Add your suburb so we can find {plural} near you, or carry on and we&apos;ll ask {plural} across {site.city}.
+                We can&apos;t place “{label}” on the map yet. Add your suburb so we can find {plural} near you, or carry on and we&apos;ll show you {plural} across {site.city}.
               </Text>
             ) : placeName ? (
               <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
@@ -1057,7 +1080,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
             <TextField
               ref={inputRef("address")}
               label="Street address"
-              hint="Only shared with the pro whose quote you accept."
+              hint="Only the business you choose sees it."
               value={draft.address}
               onChangeText={(address) => update({ address })}
               placeholder="For example: 12 Main Road"
@@ -1082,7 +1105,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
 
       {step === CONTACT ? (
         <>
-          <StepTitle tag={serviceTag} subtitle="Only shared with the pro you book, so they can call you.">
+          <StepTitle tag={serviceTag} subtitle="Only shared with the business you choose, so they can call or WhatsApp you.">
             How can they reach you?
           </StepTitle>
           {contactFromAccount ? (
@@ -1121,6 +1144,46 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
               testID="wizard-phone"
             />
           </View>
+          {customer ? null : (
+            <View onLayout={at("email")}>
+              <TextField
+                ref={inputRef("email")}
+                label="Email"
+                optional
+                hint="We email you when they reply. Leave it empty to check in the app instead."
+                value={draft.email}
+                onChangeText={(email) => update({ email })}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                textContentType="emailAddress"
+                error={errors.email}
+                testID="wizard-email"
+              />
+            </View>
+          )}
+        </>
+      ) : null}
+
+      {step === CHOOSE && service ? (
+        <>
+          <StepTitle
+            tag={serviceTag}
+            subtitle="Compare their prices, reviews and photos. Your request goes only to the one you choose, and you talk to them directly."
+          >
+            {`Choose your ${proNoun(service)}`}
+          </StepTitle>
+          {errors.business ? (
+            <View onLayout={at("business")}>
+              <FieldError error={errors.business} />
+            </View>
+          ) : null}
+          <BusinessChoice
+            service={service}
+            point={where}
+            chosen={preferredPro ? { slug: preferredPro.slug, listingId: listing?.id } : undefined}
+            onChoose={chooseBusiness}
+          />
         </>
       ) : null}
 
@@ -1139,32 +1202,12 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
                 {row.value}
               </Row>
             ))}
-            {preferredPro ? (
-              <Row label="Sent to">
-                <View style={{ alignItems: "flex-start", gap: 2 }}>
-                  <Text weight="medium">{preferredPro.name}</Text>
-                  {!listing ? (
-                    <Button variant="ghost" size="sm" onPress={askEveryone} style={{ marginLeft: -12 }} testID="wizard-ask-all">
-                      Ask all pros instead
-                    </Button>
-                  ) : null}
-                </View>
-              </Row>
-            ) : null}
           </Card>
           <View style={{ gap: 8 }}>
             <Text testID="wizard-reach">
-              {preferredPro
-                ? `Only ${preferredPro.name} sees this. They confirm the price and time, and nothing is booked until you accept. You can ask other pros too at any time.`
-                : reach === 0
-                  ? `No ${plural} cover your area yet. We'll keep your request open and new ${plural} who join will see it.`
-                  : booking === "visit"
-                    ? `${reach} ${reach === 1 ? proNoun(service) : plural} near you will see this and reply with their price. Nothing is booked until you accept one.`
-                    : booking === "quote"
-                      ? `${reach} local ${reach === 1 ? proNoun(service) : plural} will see this and can send estimates. The final price is confirmed before any work starts.`
-                      : `${reach} local ${reach === 1 ? proNoun(service) : plural} will see this and can send quotes. Nothing is booked until you accept one.`}
+              {`Only ${preferredPro?.name ?? `the ${proNoun(service)} you chose`} sees this. They accept it with a day and time, or let you know they can't, and then you choose someone else. Call, WhatsApp or message them in the app whenever you like.`}
             </Text>
-            <Text color="inkSoft">You pay the pro directly once the work is done.</Text>
+            <Text color="inkSoft">You pay them directly once the work is done.</Text>
           </View>
           {customer ? (
             <Notice tone="leaf" testID="wizard-saved-account">
@@ -1175,7 +1218,7 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
           )}
           <View style={{ gap: 2 }}>
             <Text size="sm" color="inkSoft">
-              Only the pro you book gets your name, number and address.
+              Only the business you choose gets your name, number and address.
             </Text>
             <View style={{ marginLeft: -12 }}>
               <PrivacyButton />
@@ -1194,15 +1237,11 @@ export function RequestWizard({ params }: { params: URLSearchParams }) {
 
 // Listings to book instead of describing the job.
 function ListingChoices({
-  catalog,
   list,
-  showBusiness,
   open: startOpen,
   onPick,
 }: {
-  catalog: Catalog;
   list: Listing[];
-  showBusiness: boolean;
   open: boolean;
   onPick: (listing: Listing) => void;
 }) {
@@ -1224,13 +1263,12 @@ function ListingChoices({
       </Button>
       {open
         ? list.map((l) => {
-            const details = [showBusiness ? businessOf(catalog, l)?.name : undefined, l.duration].filter(Boolean);
             return (
               <Card key={l.id} onPress={() => onPick(l)} chevron={false} padded accessibilityLabel={`${l.name}, ${listingPrice(l)}`} testID={`wizard-listing-${l.id}`}>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 12, rowGap: 4 }}>
                   <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 160, gap: 2 }}>
                     <Text weight="bold">{l.name}</Text>
-                    {details.length > 0 ? <Text color="inkSoft">{details.join(" · ")}</Text> : null}
+                    {l.duration ? <Text color="inkSoft">{l.duration}</Text> : null}
                   </View>
                   <Text size="lg" weight="bold" tabular>
                     {listingPrice(l)}
@@ -1249,7 +1287,7 @@ function VisitPriceHint({ service, hours, frequency, listing }: { service: Servi
   const perMonth = frequencyOptions.find((f) => f.value === frequency)?.perMonth ?? 0;
   const price = listing?.price ?? null;
   const perVisit = price === null || !listing ? null : listing.priceType === "hourly" ? price * hours : price;
-  let text = `${proNoun(service, true).replace(/^./, (c) => c.toUpperCase())} reply with their price per visit.`;
+  let text = `You'll see each ${proNoun(service)}'s price when you choose one.`;
   if (listing && perVisit !== null) {
     text =
       listing.priceType === "hourly"

@@ -5,7 +5,7 @@ import { colors, radii } from "@/lib/theme";
 import { Text } from "./text";
 
 // info, success, warning and error are the message tones (errors above a
-// form's button, "Quote sent", "Waiting for approval"). leaf, peach, sand
+// form's button, "Request accepted", "Waiting for approval"). leaf, peach, sand
 // and alarm are the design's names for the reassurance notes: leaf "You
 // don't need an account to ask for help.", peach "Requests you made on
 // this phone will be saved to your account.", sand "Requests you send are

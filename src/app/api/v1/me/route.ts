@@ -32,7 +32,7 @@ export const PATCH = customerHandler(async ({ account, db }, request) => {
   return json<MeResponse>({ account: withDetails(account, fields) });
 });
 
-// Deletes the login with its business, services and quotes, like
+// Deletes the login with its business, services and photos, like
 // /account/delete on the website. A customer's requests stay, without the
 // account; the database cancels the ones not booked yet.
 export const DELETE = signedInHandler(async ({ account }) => {

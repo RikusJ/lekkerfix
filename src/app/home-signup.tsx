@@ -22,7 +22,7 @@ function ForVisitor({ className }: { className: string }) {
       <h2 id="home-account-title" className="heading-panel">
         Welcome back
       </h2>
-      <p className="mt-2 text-ink-soft">Your requests, quotes and details are in your account.</p>
+      <p className="mt-2 text-ink-soft">Your requests, messages and details are in your account.</p>
       <ButtonLink href="/dashboard" variant="secondary" size="lg" block className="mt-5" data-testid="home-account">
         Go to my account
       </ButtonLink>

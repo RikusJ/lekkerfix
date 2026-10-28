@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     default: `${site.name}: home services in ${site.city}, booked today`,
     template: `%s | ${site.name}`,
   },
-  description: `Book vetted pros for everything your home needs in ${site.city}: plumbers, electricians, domestic workers, cleaners, gardeners, pool and security pros, and more. Fixed prices for common jobs, quotes for the rest, and emergency call-outs.`,
+  description: `Book vetted pros for everything your home needs in ${site.city}: plumbers, electricians, domestic workers, cleaners, gardeners, pool and security pros, and more. Compare prices, photos and reviews, choose your business, and talk to them directly.`,
 };
 
 export const viewport: Viewport = {

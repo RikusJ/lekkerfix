@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { createUserClient } from "@/lib/supabase/server";
+import { createSecretClient, createUserClient } from "@/lib/supabase/server";
 import type {
   AccountKind,
   BookedListing,
@@ -10,10 +10,9 @@ import type {
   OwnBusiness,
   OwnListing,
   Party,
+  Message,
   PriceType,
-  Quote,
-  QuoteStatus,
-  QuoteType,
+  Review,
   Role,
   Service,
   Urgency,
@@ -141,7 +140,7 @@ export async function getServiceDetail(slug: string) {
 
 export type AdminBusiness = OwnBusiness & { ownerEmail: string };
 
-// The small version of a business shown next to requests, quotes and accounts.
+// The small version of a business shown next to requests and accounts.
 export type BusinessLink = { id: string; slug: string; name: string; status: BusinessStatus; color: string };
 const BUSINESS_LINK_COLUMNS = "id, slug, name, status, color";
 
@@ -189,57 +188,37 @@ export async function listBusinesses({ status, q }: { status: BusinessFilter; q:
   };
 }
 
-export type BusinessQuote = {
-  id: string;
-  status: QuoteStatus;
-  priceType: QuoteType;
-  price: number;
-  priceMax: number | null;
-  createdAt: string;
-  job: { id: string; number: number; title: string; status: JobStatus } | null;
-};
+export type BusinessJob = { id: string; number: number; title: string; status: JobStatus; createdAt: string };
 
 export async function getBusinessDetail(id: string) {
   if (!isUuid(id)) return null;
   const db = await adminDb();
-  const quotes = () => db.from("quotes").select("id", { count: "exact", head: true }).eq("business_id", id);
-  const [business, listings, sent, booked, direct, latest] = await Promise.all([
+  const jobs = () => db.from("jobs").select("id", { count: "exact", head: true }).eq("business_id", id);
+  // Reviews and complaints are read with the secret key (adminDb has
+  // already checked this is an admin).
+  const secret = createSecretClient();
+  const [business, listings, sent, booked, latest, reviews, complaints] = await Promise.all([
     db.from("businesses").select(OWN_BUSINESS_COLUMNS).eq("id", id).maybeSingle(),
     db.from("listings").select(OWN_LISTING_COLUMNS).eq("business_id", id).order("position").order("created_at"),
-    quotes(),
-    quotes().eq("status", "accepted"),
-    db.from("jobs").select("id", { count: "exact", head: true }).eq("business_id", id),
+    jobs(),
+    jobs().in("status", ["booked", "done"]),
     db
-      .from("quotes")
-      .select("id, job_id, status, price_type, price, price_max, created_at")
+      .from("jobs")
+      .select("id, number, title, status, created_at")
       .eq("business_id", id)
       .order("created_at", { ascending: false })
       .limit(10),
+    secret.from("reviews").select("rating").eq("business_id", id).eq("hidden", false).limit(5000),
+    secret.from("complaints").select("id", { count: "exact", head: true }).eq("business_id", id),
   ]);
   if (business.error) fail("Couldn't load the business", business.error);
   if (!business.data) return null;
   const row = business.data as OwnBusinessRow;
 
-  const quoteRows = rows<{
-    id: string;
-    job_id: string;
-    status: QuoteStatus;
-    price_type: QuoteType;
-    price: number;
-    price_max: number | null;
-    created_at: string;
-  }>(latest, "Couldn't load quotes");
-  const [owner, jobs] = await Promise.all([
-    db.from("profiles").select("id, email, full_name, role").eq("id", row.owner_id).maybeSingle(),
-    rowsIn<{ id: string; number: number; title: string; status: JobStatus }>(
-      [...new Set(quoteRows.map((q) => q.job_id))],
-      (chunk) => db.from("jobs").select("id, number, title, status").in("id", chunk),
-      "Couldn't load requests",
-    ),
-  ]);
+  const owner = await db.from("profiles").select("id, email, full_name, role").eq("id", row.owner_id).maybeSingle();
   if (owner.error) fail("Couldn't load the owner", owner.error);
   const ownerRow = owner.data as { id: string; email: string; full_name: string; role: Role } | null;
-  const jobById = new Map(jobs.map((j) => [j.id, j]));
+  const ratings = rows<{ rating: number }>(reviews, "Couldn't load reviews");
 
   return {
     business: toOwnBusiness(row),
@@ -248,21 +227,16 @@ export async function getBusinessDetail(id: string) {
       toOwnListing,
     ) satisfies OwnListing[],
     counts: {
-      quotes: total(sent, "Couldn't count quotes"),
+      requests: total(sent, "Couldn't count requests"),
       booked: total(booked, "Couldn't count bookings"),
-      direct: total(direct, "Couldn't count requests"),
+      reviews: ratings.length,
+      rating: ratings.length ? Math.round((ratings.reduce((a, r) => a + r.rating, 0) / ratings.length) * 10) / 10 : null,
+      complaints: total(complaints, "Couldn't count complaints"),
     },
-    quotes: quoteRows.map(
-      (q): BusinessQuote => ({
-        id: q.id,
-        status: q.status,
-        priceType: q.price_type,
-        price: q.price,
-        priceMax: q.price_max,
-        createdAt: q.created_at,
-        job: jobById.get(q.job_id) ?? null,
-      }),
-    ),
+    jobs: rows<{ id: string; number: number; title: string; status: JobStatus; created_at: string }>(
+      latest,
+      "Couldn't load requests",
+    ).map((j): BusinessJob => ({ id: j.id, number: j.number, title: j.title, status: j.status, createdAt: j.created_at })),
   };
 }
 
@@ -275,8 +249,7 @@ export type AdminJobRow = {
   title: string;
   area: string;
   status: JobStatus;
-  direct: boolean; // asked of one business
-  quotes: number;
+  business: string | null; // the name of the business it's with
   createdAt: string;
 };
 
@@ -294,13 +267,12 @@ type JobListRow = {
 };
 
 async function toJobRows(db: Db, list: JobListRow[]): Promise<AdminJobRow[]> {
-  const quotes = await rowsIn<{ job_id: string }>(
-    list.map((j) => j.id),
-    (chunk) => db.from("quotes").select("job_id").in("job_id", chunk),
-    "Couldn't count quotes",
+  const businesses = await rowsIn<{ id: string; name: string }>(
+    [...new Set(list.flatMap((j) => (j.business_id ? [j.business_id] : [])))],
+    (chunk) => db.from("businesses").select("id, name").in("id", chunk),
+    "Couldn't load businesses",
   );
-  const counts = new Map<string, number>();
-  for (const { job_id } of quotes) counts.set(job_id, (counts.get(job_id) ?? 0) + 1);
+  const names = new Map(businesses.map((b) => [b.id, b.name]));
   return list.map((j) => ({
     id: j.id,
     number: j.number,
@@ -308,8 +280,7 @@ async function toJobRows(db: Db, list: JobListRow[]): Promise<AdminJobRow[]> {
     title: j.title,
     area: j.location_label,
     status: j.status,
-    direct: j.business_id !== null,
-    quotes: counts.get(j.id) ?? 0,
+    business: j.business_id ? (names.get(j.business_id) ?? null) : null,
     createdAt: j.created_at,
   }));
 }
@@ -353,7 +324,7 @@ export async function listRequests({ status, q }: { status: JobFilter; q: string
 }
 
 const JOB_COLUMNS =
-  "id, number, category, title, problem, description, listing_id, listing_name, listing_price, listing_price_type, listing_duration, business_id, urgency, time_window, visit_frequency, visit_date, visit_hours, location_label, lat, lng, address, access_notes, customer_name, customer_phone, status, accepted_quote_id, booked_at, done_at, cancelled_at, starts_at, hours, move_starts_at, move_by, move_note, cancelled_by, cancel_reason, created_at";
+  "id, number, category, title, problem, description, listing_id, listing_name, listing_price, listing_price_type, listing_duration, business_id, urgency, time_window, visit_frequency, visit_date, visit_hours, location_label, lat, lng, address, access_notes, customer_name, customer_phone, customer_email, status, booked_at, done_at, cancelled_at, starts_at, hours, move_starts_at, move_by, move_note, cancelled_by, cancel_reason, created_at";
 
 type JobRow = {
   id: string;
@@ -380,8 +351,8 @@ type JobRow = {
   access_notes: string;
   customer_name: string;
   customer_phone: string;
+  customer_email: string;
   status: JobStatus;
-  accepted_quote_id: string | null;
   booked_at: string | null;
   done_at: string | null;
   cancelled_at: string | null;
@@ -395,52 +366,56 @@ type JobRow = {
   created_at: string;
 };
 
-type QuoteRow = {
-  id: string;
-  business_id: string;
-  price_type: QuoteType;
-  price: number;
-  price_max: number | null;
-  message: string;
-  available: string;
-  starts_at: string | null;
-  hours: number | string | null;
-  status: QuoteStatus;
-  created_at: string;
-};
-
 // A request with everything, including the customer's private details.
 export type AdminJob = JobSummary & {
   address: string;
   accessNotes: string;
   customerName: string;
   customerPhone: string;
-  acceptedQuoteId: string | null;
+  customerEmail: string;
   bookedAt: string | null;
   doneAt: string | null;
   cancelledAt: string | null;
-  requested: BusinessLink | null;
-  quotes: (Quote & { business: BusinessLink | null })[];
+  business: BusinessLink | null; // the one it's with now
+  declined: { business: BusinessLink | null; reason: string }[];
+  messages: (Message & { business: BusinessLink | null })[];
+  review: (Review & { hidden: boolean; id: string }) | null;
+  complaint: { id: string; number: number; status: "open" | "resolved" } | null;
 };
 
 export async function getRequestDetail(id: string): Promise<AdminJob | null> {
   if (!isUuid(id)) return null;
   const db = await adminDb();
-  const [job, photos, quotes] = await Promise.all([
+  // Messages, reviews and complaints are read with the secret key (adminDb
+  // has already checked this is an admin).
+  const secret = createSecretClient();
+  const [job, photos, declines, messages, review, complaint] = await Promise.all([
     db.from("jobs").select(JOB_COLUMNS).eq("id", id).maybeSingle(),
     db.from("job_photos").select("data_url").eq("job_id", id).order("position"),
-    db
-      .from("quotes")
-      .select("id, business_id, price_type, price, price_max, message, available, starts_at, hours, status, created_at")
-      .eq("job_id", id)
-      .order("created_at"),
+    secret.from("lead_declines").select("business_id, reason, created_at").eq("job_id", id).order("created_at"),
+    secret.from("messages").select("id, business_id, sender, body, created_at").eq("job_id", id).order("created_at").limit(500),
+    secret.from("reviews").select("id, rating, body, author, hidden, created_at").eq("job_id", id).maybeSingle(),
+    secret.from("complaints").select("id, number, status").eq("job_id", id).maybeSingle(),
   ]);
   if (job.error) fail("Couldn't load the request", job.error);
   if (!job.data) return null;
+  if (review.error) fail("Couldn't load the review", review.error);
+  if (complaint.error) fail("Couldn't load the complaint", complaint.error);
   const row = job.data as JobRow;
-  const quoteRows = rows<QuoteRow>(quotes, "Couldn't load quotes");
+  const declineRows = rows<{ business_id: string; reason: string }>(declines, "Couldn't load who turned it down");
+  const messageRows = rows<{ id: string; business_id: string; sender: Party; body: string; created_at: string }>(
+    messages,
+    "Couldn't load messages",
+  );
+  const reviewRow = review.data as { id: string; rating: number; body: string; author: string; hidden: boolean; created_at: string } | null;
 
-  const ids = [...new Set([...quoteRows.map((q) => q.business_id), ...(row.business_id ? [row.business_id] : [])])];
+  const ids = [
+    ...new Set([
+      ...declineRows.map((d) => d.business_id),
+      ...messageRows.map((m) => m.business_id),
+      ...(row.business_id ? [row.business_id] : []),
+    ]),
+  ];
   const businesses = await rowsIn<BusinessLink>(
     ids,
     (chunk) => db.from("businesses").select(BUSINESS_LINK_COLUMNS).in("id", chunk),
@@ -496,24 +471,30 @@ export async function getRequestDetail(id: string): Promise<AdminJob | null> {
     accessNotes: row.access_notes,
     customerName: row.customer_name,
     customerPhone: row.customer_phone,
-    acceptedQuoteId: row.accepted_quote_id,
+    customerEmail: row.customer_email,
     bookedAt: row.booked_at,
     doneAt: row.done_at,
     cancelledAt: row.cancelled_at,
-    requested: row.business_id ? (byId.get(row.business_id) ?? null) : null,
-    quotes: quoteRows.map((q) => ({
-      id: q.id,
-      status: q.status,
-      priceType: q.price_type,
-      price: q.price,
-      priceMax: q.price_max,
-      message: q.message,
-      available: q.available,
-      startsAt: q.starts_at,
-      hours: q.hours === null ? null : Number(q.hours),
-      createdAt: q.created_at,
-      business: byId.get(q.business_id) ?? null,
+    business: row.business_id ? (byId.get(row.business_id) ?? null) : null,
+    declined: declineRows.map((d) => ({ business: byId.get(d.business_id) ?? null, reason: d.reason })),
+    messages: messageRows.map((m) => ({
+      id: m.id,
+      from: m.sender,
+      body: m.body,
+      createdAt: m.created_at,
+      business: byId.get(m.business_id) ?? null,
     })),
+    review: reviewRow
+      ? {
+          id: reviewRow.id,
+          rating: reviewRow.rating,
+          body: reviewRow.body,
+          author: reviewRow.author,
+          hidden: reviewRow.hidden,
+          createdAt: reviewRow.created_at,
+        }
+      : null,
+    complaint: (complaint.data as AdminJob["complaint"]) ?? null,
   };
 }
 

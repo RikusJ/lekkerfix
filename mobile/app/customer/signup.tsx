@@ -10,6 +10,7 @@ import { router } from "expo-router";
 import { showBusinessTab } from "@/components/business/navigation";
 import { openPrivacyPolicy } from "@/components/privacy-link";
 import { SignupDone, type SignupDoneState } from "@/components/signup-done";
+import { GoogleButton, OrDivider } from "@/components/google-button";
 import { Button, Notice, Screen, Text, TextField, Title } from "@/components/ui";
 import { ApiError, errorMessage, fieldErrors } from "@/lib/api";
 import { isCustomer, useAuth } from "@/lib/auth";
@@ -140,7 +141,10 @@ export default function CustomerSignupScreen() {
         </>
       }
     >
-      <Title subtitle="See your requests and quotes on any device.">Sign up as a Customer</Title>
+      <Title subtitle="See your requests and messages on any device.">Sign up as a Customer</Title>
+
+      <GoogleButton kind="customer" label="Sign up with Google" />
+      <OrDivider />
 
       <View style={{ gap: 20 }}>
         <TextField

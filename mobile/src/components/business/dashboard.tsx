@@ -13,8 +13,8 @@ import {
   CalendarDays,
   Circle,
   CircleCheck,
-  FileText,
   Hourglass,
+  Images,
   Inbox,
   Mail,
   PartyPopper,
@@ -45,6 +45,7 @@ export function Dashboard({ account, business, flash }: { account: Account; busi
   const catalog = useCatalog();
   const leads = useResource(api.getLeads);
   const listings = useResource(api.getListings);
+  const photos = useResource(api.getPhotos);
   const [refreshing, setRefreshing] = useState(false);
   const service = getService(catalog, business.service);
   // Back in front: pick up an approval (or a pause) as well as new requests.
@@ -53,7 +54,7 @@ export function Dashboard({ account, business, flash }: { account: Account; busi
   async function refresh() {
     setRefreshing(true);
     try {
-      await Promise.all([refreshAccount(), leads.refresh(), listings.refresh()]);
+      await Promise.all([refreshAccount(), leads.refresh(), listings.refresh(), photos.refresh()]);
     } finally {
       setRefreshing(false);
     }
@@ -62,7 +63,9 @@ export function Dashboard({ account, business, flash }: { account: Account; busi
   const firstName = business.contactName.split(" ")[0];
   const refreshError = leads.refreshError ?? listings.refreshError;
   const approved = business.status === "approved";
-  const checklist = listings.data ? <Checklist business={business} listings={listings.data.listings} /> : null;
+  const photoCount = photos.data ? (photos.data.cover ? 1 : 0) + photos.data.work.length : null;
+  const checklist =
+    listings.data && photoCount !== null ? <Checklist business={business} listings={listings.data.listings} photoCount={photoCount} /> : null;
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh} gap={24} testID="dashboard">
@@ -195,6 +198,13 @@ const links: { label: string; detail: string; href: string; icon: LucideIcon; te
     testID: "link-services",
   },
   {
+    label: "Photos",
+    detail: "Your logo, a cover photo and photos of your work.",
+    href: businessHref.photos,
+    icon: Images,
+    testID: "link-photos",
+  },
+  {
     label: "Business profile",
     detail: "What customers see on your page, and how we reach you.",
     href: businessHref.profile,
@@ -247,14 +257,20 @@ function ManageLinks() {
 type Step = { label: string; detail: string; href: string; done: boolean; optional?: boolean };
 
 // What's left to make the public page useful. Hidden once the essentials are done.
-function Checklist({ business, listings }: { business: OwnBusiness; listings: OwnListing[] }) {
+function Checklist({ business, listings, photoCount }: { business: OwnBusiness; listings: OwnListing[]; photoCount: number }) {
   const shown = listings.filter((l) => l.active).length;
   const steps: Step[] = [
     {
       label: "Add at least one service",
-      detail: "With a fixed price, starting price, hourly rate or quote only.",
+      detail: "With a fixed price, a starting price, an hourly rate or no set price. Customers choose by price.",
       href: businessHref.services,
       done: shown > 0,
+    },
+    {
+      label: "Add photos of your work",
+      detail: "A cover photo and a few jobs you're proud of. Businesses with photos get chosen more.",
+      href: businessHref.photos,
+      done: photoCount >= 2,
     },
     {
       label: "Describe your business",
@@ -354,7 +370,7 @@ function Requests({
           message={
             paused
               ? "You won't get new requests while your business is paused."
-              : `Once your business is approved, requests from customers ${area} show up here and you can send them quotes.`
+              : `Once your business is approved, requests from customers ${area} show up here and you can accept them.`
           }
           action={
             paused ? undefined : (
@@ -371,7 +387,7 @@ function Requests({
   const header = (
     <View style={{ gap: 4 }}>
       <Heading>Requests</Heading>
-      <Text color="inkSoft">Jobs from customers {area}. Tap a request to see it and send a quote.</Text>
+      <Text color="inkSoft">Customers who chose you. Open a request to accept it with a day and time, or say you can't take it.</Text>
     </View>
   );
 
@@ -392,7 +408,7 @@ function Requests({
     );
   }
 
-  const { open, quoted, booked, closed } = leads.data;
+  const { open, booked, closed } = leads.data;
   const toDo = booked.filter((l) => l.status !== "done");
   const done = booked.filter((l) => l.status === "done");
 
@@ -409,7 +425,7 @@ function Requests({
             count: open.length,
             content: open.length ? (
               <View style={{ gap: 12 }}>
-                <TabIntro>Waiting for your quote. Open one to see the details and send your price.</TabIntro>
+                <TabIntro>Customers who chose you and are waiting for your answer. Accept with a day and time, or let them know you can&apos;t.</TabIntro>
                 <LeadList leads={open} services={services} />
               </View>
             ) : (
@@ -427,19 +443,6 @@ function Requests({
             ),
           },
           {
-            id: "quoted",
-            label: "Quoted",
-            count: quoted.length,
-            content: quoted.length ? (
-              <View style={{ gap: 12 }}>
-                <TabIntro>Quotes you've sent. The customer compares them and accepts one.</TabIntro>
-                <LeadList leads={quoted} services={services} />
-              </View>
-            ) : (
-              <EmptyState icon={FileText} title="No quotes waiting" message="Quotes you send show here until the customer decides." />
-            ),
-          },
-          {
             id: "booked",
             label: "Booked",
             count: toDo.length,
@@ -447,7 +450,7 @@ function Requests({
               <View style={{ gap: 24 }}>
                 {toDo.length ? (
                   <View style={{ gap: 12 }}>
-                    <TabIntro>Customers who accepted your quote. Call them to confirm the time.</TabIntro>
+                    <TabIntro>Jobs you accepted. Your Schedule shows them day by day.</TabIntro>
                     <LeadList leads={toDo} services={services} />
                   </View>
                 ) : null}
@@ -462,7 +465,7 @@ function Requests({
               <EmptyState
                 icon={CalendarCheck}
                 title="No bookings yet"
-                message="When a customer accepts your quote, their contact details show here."
+                message="Jobs you accept show here, with the customer's details."
               />
             ),
           },
@@ -472,14 +475,14 @@ function Requests({
             count: closed.length,
             content: closed.length ? (
               <View style={{ gap: 12 }}>
-                <TabIntro>Requests you quoted on that were cancelled, went to someone else, or that you withdrew from.</TabIntro>
+                <TabIntro>Requests and appointments that were cancelled.</TabIntro>
                 <LeadList leads={closed} services={services} />
               </View>
             ) : (
               <EmptyState
                 icon={Archive}
                 title="Nothing closed yet"
-                message="Requests you quoted on that are cancelled or go to someone else show here."
+                message="Requests and appointments that are cancelled show here."
               />
             ),
           },

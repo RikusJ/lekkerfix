@@ -2,7 +2,6 @@ import "server-only";
 import type { NextRequest } from "next/server";
 import type { CustomerJobResponse } from "@/lib/api/contract";
 import { fail, handler, json, pathId, type IdContext } from "@/lib/server/api";
-import { getCatalog } from "@/lib/server/catalog";
 import { getCustomerJob } from "@/lib/server/jobs";
 
 // A customer's request as they see it on /jobs/[id]. Knowing the id is what
@@ -11,7 +10,7 @@ import { getCustomerJob } from "@/lib/server/jobs";
 export const NOT_FOUND = "We can't find that request.";
 
 export async function customerJob(id: string, withPhotos = true) {
-  return getCustomerJob(id, await getCatalog(), withPhotos);
+  return getCustomerJob(id, withPhotos);
 }
 
 // A change the customer makes, answered with the request as it is now.

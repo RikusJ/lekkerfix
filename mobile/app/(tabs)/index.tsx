@@ -42,8 +42,8 @@ const notices: Record<string, string> = {
 
 const steps = [
   { title: "Tell us what you need", text: "Add your suburb, and photos if you like." },
-  { title: "Get quotes", text: "Checked local businesses send you their prices." },
-  { title: "Choose and get it done", text: "Accept the quote you like. You pay the business directly." },
+  { title: "Choose your business", text: "Compare checked local businesses by their prices, photos and reviews." },
+  { title: "Talk directly, and get it done", text: "They accept with a day and time. Call, WhatsApp or message them, and pay them directly." },
 ];
 
 const checks = [
@@ -104,7 +104,7 @@ export default function HomeScreen() {
             <View style={{ gap: 12 }}>
               <View style={{ gap: 4 }}>
                 <Heading>Book at a set price</Heading>
-                <Text color="inkSoft">No quote needed. Pick a time and the business confirms.</Text>
+                <Text color="inkSoft">The price is set. Pick a time and the business confirms.</Text>
               </View>
               {bookable.map((listing) => (
                 <BookableRow key={listing.id} catalog={catalog} listing={listing} />
@@ -318,7 +318,7 @@ function BusinessBand() {
       <Text size="2xl" weight="bold" tracking="tight" style={{ color: colors.white }} accessibilityRole="header">
         Do you offer a home service?
       </Text>
-      <Text style={{ color: colors.onDark }}>Get requests from people nearby and send quotes from your phone. Free to join.</Text>
+      <Text style={{ color: colors.onDark }}>Show your prices and photos, and get requests from people nearby on your phone. Free to join.</Text>
       <Button variant="light" size="lg" fullWidth onPress={() => router.push(businessHref.signup)} testID="home-business-signup">
         Sign up as a Contractor or Business
       </Button>

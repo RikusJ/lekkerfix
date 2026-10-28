@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { SearchX } from "lucide-react";
 import { getAccount } from "@/lib/server/auth";
-import { getCatalog } from "@/lib/server/catalog";
 import { requestSaveState } from "@/lib/server/customers";
 import { getCustomerJob } from "@/lib/server/jobs";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -30,9 +29,9 @@ export default function JobPage(props: PageProps<"/jobs/[id]">) {
 
 async function Job({ params, searchParams }: Pick<PageProps<"/jobs/[id]">, "params" | "searchParams">) {
   await connection();
-  const [{ id }, query, catalog, account] = await Promise.all([params, searchParams, getCatalog(), getAccount()]);
+  const [{ id }, query, account] = await Promise.all([params, searchParams, getAccount()]);
   const [job, saved] = isSupabaseConfigured()
-    ? await Promise.all([getCustomerJob(id, catalog), requestSaveState(id, account)])
+    ? await Promise.all([getCustomerJob(id), requestSaveState(id, account)])
     : [null, null];
   if (!job) {
     return (
