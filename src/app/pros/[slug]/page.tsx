@@ -14,7 +14,8 @@ import { Avatar } from "@/components/avatar";
 import { RatingLine, Stars } from "@/components/rating";
 import { ServiceIcon } from "@/components/service-icon";
 import { VerifiedBadges } from "@/components/verified-badges";
-import { Badge, ButtonLink, Card, EmergencyLink, PageContainer, buttonClass } from "@/components/ui";
+import { Badge, Card, EmergencyLink, PageContainer, buttonClass, chipClass } from "@/components/ui";
+import { BookLink } from "./book-link";
 
 const MAX_AREAS = 12;
 // generateStaticParams must name at least one page, even before any
@@ -126,86 +127,83 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
             </div>
           </header>
 
-          <Card as="section" aria-label="About this business" padding="lg">
-            <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-              {facts.map(({ icon: Icon, text }) => (
-                <li key={text} className="flex items-start gap-2.5">
-                  <Icon className="mt-1 size-5 shrink-0 text-ink-soft" aria-hidden />
-                  <span>{text}</span>
-                </li>
-              ))}
-            </ul>
-            {offered.length > 0 && (
-              <div className="mt-5 border-t border-line pt-5">
-                <h2 className="font-bold" id="offers-title">
-                  Services
-                </h2>
-                <ul className="mt-2 flex flex-wrap gap-2" aria-labelledby="offers-title">
-                  {offered.map((s) => (
-                    <li key={s.slug} className="max-w-full">
-                      <Badge tone={s.slug === service.slug ? "peach" : "sand"} icon={<ServiceIcon icon={s.icon} aria-hidden />}>
-                        {s.name}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </Card>
+          <nav aria-label="On this page" className="-mt-4 flex flex-wrap gap-2">
+            {[
+              ["#pro-services", "Services"],
+              ["#pro-reviews", "Reviews"],
+              ["#pro-about", "About"],
+              ["#pro-areas", "Areas"],
+            ].map(([href, label]) => (
+              <a key={href} href={href} className={chipClass(href === "#pro-services")}>
+                {label}
+              </a>
+            ))}
+          </nav>
 
-          {business.bio && (
-            <section aria-labelledby="about-title">
-              <h2 id="about-title" className="heading-3">
-                About {business.name}
-              </h2>
-              <p className="mt-2 max-w-[34em] whitespace-pre-line">{business.bio}</p>
-            </section>
-          )}
-
-          <section aria-labelledby="prices-title">
+          <section id="pro-services" aria-labelledby="prices-title" className="scroll-mt-28">
             <h2 id="prices-title" className="heading-3">
-              Services and prices
+              Services
             </h2>
-            {listings.length ? (
-              <>
-                <p className="mt-1 text-ink-soft">Choose one of these, or ask them for anything else.</p>
-                <ul className="mt-4 divide-y divide-line overflow-hidden rounded-card border border-line bg-white shadow-card">
-                  {listings.map((l) => {
-                    const listingService = getService(catalog, l.service);
-                    const details = [offered.length > 1 ? listingService?.name : undefined, l.duration].filter(Boolean);
-                    return (
-                      <li key={l.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5">
+            <p className="mt-1 text-ink-soft">Choose a service and book. {firstName} confirms the time with you.</p>
+            {offered.map((s) => {
+              const own = listings.filter((l) => l.service === s.slug);
+              return (
+                <div key={s.slug} className="mt-5">
+                  {offered.length > 1 && (
+                    <h3 className="mb-2 flex items-center gap-2 text-lg font-bold">
+                      <ServiceIcon icon={s.icon} className="size-5 text-brand-600" aria-hidden />
+                      {s.name}
+                    </h3>
+                  )}
+                  <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-white shadow-card">
+                    {own.map((l) => (
+                      <li key={l.id} className="flex items-center gap-4 p-4 sm:p-5" data-testid="profile-service">
                         <div className="min-w-0 flex-1">
                           <p className="text-lg font-bold leading-snug">{l.name}</p>
-                          {details.length > 0 && <p className="text-body-sm text-ink-soft">{details.join(" · ")}</p>}
+                          {l.duration && <p className="text-body-sm text-ink-soft">{l.duration}</p>}
                           {l.description && <p className="mt-1 max-w-[34em] text-body-sm text-ink-soft">{l.description}</p>}
+                          <p className="price mt-1 font-extrabold">{listingPrice(l)}</p>
                         </div>
-                        <div className="flex items-center justify-between gap-4 sm:justify-end">
-                          <p className="price text-lg font-extrabold">{listingPrice(l)}</p>
-                          <ButtonLink
-                            href={requestHref({ service: l.service, listing: l.id, pro: business.slug })}
-                            variant="secondary"
-                            className="shrink-0"
-                          >
-                            Choose
-                            <span className="sr-only">: {l.name}</span>
-                          </ButtonLink>
-                        </div>
+                        <BookLink booking={{ service: l.service, listing: l.id, pro: business.slug }} variant="secondary" className="shrink-0">
+                          Book<span className="sr-only">: {l.name}</span>
+                        </BookLink>
                       </li>
-                    );
-                  })}
-                </ul>
-              </>
-            ) : (
-              <Card tone="sand" className="mt-3">
-                {business.name} hasn&apos;t listed prices yet. Send them your request and agree the price directly.
-              </Card>
-            )}
+                    ))}
+                    <li className="flex items-center gap-4 bg-canvas p-4 sm:p-5">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-lg font-bold leading-snug">{own.length ? "Something else" : `${s.name}: tell them what you need`}</p>
+                        <p className="text-body-sm text-ink-soft">Describe the job, and agree the price with {firstName}.</p>
+                      </div>
+                      <BookLink booking={{ service: s.slug, pro: business.slug }} variant="secondary" className="shrink-0">
+                        Book<span className="sr-only">: something else in {s.name}</span>
+                      </BookLink>
+                    </li>
+                  </ul>
+                </div>
+              );
+            })}
           </section>
 
           <Reviews business={business} reviews={reviews} />
 
-          <section aria-labelledby="areas-title">
+          <section id="pro-about" aria-labelledby="about-title" className="scroll-mt-28 space-y-4">
+            <h2 id="about-title" className="heading-3">
+              About {business.name}
+            </h2>
+            {business.bio && <p className="max-w-[34em] whitespace-pre-line">{business.bio}</p>}
+            <Card padding="lg">
+              <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                {facts.map(({ icon: Icon, text }) => (
+                  <li key={text} className="flex items-start gap-2.5">
+                    <Icon className="mt-1 size-5 shrink-0 text-ink-soft" aria-hidden />
+                    <span>{text}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </section>
+
+          <section id="pro-areas" aria-labelledby="areas-title" className="scroll-mt-28">
             <h2 id="areas-title" className="heading-3">
               Areas covered
             </h2>
@@ -248,9 +246,9 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
               <p className="price text-xl font-extrabold leading-tight">{price.amount}</p>
               {price.note && <p className="text-badge text-ink-soft">{price.note}</p>}
             </div>
-            <ButtonLink href={requestHref({ service: service.slug, pro: business.slug })} className="shrink-0" data-testid="profile-cta-bar">
-              {ctaLabel(business)}
-            </ButtonLink>
+            <BookLink booking={{ service: service.slug, pro: business.slug }} className="shrink-0" data-testid="profile-cta-bar">
+              Book now
+            </BookLink>
           </div>
         </div>
 
@@ -260,10 +258,6 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
       </div>
     </PageContainer>
   );
-}
-
-function ctaLabel(business: Business) {
-  return `Choose ${business.contactName.split(" ")[0]}`;
 }
 
 // The cover photo and photos of their work, as a grid: the cover large, the
@@ -317,7 +311,7 @@ function Gallery({ business }: { business: Business }) {
 
 function Reviews({ business, reviews }: { business: Business; reviews: Review[] }) {
   return (
-    <section aria-labelledby="reviews-title">
+    <section id="pro-reviews" aria-labelledby="reviews-title" className="scroll-mt-28">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="reviews-title" className="heading-3">
           Reviews
@@ -353,24 +347,24 @@ function BookingCard({ business, service, firstName }: { business: Business; ser
     <Card panel padding="lg" className="shadow-panel!">
       <p className="price text-[2rem] font-extrabold leading-tight">{price.amount}</p>
       {price.note && <p className="text-ink-soft">{price.note}</p>}
-      <ButtonLink
-        href={requestHref({ service: service.slug, pro: business.slug })}
+      <BookLink
+        booking={{ service: service.slug, pro: business.slug }}
         size="lg"
         block
         icon={<ArrowRight aria-hidden />}
         className="mt-5"
         data-testid="profile-cta"
       >
-        {ctaLabel(business)}
-      </ButtonLink>
+        Book now
+      </BookLink>
       {business.emergency && (
         <EmergencyLink href={requestHref({ service: service.slug, pro: business.slug, urgency: "emergency" })} className="-ml-3 mt-3">
           Need someone now?
         </EmergencyLink>
       )}
       <p className="mt-4 text-body-sm text-ink-soft">
-        Asking is free. Only {firstName} gets your request. They accept it with a day and time, you can call, WhatsApp or
-        message them, and you pay {firstName} directly.
+        Booking is free. You choose the day, {firstName} confirms the time, and you pay {firstName} directly once the
+        work is done.
       </p>
     </Card>
   );

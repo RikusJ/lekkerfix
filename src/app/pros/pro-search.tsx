@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, ChevronDown, MapPinOff, Search, SearchX, Siren, Users } from "lucide-react";
+import { ChevronDown, MapPinOff, Search, SearchX, Siren, Users } from "lucide-react";
 import { useCatalog } from "@/components/catalog-provider";
 import { ServiceSearch, type ServiceSearchValue } from "@/components/service-search";
 import { LocationInput } from "@/components/location-input";
@@ -23,7 +23,7 @@ import {
 } from "@/lib/data";
 import { locationFromText, placeAt, suggestPlaces } from "@/lib/places";
 import { closestServices, matchBusinesses, matchServices, popularServices } from "@/lib/search";
-import { prosHref, readLocation, requestHref, type ProsQuery } from "@/lib/urls";
+import { proHref, prosHref, readLocation, readWhen, requestHref, type ProsQuery } from "@/lib/urls";
 import type { LocationValue } from "@/lib/types";
 
 const sorts = {
@@ -76,7 +76,8 @@ export function ProSearch() {
   const service = getService(catalog, params.get("service") ?? params.get("trade"));
   const location = readLocation(params);
   const point = coords(location);
-  const emergency = params.get("emergency") === "1";
+  const when = readWhen(params);
+  const emergency = when === "emergency";
   const sortParam = params.get("sort") ?? "";
   const sort: Sort =
     Object.hasOwn(sorts, sortParam) && (sortParam !== "nearest" || point) ? (sortParam as Sort) : "recommended";
@@ -86,6 +87,7 @@ export function ProSearch() {
     service: service?.slug,
     location,
     emergency,
+    when: when === "emergency" ? undefined : when,
     sort: sort === "recommended" ? undefined : sort,
   };
   const href = (patch: ProsQuery) => prosHref({ ...current, ...patch });
@@ -162,7 +164,7 @@ export function ProSearch() {
 
   return (
     <div className="mt-8">
-      <SearchBar q={q} service={service} location={location} emergency={emergency} sort={current.sort} />
+      <SearchBar q={q} service={service} location={location} emergency={emergency} when={current.when} sort={current.sort} />
 
       {unknownPlace && <UnknownPlace label={unknownPlace.label} href={href} />}
 
@@ -192,7 +194,7 @@ export function ProSearch() {
       )}
 
       {noMatch ? (
-        <NoMatch catalog={catalog} query={q} location={location} href={href} />
+        <NoMatch catalog={catalog} query={q} href={href} />
       ) : (
         <>
           <div className="mt-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-t border-line pt-6">
@@ -220,9 +222,15 @@ export function ProSearch() {
           )}
 
           {n > 0 ? (
-            <div className="mt-5 grid gap-4">
+            <div className="mt-5 grid gap-5 md:grid-cols-2">
               {rows.map((r) => (
-                <ProCard key={r.business.slug} business={r.business} km={r.km} />
+                <ProCard
+                  key={r.business.slug}
+                  business={r.business}
+                  km={r.km}
+                  service={inView[0]?.slug}
+                  href={proHref(r.business.slug, { location, when })}
+                />
               ))}
             </div>
           ) : (
@@ -231,30 +239,18 @@ export function ProSearch() {
               title={emptyTitle}
               className="mt-5"
               actions={
-                <>
-                  <ButtonLink
-                    href={requestHref({
-                      service: inView.length === 1 ? inView[0].slug : undefined,
-                      q: q || undefined,
-                      location,
-                      urgency: emergency ? "emergency" : undefined,
-                    })}
-                    size="lg"
-                    icon={<ArrowRight aria-hidden />}
-                    data-testid="pros-empty-ask"
-                  >
-                    Ask for help
+                emergency ? (
+                  <ButtonLink href={href({ emergency: false })} replace scroll={false} variant="secondary" size="lg">
+                    Show all pros
                   </ButtonLink>
-                  {emergency && (
-                    <ButtonLink href={href({ emergency: false })} replace scroll={false} variant="secondary" size="lg">
-                      Show all pros
-                    </ButtonLink>
-                  )}
-                </>
+                ) : location ? (
+                  <ButtonLink href={href({ location: undefined })} replace scroll={false} variant="secondary" size="lg" data-testid="pros-empty-anywhere">
+                    Search all areas
+                  </ButtonLink>
+                ) : undefined
               }
             >
-              Ask for help anyway. Your request goes to every business that covers your area, including new ones as
-              they join.
+              New businesses join every week. Try another service or a nearby suburb, or check back soon.
             </EmptyState>
           )}
         </>
@@ -301,27 +297,25 @@ function Filters({
           Emergency call-outs
         </Chip>
       )}
-      <label className="flex items-center gap-2.5">
-        <span className="font-bold">Sort by</span>
-        <select
-          value={shown.sort}
-          onChange={(e) => {
-            const next = e.target.value as Sort;
-            setShown((v) => ({ ...v, sort: next }));
-            onChange({ sort: next === "recommended" ? undefined : next });
-          }}
-          className="input min-h-12 w-auto py-2"
-          data-testid="filter-sort"
-        >
-          {Object.entries(sorts)
-            .filter(([value]) => value !== "nearest" || canSortByDistance)
-            .map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-        </select>
-      </label>
+      <div role="radiogroup" aria-label="Sort by" className="flex flex-wrap gap-2">
+        {Object.entries(sorts)
+          .filter(([value]) => (value !== "nearest" || canSortByDistance) && value !== "newest")
+          .map(([value, label]) => (
+            <Chip
+              key={value}
+              role="radio"
+              selected={shown.sort === value}
+              onClick={() => {
+                const next = value as Sort;
+                setShown((v) => ({ ...v, sort: next }));
+                onChange({ sort: next === "recommended" ? undefined : next });
+              }}
+              data-testid={`sort-${value}`}
+            >
+              {label}
+            </Chip>
+          ))}
+      </div>
     </div>
   );
 }
@@ -338,12 +332,14 @@ function SearchBar({
   service,
   location,
   emergency,
+  when,
   sort,
 }: {
   q: string;
   service?: Service;
   location?: LocationValue;
   emergency: boolean;
+  when?: ProsQuery["when"];
   sort?: string;
 }) {
   const router = useRouter();
@@ -374,7 +370,7 @@ function SearchBar({
       return;
     }
     if (value.pro) {
-      router.push(`/pros/${value.pro}`);
+      router.push(proHref(value.pro, { location: next, when }));
       return;
     }
     router.replace(
@@ -384,6 +380,7 @@ function SearchBar({
           service: getService(catalog, value.service)?.slug,
           location: next,
           emergency,
+          when,
           sort: sort === "nearest" && !coords(next) ? undefined : sort,
         },
         catalog,
@@ -518,12 +515,10 @@ function UnknownPlace({ label, href }: { label: string; href: (patch: ProsQuery)
 function NoMatch({
   catalog,
   query,
-  location,
   href,
 }: {
   catalog: Catalog;
   query: string;
-  location?: LocationValue;
   href: (patch: ProsQuery) => string;
 }) {
   const closest = closestServices(catalog, query, 6);
@@ -533,13 +528,8 @@ function NoMatch({
       <EmptyState
         icon={<SearchX />}
         title={title}
-        actions={
-          <ButtonLink href={requestHref({ q: query, location })} size="lg" icon={<ArrowRight aria-hidden />}>
-            Ask for help anyway
-          </ButtonLink>
-        }
       >
-        Not in our list? Ask for help anyway and local businesses who take on odd jobs will reply.
+        Try other words, or choose one of these services to see the businesses that do it.
       </EmptyState>
       <h2 className="heading-3 mt-10">
         {closest.close ? "The closest services on LekkerFix" : "The services people ask for most"}

@@ -1,5 +1,5 @@
-// The request form (the website's /request). Params: service, listing,
-// pro, q, urgency, loc, lat, lng; build links with requestHref() from
+// Booking a business (the website's /request). Params: service, listing,
+// pro, q, urgency, when, loc, lat, lng; build links with requestHref() from
 // @/lib/routes.
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useCatalogGate } from "@/components/customer/parts";
@@ -10,7 +10,7 @@ import { searchParams } from "@/lib/routes";
 export default function RequestScreen() {
   const params = useLocalSearchParams();
   const gate = useCatalogGate();
-  const title = <Stack.Screen options={{ title: "Ask for help" }} />;
+  const title = <Stack.Screen options={{ title: "Book" }} />;
   // The form starts from the catalog, so it waits for it on the first open.
   if (gate) {
     return (

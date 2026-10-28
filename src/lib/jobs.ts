@@ -113,6 +113,40 @@ export function formatDate(iso: string) {
   return formatDateTime(iso).split(",")[0];
 }
 
+// --- Booking a day -----------------------------------------------------------
+
+// The days to choose from when booking: today and the next two weeks.
+export function nextDays(from: Date, count = 15) {
+  return Array.from({ length: count }, (_, i) => isoDay(new Date(from.getFullYear(), from.getMonth(), from.getDate() + i)));
+}
+
+// "Thu" and "16" for a day button.
+export function dayParts(isoDate: string) {
+  const [weekday, day, month] = formatDay(isoDate).split(" ");
+  return { weekday, day, month };
+}
+
+function daysBetween(from: string, to: string) {
+  const at = (iso: string) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((at(to) - at(from)) / 86_400_000);
+}
+
+// A day chosen for a call-out or a quote, as the request's urgency (only
+// visits keep an exact date). The day itself goes in the details, so the
+// business still sees it (preferredDayText).
+export function urgencyForDay(booking: BookingType, day: string, today: string): Urgency {
+  const ahead = daysBetween(today, day);
+  if (booking === "quote") return ahead <= 7 ? "week" : ahead <= 31 ? "month" : "flexible";
+  return ahead <= 0 ? "today" : ahead <= 7 ? "week" : "flexible";
+}
+
+export function preferredDayText(day: string, timeWindow: string) {
+  return `Best day: ${formatDay(day)}${timeWindow ? `, ${timeWindow.split(" (")[0].toLowerCase()}` : ""}.`;
+}
+
 export function urgencyLabel(urgency: Urgency | null | undefined) {
   return [...urgencyOptions, ...timeframeOptions].find((u) => u.value === urgency)?.label;
 }

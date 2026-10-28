@@ -1,10 +1,9 @@
 // "Find a pro", like the website's /pros: search by what and where,
 // browse by service, filter emergency call-outs and sort. The search lives
-// in the screen's params (q, service, loc, lat, lng, emergency, sort), so
+// in the screen's params (q, service, loc, lat, lng, emergency, when, sort), so
 // links from other screens open a search the same way. The header already
 // says "Find a pro", so the screen starts with the search. When nothing
-// matches it says so, and offers Ask for help, which reaches businesses as
-// they join.
+// matches it says so, and suggests the closest services.
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -19,14 +18,15 @@ import { NotSetUpNotice, useCatalogGate, usePullToRefresh } from "@/components/c
 import { SearchBar, locationToSend } from "@/components/customer/search-bar";
 import { Button, Card, Chip, Chips, EmptyState, Notice, Screen, ServiceDisc, ServiceIcon, Text, type ServiceSearchValue } from "@/components/ui";
 import { useCatalog, useCatalogState } from "@/lib/catalog";
-import { findHref, param, proHref, readLocation, requestHref, searchParams, type ProsQuery } from "@/lib/routes";
+import { findHref, param, proHref, readLocation, readWhen, requestHref, searchParams, type ProsQuery, type When } from "@/lib/routes";
 import { colors } from "@/lib/theme";
 
 const sorts = {
   recommended: "Recommended",
   nearest: "Nearest",
+  rating: "Top rated",
   price: "Lowest price",
-  newest: "Newest",
+  newest: "Newest", // still read from older links, no longer offered
 } as const;
 type Sort = keyof typeof sorts;
 
@@ -42,13 +42,15 @@ function recommendScore({ business, km }: BusinessWithDistance) {
 const compare: Record<Sort, (a: BusinessWithDistance, b: BusinessWithDistance) => number> = {
   recommended: (a, b) => recommendScore(b) - recommendScore(a),
   nearest: (a, b) => (a.km ?? 0) - (b.km ?? 0),
+  rating: (a, b) =>
+    (b.business.rating?.average ?? 0) - (a.business.rating?.average ?? 0) || (b.business.rating?.count ?? 0) - (a.business.rating?.count ?? 0),
   price: (a, b) => (a.business.priceFrom?.amount ?? Infinity) - (b.business.priceFrom?.amount ?? Infinity),
   newest: (a, b) => b.business.joined.localeCompare(a.business.joined),
 };
 
 const FALLBACK_COUNT = 6;
 // Every param a search can have, including older names from website links.
-const SEARCH_KEYS = ["q", "service", "trade", "loc", "area", "lat", "lng", "emergency", "sort"];
+const SEARCH_KEYS = ["q", "service", "trade", "loc", "area", "lat", "lng", "emergency", "when", "sort"];
 
 function coords(location?: LocationValue) {
   return location?.lat !== undefined && location.lng !== undefined ? { lat: location.lat, lng: location.lng } : undefined;
@@ -75,11 +77,19 @@ export default function FindScreen() {
   const service = getService(catalog, param(params.service) || param(params.trade));
   const location = readLocation(searchParams(params));
   const point = coords(location);
-  const emergency = param(params.emergency) === "1";
+  const when = readWhen(searchParams(params));
+  const emergency = when === "emergency";
   const sortParam = param(params.sort);
   const sort: Sort = Object.hasOwn(sorts, sortParam) && (sortParam !== "nearest" || point) ? (sortParam as Sort) : "recommended";
 
-  const current: ProsQuery = { q, service: service?.slug, location, emergency, sort: sort === "recommended" ? undefined : sort };
+  const current: ProsQuery = {
+    q,
+    service: service?.slug,
+    location,
+    emergency,
+    when: emergency ? undefined : when,
+    sort: sort === "recommended" ? undefined : sort,
+  };
   const apply = (patch: ProsQuery) => showSearch({ ...current, ...patch }, catalog);
 
   // Back to the top when the search changes.
@@ -141,7 +151,7 @@ export default function FindScreen() {
       {gate ?? (
         <>
           {!catalog.configured ? <NotSetUpNotice /> : null}
-          <FindSearchBar q={q} service={service} location={location} emergency={emergency} sort={current.sort} />
+          <FindSearchBar q={q} service={service} location={location} emergency={emergency} when={current.when} sort={current.sort} />
 
           {unknownPlace ? <UnknownPlace label={unknownPlace.label} onPick={(location) => apply({ location })} /> : null}
 
@@ -170,7 +180,7 @@ export default function FindScreen() {
           ) : null}
 
           {noMatch ? (
-            <NoMatch catalog={catalog} query={q} location={location} onPick={(slug) => apply({ q: undefined, service: slug })} />
+            <NoMatch catalog={catalog} query={q} onPick={(slug) => apply({ q: undefined, service: slug })} />
           ) : (
             <>
               <View style={{ gap: 16 }}>
@@ -194,39 +204,31 @@ export default function FindScreen() {
               {rows.length > 0 ? (
                 <View style={{ gap: 12 }}>
                   {rows.map((r) => (
-                    <ProCard key={r.business.slug} business={r.business} km={r.km} />
+                    <ProCard
+                      key={r.business.slug}
+                      business={r.business}
+                      km={r.km}
+                      service={inView[0]?.slug}
+                      href={proHref(r.business.slug, { location, when })}
+                    />
                   ))}
                 </View>
               ) : (
                 <EmptyState
                   icon={Users}
                   title={all.length ? "No pros match that yet" : "No pros are listed yet"}
-                  message="Ask for help anyway. Your request goes to every business that covers your area, including new ones as they join."
+                  message="New businesses join every week. Try another service or a nearby suburb, or check back soon."
                   testID="find-empty"
                   action={
-                    <View style={{ gap: 8, alignItems: "center" }}>
-                      <Button
-                        size="lg"
-                        testID="find-post-job"
-                        onPress={() =>
-                          router.push(
-                            requestHref({
-                              service: inView.length === 1 ? inView[0].slug : undefined,
-                              q: q || undefined,
-                              location,
-                              urgency: emergency ? "emergency" : undefined,
-                            }),
-                          )
-                        }
-                      >
-                        Ask for help
+                    emergency ? (
+                      <Button variant="secondary" onPress={() => apply({ emergency: false })} testID="find-show-all">
+                        Show all pros
                       </Button>
-                      {emergency ? (
-                        <Button variant="secondary" onPress={() => apply({ emergency: false })} testID="find-show-all">
-                          Show all pros
-                        </Button>
-                      ) : null}
-                    </View>
+                    ) : location ? (
+                      <Button variant="secondary" onPress={() => apply({ location: undefined })} testID="find-anywhere">
+                        Search all areas
+                      </Button>
+                    ) : undefined
                   }
                 />
               )}
@@ -250,12 +252,14 @@ function FindSearchBar({
   service,
   location,
   emergency,
+  when,
   sort,
 }: {
   q: string;
   service?: Service;
   location?: LocationValue;
   emergency: boolean;
+  when?: When;
   sort?: string;
 }) {
   const catalog = useCatalog();
@@ -275,11 +279,11 @@ function FindSearchBar({
   function go(value: ServiceSearchValue = what) {
     const next = locationToSend(where);
     if (value.listing) {
-      router.push(requestHref({ service: value.service, listing: value.listing, pro: value.pro, location: next }));
+      router.push(requestHref({ service: value.service, listing: value.listing, pro: value.pro, location: next, urgency: emergency ? "emergency" : when || undefined }));
       return;
     }
     if (value.pro) {
-      router.push(proHref(value.pro));
+      router.push(proHref(value.pro, { location: next, when: emergency ? "emergency" : when }));
       return;
     }
     showSearch(
@@ -288,6 +292,7 @@ function FindSearchBar({
         service: getService(catalog, value.service)?.slug,
         location: next,
         emergency,
+        when,
         sort: sort === "nearest" && !coords(next) ? undefined : sort,
       },
       catalog,
@@ -316,7 +321,7 @@ function Filters({
   showSort: boolean;
   onChange: (patch: ProsQuery) => void;
 }) {
-  const options = (Object.keys(sorts) as Sort[]).filter((value) => value !== "nearest" || canSortByDistance);
+  const options = (Object.keys(sorts) as Sort[]).filter((value) => (value !== "nearest" || canSortByDistance) && value !== "newest");
   if (!emergencyOffered && !showSort) return null;
   return (
     <View style={{ gap: 16 }}>
@@ -419,12 +424,10 @@ function UnknownPlace({ label, onPick }: { label: string; onPick: (location: Loc
 function NoMatch({
   catalog,
   query,
-  location,
   onPick,
 }: {
   catalog: Catalog;
   query: string;
-  location?: LocationValue;
   onPick: (slug: string) => void;
 }) {
   const closest = closestServices(catalog, query, 6);
@@ -435,8 +438,8 @@ function NoMatch({
         title={`We couldn't find “${query}”`}
         message={
           closest.close
-            ? "These are the closest services on LekkerFix. Tap one to see its pros."
-            : "These are the services people ask for most. Tap one to see its pros."
+            ? "Try other words, or tap one of the closest services on LekkerFix to see its pros."
+            : "Try other words, or tap one of the services people ask for most to see its pros."
         }
       />
       {closest.list.map((s) => (
@@ -452,12 +455,6 @@ function NoMatch({
           </View>
         </Card>
       ))}
-      <Card tone="sand" style={{ gap: 12, marginTop: 8 }}>
-        <Text>Not in the list? Ask for help anyway, and local businesses who take on odd jobs will reply.</Text>
-        <Button size="lg" fullWidth onPress={() => router.push(requestHref({ q: query, location }))} testID="find-ask-anyway">
-          Ask for help
-        </Button>
-      </Card>
     </View>
   );
 }

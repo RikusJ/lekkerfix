@@ -4,11 +4,27 @@ import { normalize } from "./fuzzy";
 import { locationFromText } from "./places";
 import type { Catalog, LocationValue } from "./types";
 
+// When the search is for: the home search's third box. "emergency" also
+// keeps only businesses that do emergency call-outs.
+export const whenOptions = [
+  { value: "", label: "Any time" },
+  { value: "today", label: "Today" },
+  { value: "week", label: "This week" },
+  { value: "emergency", label: "Emergency, now" },
+] as const;
+export type When = (typeof whenOptions)[number]["value"];
+
+export function readWhen(params: URLSearchParams): When {
+  const raw = params.get("when") ?? (params.get("emergency") === "1" ? "emergency" : "");
+  return whenOptions.find((w) => w.value === raw)?.value ?? "";
+}
+
 export type ProsQuery = {
   q?: string;
   service?: string;
   location?: LocationValue;
   emergency?: boolean;
+  when?: When;
   sort?: string;
 };
 
@@ -44,15 +60,25 @@ export function searchText(q: string | undefined, service: string | undefined, c
 }
 
 // Pass the catalog to drop search text that only names the chosen service.
-export function prosHref({ q, service, location, emergency, sort }: ProsQuery = {}, catalog?: Catalog) {
+export function prosHref({ q, service, location, emergency, when, sort }: ProsQuery = {}, catalog?: Catalog) {
   const params = new URLSearchParams();
   const text = searchText(q, service, catalog);
   if (text) params.set("q", text);
   if (service) params.set("service", service);
   setLocation(params, location);
-  if (emergency) params.set("emergency", "1");
+  if (emergency || when === "emergency") params.set("emergency", "1");
+  else if (when) params.set("when", when);
   if (sort) params.set("sort", sort);
   return withParams("/pros", params);
+}
+
+// A business's page, keeping where and when the customer searched for, so
+// booking from it starts with them.
+export function proHref(slug: string, { location, when }: { location?: LocationValue; when?: When } = {}) {
+  const params = new URLSearchParams();
+  setLocation(params, location);
+  if (when) params.set("when", when);
+  return withParams(`/pros/${slug}`, params);
 }
 
 export function requestHref({ service, listing, pro, urgency, q, location }: RequestQuery = {}) {
