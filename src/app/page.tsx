@@ -1,30 +1,24 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, CircleCheck, IdCard, Lock, ShieldCheck, UserCheck } from "lucide-react";
-import { businessOf, getService, groups, servicesInGroup, type Catalog } from "@/lib/data";
+import { ArrowRight, BadgeCheck, IdCard, Lock, UserCheck } from "lucide-react";
+import { groups, servicesInGroup, type Catalog } from "@/lib/data";
 import { site } from "@/lib/config";
-import { listingPrice } from "@/lib/prices";
+import { getPlace } from "@/lib/places";
 import { popularServices } from "@/lib/search";
 import { getCatalog } from "@/lib/server/catalog";
-import { prosHref, requestHref } from "@/lib/urls";
+import { prosHref } from "@/lib/urls";
 import { ProCard } from "@/components/pro-card";
-import { ServiceIconDisc } from "@/components/service-icon";
+import { SearchPill } from "@/components/search-pill";
+import { ServiceIcon } from "@/components/service-icon";
 import { SetupNotice } from "@/components/setup-notice";
-import {
-  Badge,
-  ButtonLink,
-  Card,
-  CardLink,
-  EmergencyLink,
-  Section,
-  SectionHeader,
-  containerClass,
-  signupPaths,
-} from "@/components/ui";
-import { AllServices } from "./all-services";
-import { HeroSearch } from "./hero-search";
+import { ButtonLink, EmergencyLink, chipClass, containerClass, signupPaths } from "@/components/ui";
 import { HomeNotice } from "./home-notice";
 import { HomeSignup } from "./home-signup";
+
+// The home page, like Fresha's: a big title and one search bar, then
+// businesses to look at, how it works, why you can trust them, and every
+// service and area to browse. Only real LekkerFix data: sections with
+// nothing in them are left out.
 
 const steps = [
   {
@@ -33,7 +27,7 @@ const steps = [
   },
   {
     title: "Choose a business",
-    text: "Compare checked local businesses by their prices, photos and reviews, and pick a service from their menu.",
+    text: "Compare checked local businesses by their photos, prices and reviews, and pick a service.",
   },
   {
     title: "Book a day",
@@ -41,173 +35,136 @@ const steps = [
   },
 ];
 
+const promises = [
+  { big: "Free", small: "to book, always" },
+  { big: "Checked", small: "every business, by a person" },
+  { big: "Direct", small: "call, WhatsApp or message them" },
+];
+
 const checks = [
   { icon: IdCard, title: "Approved by a person", text: `Each business is looked at by the ${site.name} team before it appears.` },
   { icon: BadgeCheck, title: "Licences and insurance", text: "Trade registrations and liability cover are confirmed wherever the work needs them." },
   { icon: UserCheck, title: "Checks you can see", text: "Every profile shows which checks we've confirmed, and nothing we haven't." },
-  { icon: Lock, title: "Your details stay private", text: "Your number and address only go to the business you choose." },
+  { icon: Lock, title: "Your details stay private", text: "Your number and address only go to the business you book." },
+];
+
+// Suburbs to browse by, in the launch area.
+const AREAS = [
+  "Cape Town City Centre",
+  "Sea Point",
+  "Rondebosch",
+  "Claremont",
+  "Constantia",
+  "Muizenberg",
+  "Table View",
+  "Durbanville",
+  "Bellville",
+  "Somerset West",
+  "Stellenbosch",
+  "Paarl",
 ];
 
 export default async function Home() {
   const catalog = await getCatalog();
   const { businesses } = catalog;
-  // Listings people can book at a set price, two at most per business so a
-  // single business doesn't fill the section.
-  const perBusiness = new Map<string, number>();
-  const bookable = catalog.listings
-    .filter((l) => l.priceType !== "quote")
-    .filter((l) => {
-      const n = perBusiness.get(l.businessId) ?? 0;
-      perBusiness.set(l.businessId, n + 1);
-      return n < 2;
-    })
-    .slice(0, 6);
 
   return (
     <>
       <Hero />
 
-      <Section id="how-it-works" tone="sand" labelledBy="how-title">
-        <SectionHeader id="how-title" title="How it works" intro="From a burst pipe to a spotless house, without phoning around." />
-        <ol className="grid gap-4 md:grid-cols-3">
-          {steps.map((step, i) => (
-            <Card as="li" key={step.title} padding="lg">
-              <span
-                className="grid size-12 place-items-center rounded-full bg-brand-600 text-xl font-extrabold text-white"
-                aria-hidden
-              >
-                {i + 1}
-              </span>
-              <h3 className="heading-3 mt-4">{step.title}</h3>
-              <p className="mt-2 text-ink-soft">{step.text}</p>
-            </Card>
-          ))}
-        </ol>
-        <ButtonLink href="/pros" size="lg" icon={<ArrowRight aria-hidden />} className="mt-8">
-          Find a business
-        </ButtonLink>
-      </Section>
-
-      <Services catalog={catalog} />
-
-      {bookable.length > 0 && (
-        <Section tone="white" labelledBy="set-price-title">
-          <SectionHeader
-            id="set-price-title"
-            title="Book at a set price"
-            intro="Pick a service at its listed price, and the business confirms a time."
-            action={
-              <ButtonLink href="/pros" variant="tertiary">
-                See all businesses
-              </ButtonLink>
-            }
-          />
-          {/* One column on a phone: the rows' truncated lines must not
-              widen the grid past the screen. */}
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
-            {bookable.map((listing) => {
-              const service = getService(catalog, listing.service);
-              const business = businessOf(catalog, listing);
-              if (!service || !business) return null;
-              return (
-                <li key={listing.id} className="flex min-w-0">
-                  <CardLink
-                    href={requestHref({ service: service.slug, listing: listing.id, pro: business.slug })}
-                    padding="sm"
-                    className="w-full"
-                  >
-                    <span className="flex items-center gap-4">
-                      <ServiceIconDisc icon={service.icon} className="size-12 rounded-2xl max-sm:hidden" />
-                      <span className="flex min-w-0 flex-1 flex-wrap items-end justify-between gap-x-4 gap-y-1">
-                        <span className="min-w-0 flex-1 basis-48">
-                          <span className="block font-bold leading-snug">{listing.name}</span>
-                          <span className="block text-body-sm text-ink-soft [overflow-wrap:anywhere]">
-                            {business.name}
-                            {listing.duration && ` · ${listing.duration}`}
-                          </span>
-                        </span>
-                        <span className="sm:text-right">
-                          <span className="price block text-lg font-extrabold">{listingPrice(listing)}</span>
-                          <span className="block text-body-sm font-bold text-brand-700">Book</span>
-                        </span>
-                      </span>
-                    </span>
-                  </CardLink>
-                </li>
-              );
-            })}
-          </ul>
-        </Section>
+      {!catalog.configured && (
+        <div className={`${containerClass()} pt-10`}>
+          <SetupNotice />
+        </div>
       )}
 
-      <Section id="trust" tone="sand" labelledBy="trust-title">
-        <SectionHeader
-          id="trust-title"
-          title="Every business is checked before you see it."
-          intro={`You're letting someone into your home. So a person at ${site.name} looks at every business before it can take a job.`}
-        />
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {checks.map(({ icon: Icon, title, text }) => (
-            <Card as="li" key={title}>
-              <span className="grid size-12 place-items-center rounded-full bg-brand-100 text-brand-700" aria-hidden>
-                <Icon className="size-6" />
-              </span>
-              <h3 className="heading-3 mt-4">{title}</h3>
-              <p className="mt-2 text-ink-soft">{text}</p>
-            </Card>
-          ))}
-        </ul>
-      </Section>
-
-      {/* Real businesses only: with none approved yet, the section is left out. */}
       {businesses.length > 0 && (
-        <Section labelledBy="new-title">
-          <SectionHeader
-            id="new-title"
-            title={`New on ${site.name}`}
-            intro={`Local businesses that recently joined in ${site.city}.`}
-            action={
-              <ButtonLink href="/pros" variant="tertiary">
-                See all businesses
-              </ButtonLink>
-            }
-          />
-          <div className="grid gap-4">
-            {businesses.slice(0, 3).map((b) => (
-              <ProCard key={b.slug} business={b} />
+        <section aria-labelledby="new-title" className={`${containerClass()} pt-14 md:pt-20`}>
+          <div className="flex items-end justify-between gap-4">
+            <h2 id="new-title" className="text-2xl font-extrabold tracking-[-0.01em] md:text-[1.75rem]">
+              New on {site.name}
+            </h2>
+            <Link href="/pros" className="link inline-flex min-h-11 shrink-0 items-center font-semibold">
+              See all
+            </Link>
+          </div>
+          {/* A row to swipe on phones, a grid of three on wide screens. */}
+          <div className="-mx-4 mt-5 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 [&::-webkit-scrollbar]:hidden">
+            {businesses.slice(0, 6).map((b) => (
+              <div key={b.slug} className="w-[82%] shrink-0 snap-start sm:w-auto">
+                <ProCard business={b} />
+              </div>
             ))}
           </div>
-        </Section>
+        </section>
       )}
 
-      <Section tone="ember" labelledBy="join-title">
-        <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-16">
-          <div className="min-w-0 max-w-[36em]">
+      <PopularServices catalog={catalog} />
+
+      <section id="how-it-works" aria-labelledby="how-title" className={`${containerClass()} scroll-mt-28 pt-14 md:pt-20`}>
+        <h2 id="how-title" className="text-2xl font-extrabold tracking-[-0.01em] md:text-[1.75rem]">
+          How it works
+        </h2>
+        <ol className="mt-5 grid gap-4 md:grid-cols-3">
+          {steps.map((step, i) => (
+            <li key={step.title} className="rounded-[20px] bg-sand p-6 md:p-7">
+              <span className="grid size-10 place-items-center rounded-full bg-ink text-lg font-extrabold text-white" aria-hidden>
+                {i + 1}
+              </span>
+              <h3 className="mt-4 text-xl font-bold">{step.title}</h3>
+              <p className="mt-2 text-ink-soft">{step.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="trust" aria-labelledby="trust-title" className={`${containerClass()} scroll-mt-28 pt-16 text-center md:pt-24`}>
+        <h2 id="trust-title" className="heading-1 mx-auto max-w-[18em]">
+          Help for your home, from people we&apos;ve checked
+        </h2>
+        <p className="lead mx-auto mt-3 max-w-[34em] text-ink-soft">
+          You&apos;re letting someone into your home. So a person at {site.name} looks at every business before it can take a
+          booking.
+        </p>
+        <ul className="mt-10 grid gap-8 sm:grid-cols-3">
+          {promises.map((p) => (
+            <li key={p.big}>
+              <span className="block text-5xl font-extrabold tracking-[-0.03em] text-brand-600 md:text-6xl">{p.big}</span>
+              <span className="mt-2 block text-lg">{p.small}</span>
+            </li>
+          ))}
+        </ul>
+        <ul className="mt-12 grid gap-4 text-left sm:grid-cols-2 lg:grid-cols-4">
+          {checks.map(({ icon: Icon, title, text }) => (
+            <li key={title} className="rounded-[20px] border border-line p-5">
+              <Icon className="size-7 text-brand-600" aria-hidden />
+              <h3 className="mt-3 text-lg font-bold">{title}</h3>
+              <p className="mt-1 text-body-sm text-ink-soft">{text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <Browse catalog={catalog} />
+
+      <section aria-labelledby="join-title" className={`${containerClass()} py-16 md:py-24`}>
+        <div className="grid items-center gap-8 rounded-[28px] bg-sand p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-14">
+          <div className="min-w-0">
             <h2 id="join-title" className="heading-2">
-              Do you offer a home service?
+              Join {site.name}
             </h2>
-            <p className="mt-3 text-lg md:text-xl">
-              Plumbers, electricians, cleaners, domestic workers, gardeners and more: list your services, get requests
-              from people nearby and talk to customers directly. Free to join.
+            <p className="mt-3 text-lg text-ink-soft">
+              Customers: keep your bookings and details in one place. Businesses: plumbers, electricians, cleaners, domestic
+              workers, gardeners and more, list your services and get booked by people nearby. Free to join, and we check
+              every business before it goes live.
             </p>
-            <p className="mt-4 flex items-start gap-2.5 font-semibold">
-              <CircleCheck className="mt-1 size-[1.375rem] shrink-0" aria-hidden />
-              We check every business before it goes live.
-            </p>
-            {businesses.length === 0 && (
-              <p className="mt-2 font-semibold">The first businesses are joining now. Be one of the first in {site.city}.</p>
-            )}
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:flex-col">
-            <ButtonLink href={signupPaths.business.href} variant="on-dark" size="lg" data-testid="home-signup-business">
-              {signupPaths.business.title}
-            </ButtonLink>
-            <ButtonLink href="/for-pros" variant="on-dark-outline" size="lg">
+            <ButtonLink href="/for-pros" variant="tertiary" className="-ml-3 mt-3" icon={<ArrowRight aria-hidden />}>
               How it works for businesses
             </ButtonLink>
           </div>
+          <HomeSignup />
         </div>
-      </Section>
+      </section>
     </>
   );
 }
@@ -216,91 +173,102 @@ function Hero() {
   return (
     <section
       aria-labelledby="home-title"
-      className="bg-[radial-gradient(760px_520px_at_88%_18%,var(--color-brand-100),transparent_70%),radial-gradient(520px_360px_at_6%_100%,var(--color-sand),transparent_70%)] pb-16 pt-8 md:pb-20 md:pt-14"
+      className="relative overflow-hidden bg-[radial-gradient(700px_420px_at_18%_78%,rgb(255_180_138/0.45),transparent_70%),radial-gradient(820px_520px_at_82%_22%,rgb(253_232_215/0.95),transparent_70%),radial-gradient(600px_400px_at_50%_100%,rgb(249_210_180/0.5),transparent_70%)] pb-16 pt-10 md:pb-24 md:pt-20"
     >
       <Suspense fallback={null}>
         <HomeNotice />
       </Suspense>
-      {/* On a phone the sign-up choice comes after the search, so asking
-          for help stays the first thing. */}
-      <div className={`${containerClass()} grid items-start gap-x-10 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]`}>
-        <div className="min-w-0">
-          <Badge tone="leaf" icon={<ShieldCheck aria-hidden />}>
-            Every business is checked by our team
-          </Badge>
-          <h1 id="home-title" className="heading-display mt-5 max-w-[13.5em]">
-            Help for your home, from people <span className="text-brand-600">we&apos;ve checked.</span>
-          </h1>
-          <p className="lead mt-4 max-w-[34em] text-ink-soft">
-            Plumbers, electricians, domestic workers, gardeners and more in {site.city}. Tell us what you need and choose
-            who does it. Booking is free.
-          </p>
-          <HeroSearch className="mt-7" />
-          <div className="mt-5 flex flex-col items-start gap-1">
-            <EmergencyLink className="-ml-3" />
-            <p className="flex flex-wrap items-center gap-x-1.5 text-ink-soft">
-              Rather choose a business yourself?
-              <Link href="/pros" className="link inline-flex min-h-11 items-center">
-                Find a pro
-              </Link>
-            </p>
-          </div>
+      <div className={`${containerClass()} text-center`}>
+        <h1 id="home-title" className="heading-display mx-auto max-w-[14em]">
+          Book trusted home services
+        </h1>
+        <p className="lead mx-auto mt-4 max-w-[36em] text-ink-soft">
+          Plumbers, electricians, cleaners, domestic workers, gardeners and more in {site.city}, every one checked by our team.
+        </p>
+        <SearchPill size="lg" idPrefix="hero" className="mx-auto mt-8 max-w-[56rem] text-left" />
+        <p className="mt-6 text-lg">
+          <span className="font-bold">Booking is free.</span> <span className="text-ink-soft">You pay the business directly.</span>
+        </p>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4">
+          <EmergencyLink />
+          <Link href={signupPaths.business.href} className="inline-flex min-h-12 items-center rounded-full border border-line bg-white px-5 font-semibold transition hover:border-ink">
+            Offer a home service? Join free
+          </Link>
         </div>
-        <HomeSignup className="lg:mt-2" />
       </div>
     </section>
   );
 }
 
-// The most-asked services as tiles, and the rest a tap away.
-function Services({ catalog }: { catalog: Catalog }) {
-  const popular = popularServices(catalog, 8);
+// The most-asked services as pills with their icons, like Fresha's row of
+// categories.
+function PopularServices({ catalog }: { catalog: Catalog }) {
+  const popular = popularServices(catalog, 10);
+  if (!popular.length) return null;
   return (
-    <Section id="services" labelledBy="services-title">
-      <SectionHeader
-        id="services-title"
-        title="What can we help with?"
-        intro="Our most-asked services. Choose one to compare businesses."
-      />
-      {!catalog.configured && <SetupNotice className="mb-6" />}
-      {popular.length > 0 && (
+    <section id="services" aria-labelledby="services-title" className={`${containerClass()} scroll-mt-28 pt-14 md:pt-20`}>
+      <h2 id="services-title" className="text-2xl font-extrabold tracking-[-0.01em] md:text-[1.75rem]">
+        Popular services
+      </h2>
+      <ul className="mt-5 flex flex-wrap gap-2.5">
+        {popular.map((s) => (
+          <li key={s.slug}>
+            <Link href={prosHref({ service: s.slug })} className={chipClass(false)}>
+              <ServiceIcon icon={s.icon} className="text-brand-600" />
+              {s.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// Every service by group, and the suburbs, like Fresha's "Browse by city".
+function Browse({ catalog }: { catalog: Catalog }) {
+  const areas = AREAS.map((name) => getPlace(name)).filter((p) => p !== undefined);
+  return (
+    <section aria-labelledby="browse-title" className={`${containerClass()} pt-16 md:pt-24`}>
+      <h2 id="browse-title" className="text-2xl font-extrabold tracking-[-0.01em] md:text-[1.75rem]">
+        Browse by service
+      </h2>
+      <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 lg:grid-cols-5">
+        {groups.map((g) => {
+          const list = servicesInGroup(catalog, g.slug);
+          if (!list.length) return null;
+          return (
+            <div key={g.slug} className="min-w-0">
+              <h3 className="font-bold">{g.name}</h3>
+              <ul className="mt-2">
+                {list.map((s) => (
+                  <li key={s.slug}>
+                    <Link
+                      href={prosHref({ service: s.slug })}
+                      className="block py-1.5 text-body-sm leading-snug text-ink-soft hover:text-ink hover:underline"
+                    >
+                      {s.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+      {areas.length > 0 && (
         <>
-          <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {popular.map((s) => (
-              <li key={s.slug} className="flex min-w-0">
-                <CardLink href={prosHref({ service: s.slug })} cue="See prices" padding="sm" className="w-full">
-                  <ServiceIconDisc icon={s.icon} className="size-11 rounded-[14px] sm:size-12 sm:rounded-2xl" />
-                  <span className="heading-tile mt-2 block [overflow-wrap:anywhere]">{s.name}</span>
-                  <span className="block text-body-sm text-ink-soft max-sm:hidden">{s.blurb}</span>
-                </CardLink>
+          <h3 className="mt-10 font-bold">Popular areas</h3>
+          <ul className="mt-3 flex flex-wrap gap-2.5">
+            {areas.map((p) => (
+              <li key={p.name}>
+                <Link href={prosHref({ location: { label: p.name, lat: p.lat, lng: p.lng } })} className={chipClass(false)}>
+                  {p.name}
+                </Link>
               </li>
             ))}
           </ul>
-          <AllServices count={catalog.services.length}>
-            {groups.map((g) => {
-              const list = servicesInGroup(catalog, g.slug);
-              if (!list.length) return null;
-              return (
-                <section key={g.slug} aria-labelledby={`group-${g.slug}`} className="mt-8">
-                  <h3 id={`group-${g.slug}`} className="heading-3">
-                    {g.name}
-                  </h3>
-                  <p className="text-ink-soft">{g.blurb}</p>
-                  <ul className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-                    {list.map((s) => (
-                      <li key={s.slug} className="flex min-w-0">
-                        <CardLink href={prosHref({ service: s.slug })} padding="sm" className="min-h-16 w-full gap-2!">
-                          <span className="block font-bold leading-snug [overflow-wrap:anywhere]">{s.name}</span>
-                        </CardLink>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              );
-            })}
-          </AllServices>
         </>
       )}
-    </Section>
+    </section>
   );
 }

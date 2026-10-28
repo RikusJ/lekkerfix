@@ -21,8 +21,8 @@
   --color-apricot: #ffb48a; /* icon on cocoa */
 
   /* Surfaces */
-  --color-canvas: #fbf6ef; /* cream: the page */
-  --color-sand: #f4eadc; /* alternate bands, the business card header */
+  --color-canvas: #ffffff; /* the page: white, like Fresha */
+  --color-sand: #f4f2ef; /* soft grey bands, photo placeholders, the footer */
   --color-oat: #efe7dd; /* the "Cancelled" badge */
   --color-cocoa: #2b1d14; /* footer, the business icon disc */
 
@@ -34,8 +34,8 @@
   --color-on-dark-soft: #e0cdb8; /* secondary text on cocoa */
 
   /* Lines */
-  --color-line: #e6d9c8; /* card edges and dividers, decoration only */
-  --color-hairline: #e6d9c8;
+  --color-line: #e7e2dc; /* card edges and dividers, decoration only */
+  --color-hairline: #e7e2dc;
   --color-control: #8c7b6e; /* edges of inputs, chips, secondary buttons, tappable cards */
   --color-line-strong: #8c7b6e;
 

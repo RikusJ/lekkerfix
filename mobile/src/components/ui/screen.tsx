@@ -5,7 +5,7 @@ import { BottomTabBarHeightContext } from "expo-router/js-tabs";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { colors, gutter } from "@/lib/theme";
 
-// Every screen's frame: the cream background, side margins, scrolling, the
+// Every screen's frame: the white background, side margins, scrolling, the
 // keyboard and the phone's edges (the header and tab bar already keep
 // clear of the top and bottom; Screen pads whatever is left).
 //

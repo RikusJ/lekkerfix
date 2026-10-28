@@ -2,6 +2,7 @@
 import { Camera } from "lucide-react";
 import type { Business } from "@/lib/types";
 import { Avatar } from "./avatar";
+import { Slides } from "./photo-slides";
 
 // The pictures at the top of a business's card: its cover (or first work
 // photo) large, and two more beside it. Without photos, its logo or
@@ -34,6 +35,34 @@ export function PhotoStrip({
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// The photos one at a time, swiped or scrolled sideways, with dots for
+// where you are, like a venue on Fresha. Without photos, the logo or
+// initials on a soft band, so every card keeps the same shape.
+export function PhotoCarousel({
+  business,
+  className = "aspect-[16/10]",
+  children,
+}: {
+  business: Pick<Business, "name" | "color" | "logo" | "cover" | "photos">;
+  className?: string;
+  // Laid over the photos (a badge in the corner).
+  children?: React.ReactNode;
+}) {
+  const pictures = [business.cover, ...business.photos].filter((p): p is string => Boolean(p)).slice(0, 5);
+  return (
+    <div className={`relative overflow-hidden rounded-[18px] bg-sand ${className}`}>
+      {pictures.length ? (
+        <Slides pictures={pictures} name={business.name} />
+      ) : (
+        <div className="flex size-full items-center justify-center">
+          <Avatar name={business.name} color={business.color} logo={business.logo} size="size-20 text-2xl" />
+        </div>
+      )}
+      {children}
     </div>
   );
 }

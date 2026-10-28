@@ -16,7 +16,7 @@ export const colors = {
   brand700: "#923110", // ember-deep: orange text and links (7.32:1 on canvas), pressed
   brand800: "#7a2a0e", // ember-press: primary pressed (white on it 9.70:1)
   peach: "#fde8d7", // the same as brand100
-  sand: "#f4eadc", // tinted bands and notes (inkSoft on it 7.54:1)
+  sand: "#f4f2ef", // soft grey bands, chips and notes (inkSoft on it 8.6:1)
   stone: "#efe7dd", // the Cancelled badge (inkSoft on it 7.33:1)
   cocoa: "#2b1d14", // dark panels and the Business disc
   apricot: "#ffb48a", // icons on cocoa (9.43:1)
@@ -24,9 +24,9 @@ export const colors = {
   // Text, lines and backgrounds
   ink: "#2b2019", // body text and headings: 13:1 or more on every light surface
   inkSoft: "#574639", // secondary text and hints: 7.5:1 or more
-  line: "#e6d9c8", // hairlines: card edges and dividers (decoration only)
+  line: "#e7e2dc", // hairlines: card edges and dividers (decoration only)
   lineStrong: "#8c7b6e", // edges of things you tap: inputs, chips, secondary buttons (3.78:1 on canvas)
-  canvas: "#fbf6ef", // cream: every screen's background
+  canvas: "#ffffff", // white: every screen's background, like Fresha
   placeholder: "#6f5f53", // 6.11:1 on the white inputs; always "For example: ..."
   focusRing: "#2b2019", // 3dp ring around whatever has keyboard focus
   pressed: "rgba(43, 32, 25, 0.06)", // a light ink tint for pressed rows

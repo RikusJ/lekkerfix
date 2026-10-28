@@ -10,18 +10,15 @@ export const metadata: Metadata = {
 
 export default function ProsPage() {
   return (
-    <PageContainer className="pb-16 pt-8 md:pb-24 md:pt-14">
-      <h1 className="heading-1">Find a pro in {site.city}</h1>
-      <p className="lead mt-3 max-w-[34em] text-ink-soft">
-        Repairs, cleaning, domestic workers, gardens and more. Every business is checked by our team before it&apos;s
-        listed.
-      </p>
+    <PageContainer className="pb-16 pt-5 md:pb-24 md:pt-8">
+      {/* Like Fresha, the search (in the header) is the heading. */}
+      <h1 className="sr-only">Find a business in {site.city}</h1>
       <Suspense
         fallback={
-          <div className="mt-8 space-y-4" aria-hidden>
-            <div className="h-64 animate-pulse rounded-panel bg-sand sm:h-36" />
-            <div className="h-12 animate-pulse rounded-input bg-sand" />
-            <div className="h-56 animate-pulse rounded-card bg-sand" />
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-hidden>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="aspect-[16/10] animate-pulse rounded-[18px] bg-sand" />
+            ))}
           </div>
         }
       >

@@ -1,9 +1,10 @@
 // A business's page, like the website's /pros/[slug] and a venue on
-// Fresha: their photos, who they are and the checks we've confirmed, then
-// their services with a Book button each, reviews, about and where they
-// work. Book now (the footer) books them for anything.
-import { useCallback } from "react";
-import { Image, ScrollView, View } from "react-native";
+// Fresha: their photos to swipe, who they are and the checks we've
+// confirmed, tabs that jump to each part, then their services with a Book
+// button each, reviews, about and where they work. Book now (the footer)
+// books them for anything.
+import { useCallback, useRef } from "react";
+import { Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Briefcase, CalendarCheck, Languages, MapPin, Route, SearchX, UserRound } from "lucide-react-native";
 import { getBusiness, getService, pricesFor } from "@shared/data";
@@ -12,17 +13,25 @@ import { businessPrice, listingPrice } from "@shared/prices";
 import { formatDate } from "@shared/jobs";
 import type { Business, Review, Service } from "@shared/types";
 import { useResource } from "@/components/business/use-resource";
-import { businessPictures } from "@/components/customer/business-photos";
+import { PhotoCarousel } from "@/components/customer/business-photos";
 import { sinceText, yearsText } from "@/components/customer/pro-card";
 import { IconLine, firstName, useCatalogGate, usePullToRefresh } from "@/components/customer/parts";
 import { Avatar, Badge, Button, Card, EmptyState, Heading, RatingLine, Screen, Stars, Text, VerifiedBadges } from "@/components/ui";
-import { api, photoUri } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useCatalog, useCatalogState } from "@/lib/catalog";
-import { findHref, param, readLocation, readWhen, requestHref, searchParams, type RequestQuery } from "@/lib/routes";
-import { colors, radii } from "@/lib/theme";
+import { findHref, param, readDay, readLocation, readWhen, requestHref, searchParams, type RequestQuery } from "@/lib/routes";
+import { colors, radii, touchTarget } from "@/lib/theme";
 
 // Suburbs named before "and N more".
 const MAX_AREAS = 8;
+
+const SECTIONS = [
+  { key: "services", label: "Services" },
+  { key: "reviews", label: "Reviews" },
+  { key: "about", label: "About" },
+  { key: "areas", label: "Areas" },
+] as const;
+type Section = (typeof SECTIONS)[number]["key"];
 
 export default function ProScreen() {
   const catalog = useCatalog();
@@ -33,7 +42,12 @@ export default function ProScreen() {
   const slug = param(params.slug);
   const location = readLocation(searchParams(params));
   const when = readWhen(searchParams(params));
+  const day = readDay(searchParams(params));
   const business = getBusiness(catalog, slug);
+  const scroller = useRef<ScrollViewInstance>(null);
+  const sectionAt = useRef(new Map<Section, number>());
+  const mark = (key: Section) => ({ onLayout: (e: { nativeEvent: { layout: { y: number } } }) => sectionAt.current.set(key, e.nativeEvent.layout.y) });
+  const jump = (key: Section) => scroller.current?.scrollTo({ y: Math.max(0, (sectionAt.current.get(key) ?? 0) - 12), animated: true });
   const service = business && (getService(catalog, business.service) ?? getService(catalog, business.services[0]));
   // The latest reviews, which the catalog doesn't carry. The page shows
   // without them while they load.
@@ -77,16 +91,20 @@ export default function ProScreen() {
   const price = businessPrice(business);
   const first = firstName(business.contactName);
   // Booking starts with where and when they searched for.
-  const book = (query: RequestQuery) => router.push(requestHref({ location, urgency: when || undefined, ...query }));
+  const book = (query: RequestQuery) => router.push(requestHref({ location, urgency: when || undefined, day, ...query }));
 
+  const listedCount = offered.reduce((n, s) => n + pricesFor(catalog, business, s.slug).length, 0);
   const footer = (
     <>
-      <Text color="inkSoft" accessibilityLabel={`Price: ${price.amount}${price.note ? `, ${price.note}` : ""}`}>
-        <Text size="lg" weight="bold" tabular>
-          {price.amount}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 8 }}>
+        <Text color="inkSoft">{listedCount ? `${listedCount} ${listedCount === 1 ? "service" : "services"} listed` : "Prices agreed with you"}</Text>
+        <Text color="inkSoft" accessibilityLabel={`Price: ${price.amount}${price.note ? `, ${price.note}` : ""}`}>
+          <Text weight="bold" tabular>
+            {price.amount}
+          </Text>
+          {price.note ? ` ${price.note}` : ""}
         </Text>
-        {price.note ? ` ${price.note}` : ""}
-      </Text>
+      </View>
       <Button size="lg" fullWidth onPress={() => book({ service: service.slug, pro: business.slug })} testID="pro-cta">
         Book now
       </Button>
@@ -94,10 +112,10 @@ export default function ProScreen() {
   );
 
   return (
-    <Screen footer={footer} gap={28} {...pull} testID="pro">
+    <Screen footer={footer} gap={28} scrollRef={scroller} {...pull} testID="pro">
       <Stack.Screen options={{ title: business.name }} />
 
-      <Gallery business={business} />
+      <PhotoCarousel business={business} height={240} testID="pro-photos" />
 
       <View style={{ gap: 12 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
@@ -130,7 +148,9 @@ export default function ProScreen() {
         ) : null}
       </View>
 
-      <View style={{ gap: 16 }} testID="pro-services">
+      <SectionTabs onPick={jump} />
+
+      <View style={{ gap: 16 }} testID="pro-services" {...mark("services")}>
         <View style={{ gap: 4 }}>
           <Heading>Services</Heading>
           <Text color="inkSoft">Choose a service to book a day.</Text>
@@ -165,9 +185,11 @@ export default function ProScreen() {
         })}
       </View>
 
-      <Reviews business={business} reviews={reviews.data?.reviews ?? []} loading={reviews.loading} />
+      <View {...mark("reviews")}>
+        <Reviews business={business} reviews={reviews.data?.reviews ?? []} loading={reviews.loading} />
+      </View>
 
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 10 }} {...mark("about")}>
         <Heading size="xl">About</Heading>
         {business.bio ? <Text>{business.bio}</Text> : null}
         <Card style={{ gap: 10 }} testID="pro-facts">
@@ -178,7 +200,7 @@ export default function ProScreen() {
         </Card>
       </View>
 
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: 8 }} {...mark("areas")}>
         <Heading size="xl">Areas covered</Heading>
         <IconLine icon={Route} color="ink">
           {`Travels up to ${business.radiusKm} km from ${business.base}`}
@@ -232,34 +254,37 @@ function ServiceLine({
   );
 }
 
-// Their cover and work photos: the first one large, the rest in a row to
-// swipe through.
-function Gallery({ business }: { business: Business }) {
-  const all = businessPictures(business);
-  if (!all.length) return null;
-  const [first, ...rest] = all;
+// Pills that jump down to each part of the page, like Fresha's tabs.
+function SectionTabs({ onPick }: { onPick: (key: Section) => void }) {
   return (
-    <View style={{ gap: 8 }} accessibilityLabel={`Photos from ${business.name}`} testID="pro-photos">
-      <Image
-        source={{ uri: photoUri(first) }}
-        accessibilityLabel={`Photo 1 from ${business.name}`}
-        style={{ width: "100%", aspectRatio: 16 / 10, borderRadius: radii.card, backgroundColor: colors.sand }}
-        resizeMode="cover"
-      />
-      {rest.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {rest.map((src, i) => (
-            <Image
-              key={src}
-              source={{ uri: photoUri(src) }}
-              accessibilityLabel={`Photo ${i + 2} from ${business.name}`}
-              style={{ width: 132, height: 100, borderRadius: radii.input, backgroundColor: colors.sand }}
-              resizeMode="cover"
-            />
-          ))}
-        </ScrollView>
-      ) : null}
-    </View>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      accessibilityLabel="Jump to"
+      style={{ marginHorizontal: -16 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 4, gap: 8 }}
+    >
+      {SECTIONS.map(({ key, label }) => (
+        <Pressable
+          key={key}
+          onPress={() => onPick(key)}
+          accessibilityRole="button"
+          accessibilityLabel={`Jump to ${label}`}
+          testID={`pro-tab-${key}`}
+          style={({ pressed }) => ({
+            minHeight: touchTarget,
+            paddingHorizontal: 18,
+            justifyContent: "center",
+            borderRadius: radii.full,
+            borderWidth: 1,
+            borderColor: colors.line,
+            backgroundColor: pressed ? colors.sand : colors.white,
+          })}
+        >
+          <Text weight="bold">{label}</Text>
+        </Pressable>
+      ))}
+    </ScrollView>
   );
 }
 

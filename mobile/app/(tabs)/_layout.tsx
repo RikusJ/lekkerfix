@@ -4,10 +4,12 @@ import { createContext, useCallback, useContext, useState } from "react";
 import { View, useWindowDimensions, type ColorValue } from "react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { BriefcaseBusiness, CircleUserRound, ClipboardList, House, Search } from "lucide-react-native";
+import { router } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Logo, Text } from "@/components/ui";
+import { Button, Logo, Text } from "@/components/ui";
 import { isCustomer, useAuth } from "@/lib/auth";
+import { customerHref } from "@/lib/routes";
 import { colors, radii, type as typeScale } from "@/lib/theme";
 
 // The labels grow with the phone's text size up to 130%, then stop, so
@@ -160,7 +162,22 @@ export default function TabsLayout() {
       >
         <Tabs.Screen
           name="index"
-          options={{ title: "Home", headerTitle: () => <Logo />, headerTitleAlign: "left", tabBarIcon: tabIcon(House) }}
+          options={{
+            title: "Home",
+            headerTitle: () => <Logo />,
+            headerTitleAlign: "left",
+            // Like Fresha's header: Log in at the top right until you are.
+            headerRight: session
+              ? undefined
+              : () => (
+                  <View style={{ marginRight: 12 }}>
+                    <Button variant="secondary" size="sm" onPress={() => router.push(customerHref.login)} testID="header-login">
+                      Log in
+                    </Button>
+                  </View>
+                ),
+            tabBarIcon: tabIcon(House),
+          }}
         />
         <Tabs.Screen name="find" options={{ title: "Find a pro", tabBarIcon: tabIcon(Search) }} />
         <Tabs.Screen name="requests" options={{ title: "My requests", tabBarIcon: tabIcon(ClipboardList) }} />

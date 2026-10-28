@@ -1,20 +1,26 @@
 import { AccountLink } from "./account-link";
+import { HeaderSearch } from "./header-search";
 import { Logo } from "./logo";
-import { MainNav, SiteMenu } from "./site-menu";
+import { SiteMenu } from "./site-menu";
+import { ButtonLink } from "./ui/button";
 
-// Desktop: logo, Find a pro, How it works, For businesses, Help, then Log in
-// and Sign up. Phones and tablets: logo, Sign up and a Menu button whose
-// sheet holds the rest. On phones (below 430px) those three only just fit
-// inside the 16px gutters, so the buttons tighten a little; below 380px the
-// logo shrinks too and a signed-in "Account" becomes an icon.
+// Like Fresha's, and it stays at the top while the page scrolls: the logo
+// (always back to the home page), the search on every page but the home
+// page's own, then Log in, For businesses and Menu. On phones and tablets
+// the search sits on a row of its own under the logo.
 export function SiteHeader() {
   return (
-    <header data-public-chrome className="sticky top-0 z-30 border-b border-line bg-canvas/95">
-      <div className="mx-auto flex min-h-17 w-full max-w-[1200px] items-center gap-2 px-4 max-[379px]:gap-1.5 sm:px-6 lg:min-h-20 lg:gap-4 lg:px-10">
-        <Logo />
-        <MainNav />
-        <div className="ml-auto flex items-center gap-2 max-[429px]:gap-1.5 lg:gap-3">
+    <header data-public-chrome className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center gap-x-2 px-4 sm:px-6 lg:min-h-20 lg:flex-nowrap lg:gap-x-6 lg:px-10">
+        <div className="flex min-h-17 items-center lg:min-h-0">
+          <Logo />
+        </div>
+        <HeaderSearch />
+        <div className="ml-auto flex items-center gap-2 max-[429px]:gap-1.5 lg:shrink-0">
           <AccountLink />
+          <ButtonLink href="/for-pros" variant="secondary" className="whitespace-nowrap max-2xl:hidden" data-testid="header-for-businesses">
+            For businesses
+          </ButtonLink>
           <SiteMenu />
         </div>
       </div>
