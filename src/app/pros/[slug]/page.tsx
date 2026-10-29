@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -51,8 +52,35 @@ export async function generateMetadata(props: PageProps<"/pros/[slug]">): Promis
   return { title: service ? `${business.name}, ${lowerFirst(service.pro)} in ${business.base}` : business.name };
 }
 
-export default async function ProPage(props: PageProps<"/pros/[slug]">) {
-  const { catalog, business, service } = await load((await props.params).slug);
+// The page frame is shared by every business, so it shows the moment a link
+// is pressed; the business itself (it depends on the address) fills in
+// behind the Suspense.
+export default function ProPage(props: PageProps<"/pros/[slug]">) {
+  return (
+    <PageContainer className="pb-16 pt-6 md:pb-24 md:pt-10">
+      <Suspense fallback={<ProSkeleton />}>
+        <Pro params={props.params} />
+      </Suspense>
+    </PageContainer>
+  );
+}
+
+function ProSkeleton() {
+  return (
+    <div className="space-y-6 pt-2" aria-hidden>
+      <div className="h-5 w-48 animate-pulse rounded-badge bg-sand" />
+      <div className="flex items-center gap-4">
+        <div className="size-16 shrink-0 animate-pulse rounded-full bg-sand max-sm:hidden" />
+        <div className="h-10 w-2/3 animate-pulse rounded-badge bg-sand" />
+      </div>
+      <div className="aspect-[16/7] animate-pulse rounded-card bg-sand" />
+      <div className="h-56 animate-pulse rounded-card bg-sand" />
+    </div>
+  );
+}
+
+async function Pro({ params }: Pick<PageProps<"/pros/[slug]">, "params">) {
+  const { catalog, business, service } = await load((await params).slug);
   if (!business || !service) notFound();
   const reviews = await publicReviews(business.id);
 
@@ -74,7 +102,7 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
   ].filter((f) => f !== null);
 
   return (
-    <PageContainer className="pb-16 pt-6 md:pb-24 md:pt-10">
+    <>
       <nav aria-label="Breadcrumb">
         <ol className="flex flex-wrap items-center gap-x-1 text-body-sm font-semibold text-ink-soft">
           <li>
@@ -279,7 +307,7 @@ export default async function ProPage(props: PageProps<"/pros/[slug]">) {
           <BookingCard business={business} service={service} firstName={firstName} />
         </aside>
       </div>
-    </PageContainer>
+    </>
   );
 }
 
