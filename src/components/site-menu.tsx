@@ -1,19 +1,18 @@
 "use client";
 
-import { Suspense, useEffect, useId, useRef, useState, type Ref } from "react";
+import { Suspense, useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, LogOut, Menu, X } from "lucide-react";
+import { ArrowRight, LogOut, Menu, X } from "lucide-react";
 import { logOut } from "@/app/auth/actions";
 import { useSignedIn } from "./account-link";
 import { menuNav } from "./site-links";
-import { Button, ButtonLink } from "./ui/button";
-import { SignupChoice } from "./ui/signup-choice";
+import { Button } from "./ui/button";
 
 // The header's "Menu" button and what it opens, like Fresha's: on phones a
-// sheet under the header, on wide screens a panel at the right. Big rows
-// (Home first), then the two ways to sign up and Log in (or My account and
-// Log out). Escape or "Close" shuts it and puts focus back on the button; the
+// sheet under the header, on wide screens a small panel under the button. A
+// short list: "For customers" with Log in or sign up (or My account) first,
+// then For businesses on its own, and Log out at the end once signed in. Escape or "Close" shuts it and puts focus back on the button; the
 // page behind can't be reached while it is open. Its contents are only
 // rendered while it is open, so its links and buttons (Log out) aren't in
 // the page the rest of the time.
@@ -111,49 +110,70 @@ function PhoneMenu() {
         id={sheetId}
         ref={sheetRef}
         hidden={!shown}
-        className="absolute inset-x-0 top-full h-[calc(100dvh-100%)] overflow-y-auto overscroll-contain border-t border-line bg-canvas lg:inset-x-auto lg:right-10 lg:top-[calc(100%-0.5rem)] lg:h-auto lg:max-h-[calc(100dvh-6rem)] lg:w-[26rem] lg:rounded-card lg:border lg:shadow-panel"
+        className="absolute inset-x-0 top-full h-[calc(100dvh-100%)] overflow-y-auto overscroll-contain border-t border-line bg-canvas lg:inset-x-auto lg:right-10 lg:top-[calc(100%-0.5rem)] lg:h-auto lg:max-h-[calc(100dvh-6rem)] lg:w-72 lg:rounded-card lg:border lg:shadow-panel"
       >
         {shown && (
-          <nav aria-label="Menu" className="mx-auto max-w-xl px-4 pb-12 pt-4 sm:px-6 lg:p-4">
-            <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-white shadow-card">
+          <nav aria-label="Menu" className="mx-auto max-w-xl px-4 pb-12 pt-4 sm:px-6 lg:px-2 lg:py-3">
+            <p className="px-3 pb-1 text-xl font-bold">For customers</p>
+            <ul>
+              <li>
+                <MenuLink href={signedIn ? "/dashboard" : "/login"} onClick={() => setOpen(false)} tone="accent">
+                  {signedIn ? "My account" : "Log in or sign up"}
+                </MenuLink>
+              </li>
               {menuNav.map((link) => (
                 <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    onClick={() => setOpen(false)}
-                    className="flex min-h-15 items-center justify-between gap-3 px-4 py-3 text-lg font-semibold text-ink hover:bg-brand-50 focus-visible:-outline-offset-3"
-                  >
+                  <MenuLink href={link.href} onClick={() => setOpen(false)}>
                     {link.label}
-                    <ChevronRight className="size-6 shrink-0 text-ink-soft" strokeWidth={2.25} aria-hidden />
-                  </Link>
+                  </MenuLink>
                 </li>
               ))}
             </ul>
-            {signedIn ? (
-              <div className="mt-6 grid gap-3">
-                <ButtonLink href="/dashboard" size="lg" block onClick={() => setOpen(false)}>
-                  My account
-                </ButtonLink>
+            <div className="mt-2 border-t border-line pt-2">
+              <MenuLink href="/for-pros" onClick={() => setOpen(false)} tone="strong">
+                For businesses
+                <ArrowRight className="size-5 shrink-0" aria-hidden />
+              </MenuLink>
+              {signedIn && (
                 <form action={logOut}>
-                  <Button type="submit" variant="secondary" size="lg" block iconStart={<LogOut aria-hidden />}>
+                  <Button type="submit" variant="tertiary" block iconStart={<LogOut aria-hidden />} className="mt-1 justify-start! px-3! no-underline! text-ink!">
                     Log out
                   </Button>
                 </form>
-              </div>
-            ) : (
-              <div className="mt-6">
-                <p className="mb-3 text-lg font-bold">New here? Sign up free</p>
-                <SignupChoice variant="menu" />
-                <p className="mb-3 mt-6 text-lg font-bold">Already have an account?</p>
-                <ButtonLink href="/login" variant="secondary" size="lg" block onClick={() => setOpen(false)}>
-                  Log in
-                </ButtonLink>
-              </div>
-            )}
-            <p className="mt-6 text-body-sm text-ink-soft">You don&apos;t need an account to book.</p>
+              )}
+            </div>
           </nav>
         )}
       </div>
     </>
+  );
+}
+
+// The account row stands out in the brand colour, For businesses in bold.
+const tones = {
+  accent: "font-bold text-brand-700",
+  strong: "font-bold text-ink",
+  plain: "font-medium text-ink-soft hover:text-ink",
+};
+
+function MenuLink({
+  href,
+  onClick,
+  tone = "plain",
+  children,
+}: {
+  href: string;
+  onClick: () => void;
+  tone?: keyof typeof tones;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onClick}
+      className={`flex min-h-12 items-center justify-between gap-3 rounded-input px-3 text-body hover:bg-brand-50 focus-visible:-outline-offset-3 ${tones[tone]}`}
+    >
+      {children}
+    </Link>
   );
 }

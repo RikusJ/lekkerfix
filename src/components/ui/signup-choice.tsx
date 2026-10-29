@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ChevronRight, House, Wrench } from "lucide-react";
-import { ButtonLink } from "./button";
 import { Notice } from "./notice";
 
 // The two ways to sign up. They look the same everywhere, on the website
@@ -80,7 +79,6 @@ function LogInLine() {
 //           phone it sheds its card and sits on the page.
 //   compact the two rows without the lines, side by side from 640px. For
 //           the log-in page, the end of a request, empty states.
-//   menu    two full-width buttons, for the phone menu.
 // The hrefs can carry a query, such as /signup/customer?job=<id>.
 export function SignupChoice({
   variant = "panel",
@@ -90,11 +88,11 @@ export function SignupChoice({
   headingId = "signup-choice-title",
   customerHref = signupPaths.customer.href,
   businessHref = signupPaths.business.href,
-  showLogin = variant !== "menu",
+  showLogin = true,
   showNote = variant === "panel",
   className = "",
 }: {
-  variant?: "panel" | "compact" | "menu";
+  variant?: "panel" | "compact";
   title?: string;
   kicker?: string | null;
   headingLevel?: 2 | 3;
@@ -105,19 +103,6 @@ export function SignupChoice({
   showNote?: boolean;
   className?: string;
 }) {
-  if (variant === "menu") {
-    return (
-      <div className={`grid gap-3 ${className}`}>
-        <ButtonLink href={customerHref} size="lg" block iconStart={<House aria-hidden />} data-testid="menu-signup-customer">
-          {signupPaths.customer.title}
-        </ButtonLink>
-        <ButtonLink href={businessHref} size="lg" block iconStart={<Wrench aria-hidden />} data-testid="menu-signup-business">
-          {signupPaths.business.title}
-        </ButtonLink>
-      </div>
-    );
-  }
-
   if (variant === "compact") {
     return (
       <div className={className}>
