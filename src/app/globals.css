@@ -330,13 +330,17 @@
 /* The business and admin areas draw their own slim header (DashboardShell),
    and log in and sign up pages a slim footer (AuthShell). PublicChrome in
    layout.tsx already leaves the public header out of the dashboards; this
-   also covers the moment before it knows the path. */
-body:has([data-dashboard]) [data-public-chrome] {
+   also covers the moment before it knows the path.
+   Pages someone has left stay in the document, hidden with an inline
+   display: none so Back can show them again at once, so only a frame that
+   is showing counts. Without that, Back from the business area to the home
+   page left the home page without its header. */
+body:has([data-dashboard]:not([style*="display: none"], [style*="display: none"] *)) [data-public-chrome] {
   display: none !important;
 }
-body:has([data-slim-footer]) [data-site-footer="full"] {
+body:has([data-slim-footer]:not([style*="display: none"], [style*="display: none"] *)) [data-site-footer="full"] {
   display: none;
 }
-body:has([data-slim-footer]) [data-site-footer="slim"] {
+body:has([data-slim-footer]:not([style*="display: none"], [style*="display: none"] *)) [data-site-footer="slim"] {
   display: block;
 }
