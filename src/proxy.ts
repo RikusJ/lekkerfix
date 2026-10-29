@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { supabaseEnv } from "@/lib/supabase/env";
 
 // The Android app's API (src/app/api/v1) can be called from any web page
@@ -33,7 +34,11 @@ export async function proxy(request: NextRequest) {
     callback.searchParams.set("code", code);
     return NextResponse.redirect(callback);
   }
-  const signedIn = request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+  const sessionCookies = request.cookies
+    .getAll()
+    .filter((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"))
+    .map((c) => c.name);
+  const signedIn = sessionCookies.length > 0;
   if (!env || !signedIn) return NextResponse.next({ request });
 
   let response = NextResponse.next({ request });
@@ -49,7 +54,16 @@ export async function proxy(request: NextRequest) {
     },
   });
   // Reading the claims refreshes an expired token through setAll above.
-  await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+  // A session cookie that no longer signs anyone in (it ran out, was signed
+  // out elsewhere, or belongs to another Supabase project) is deleted, so
+  // the header stops showing My account and Log out. The sign-in code
+  // verifier stays: it is only there while a sign-in is under way. Supabase
+  // being unreachable isn't a reason to sign anyone out.
+  const unreachable = error && (isAuthRetryableFetchError(error) || (error.status ?? 0) >= 500);
+  if (!data?.claims?.sub && !unreachable) {
+    for (const name of sessionCookies) if (!name.endsWith("-code-verifier")) response.cookies.delete(name);
+  }
   return response;
 }
 
