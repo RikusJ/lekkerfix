@@ -10,11 +10,11 @@ export const emergencyHref = requestHref({ urgency: "emergency" });
 
 export type SiteLink = { href: string; label: string };
 
-// The Menu's rows, in this order.
+// The Menu's rows for customers, in this order, under Log in or sign up
+// (or My account). For businesses sits apart at the bottom.
 export const menuNav: SiteLink[] = [
   { href: "/", label: "Home" },
   { href: "/pros", label: "Find a business" },
   { href: "/#how-it-works", label: "How it works" },
-  { href: "/for-pros", label: "For businesses" },
   { href: helpHref, label: "Help" },
 ];

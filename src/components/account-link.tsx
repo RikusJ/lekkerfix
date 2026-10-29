@@ -25,46 +25,33 @@ export function useSignedIn() {
   return useSyncExternalStore(noSubscribe, hasSession, () => false);
 }
 
-// The header's account button: "Log in", or "My account" once signed in.
-// Signing up is in the Menu and on the home page. They show the signed-out pair until the path is
-// known.
+// The header's "My account" button, once signed in. Signed out there is
+// nothing here: like Fresha, Log in and signing up are in the Menu (and on
+// the home page). Nothing shows until the path is known.
 export function AccountLink() {
   return (
-    <Suspense fallback={<Links signedIn={false} />}>
+    <Suspense fallback={null}>
       <CurrentAccountLink />
     </Suspense>
   );
 }
 
+// "My account", "Account" on phones, and below 380px a round button with the
+// person icon (its name is still "Account"; the menu repeats "My account" in
+// words). Phones get a little less padding so the logo, this and the Menu
+// button fit on one line inside the 16px gutters.
 function CurrentAccountLink() {
-  return <Links signedIn={useSignedIn()} />;
-}
-
-// Phones get a little less padding so the logo, this and the Menu button fit
-// on one line inside the 16px gutters.
-const fit = "whitespace-nowrap max-[429px]:px-3";
-
-function Links({ signedIn }: { signedIn: boolean }) {
-  if (signedIn) {
-    // "My account", "Account" on phones, and below 380px a round button with
-    // the person icon (its name is still "Account"; the menu sheet repeats
-    // "My account" in words).
-    return (
-      <ButtonLink
-        href="/dashboard"
-        variant="secondary"
-        className={`${fit} max-[379px]:w-12 max-[379px]:px-0`}
-        data-testid="header-account"
-      >
-        <CircleUserRound className="min-[380px]:hidden" aria-hidden />
-        <span className="max-[379px]:sr-only sm:hidden">Account</span>
-        <span className="hidden sm:inline">My account</span>
-      </ButtonLink>
-    );
-  }
+  if (!useSignedIn()) return null;
   return (
-    <ButtonLink href="/login" variant="tertiary" className={`${fit} no-underline! text-ink! max-[379px]:hidden`} data-testid="header-login">
-      Log in
+    <ButtonLink
+      href="/dashboard"
+      variant="secondary"
+      className="whitespace-nowrap max-[429px]:px-3 max-[379px]:w-12 max-[379px]:px-0"
+      data-testid="header-account"
+    >
+      <CircleUserRound className="min-[380px]:hidden" aria-hidden />
+      <span className="max-[379px]:sr-only sm:hidden">Account</span>
+      <span className="hidden sm:inline">My account</span>
     </ButtonLink>
   );
 }
