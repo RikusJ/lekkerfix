@@ -24,6 +24,7 @@ import {
   PanelTitle,
   JobStatusBadge,
 } from "../../ui";
+import { formatPhone } from "@/lib/phone";
 
 export const metadata: Metadata = { title: "Business · Admin" };
 
@@ -91,7 +92,7 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
               <Detail label="Phone">
                 {b.phone ? (
                   <a href={`tel:${b.phone.replace(/\s+/g, "")}`} className={linkClass}>
-                    {b.phone}
+                    {formatPhone(b.phone)}
                   </a>
                 ) : (
                   <Missing />

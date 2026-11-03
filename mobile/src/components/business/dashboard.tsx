@@ -309,9 +309,9 @@ function Checklist({ business, listings, photoCount }: { business: OwnBusiness; 
           accessibilityRole="progressbar"
           accessibilityLabel="Setup progress"
           accessibilityValue={{ min: 0, max: required.length, now: done }}
-          style={{ height: 10, borderRadius: radii.full, backgroundColor: colors.sand, overflow: "hidden" }}
+          style={{ height: 10, borderRadius: radii.badge, backgroundColor: colors.sand, overflow: "hidden" }}
         >
-          <View style={{ height: "100%", width: `${(done / required.length) * 100}%`, borderRadius: radii.full, backgroundColor: colors.brand600 }} />
+          <View style={{ height: "100%", width: `${(done / required.length) * 100}%`, backgroundColor: colors.brand600 }} />
         </View>
       </View>
       {steps.map((step) => (

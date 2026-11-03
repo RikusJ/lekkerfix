@@ -16,6 +16,7 @@ import { api, errorMessage } from "@/lib/api";
 import { colors } from "@/lib/theme";
 import { AcceptedActions } from "./accepted-actions";
 import { leadState } from "./lead-card";
+import { formatPhone } from "@shared/phone";
 
 // "082 123 4567" -> "27821234567" for a wa.me link; other formats get none.
 function whatsappNumber(phone: string) {
@@ -154,7 +155,7 @@ export function BookedPanel({
                 title: `LekkerFix: ${lead.title}`,
                 startsAt,
                 hours: appointment?.hours ?? null,
-                details: `${contact.name}, ${contact.phone}. Request #${lead.number}.`,
+                details: `${contact.name}, ${formatPhone(contact.phone)}. Request #${lead.number}.`,
                 location: address,
               }),
               "Add it to your calendar by hand.",
@@ -176,14 +177,14 @@ export function BookedPanel({
       <Row label="Phone">
         <View style={{ gap: 12 }}>
           <Text size="xl" weight="bold" tabular selectable>
-            {contact.phone}
+            {formatPhone(contact.phone)}
           </Text>
           <View style={{ flexDirection: large ? "column" : "row", gap: 8 }}>
             <Button
               size={done ? "md" : "lg"}
               variant={done ? "secondary" : "primary"}
               icon={Phone}
-              onPress={() => void open(`tel:${tel}`, `Call ${contact.phone} from your phone.`)}
+              onPress={() => void open(`tel:${tel}`, `Call ${formatPhone(contact.phone)} from your phone.`)}
               accessibilityLabel={`Call ${contact.name}`}
               fullWidth={large || !whatsapp}
               style={large || !whatsapp ? undefined : { flex: 1 }}

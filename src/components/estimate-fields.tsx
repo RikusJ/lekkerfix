@@ -30,7 +30,9 @@ export function EstimateFields({
   const options = [...extra, ...days];
 
   return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+    // Two across, with the time of day under them, so "Same as the first day"
+    // and "Morning (08:00 to 12:00)" are never cut short.
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
       <Field label="First day" error={errors.start}>
         <select name="start" defaultValue={values.start ?? ""} className="input" required>
           <option value="" disabled>
@@ -53,7 +55,7 @@ export function EstimateFields({
           ))}
         </select>
       </Field>
-      <Field label="Time of day" error={errors.part}>
+      <Field label="Time of day" error={errors.part} className="sm:col-span-2 sm:max-w-[calc(50%-0.75rem)]">
         <select name="part" defaultValue={values.part ?? ""} className="input" required>
           <option value="" disabled>
             Choose one

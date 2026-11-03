@@ -40,7 +40,7 @@ export async function SetupBusiness({ account }: { account: Account }) {
             {nextSteps.map((step, i) => (
               <li key={step} className="flex items-start gap-3">
                 <span
-                  className="grid size-8 shrink-0 place-items-center rounded-full bg-white font-bold tabular-nums text-brand-700"
+                  className="grid size-8 shrink-0 place-items-center rounded-input bg-white font-bold tabular-nums text-brand-700"
                   aria-hidden
                 >
                   {i + 1}

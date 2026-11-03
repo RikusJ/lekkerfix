@@ -1,4 +1,5 @@
-// How prices read on listings and cards.
+// How prices read on listings and cards. "from R 380" is lower case so it
+// reads the same in a price column and inside a sentence.
 import { formatMoney } from "./config";
 import type { Business, Listing, PriceType } from "./types";
 
@@ -16,7 +17,7 @@ export function isPriceType(value: unknown): value is PriceType {
 export function listingPrice(listing: Pick<Listing, "priceType" | "price">) {
   const { priceType, price } = listing;
   if (priceType === "quote" || price === null) return "Price agreed with you";
-  if (priceType === "from") return `From ${formatMoney(price)}`;
+  if (priceType === "from") return `from ${formatMoney(price)}`;
   if (priceType === "hourly") return `${formatMoney(price)} an hour`;
   return formatMoney(price);
 }

@@ -68,7 +68,7 @@ export function PhotoManager({ business, photos, maxWork }: { business: Info; ph
 
         <Panel>
           <h2 className="heading-3">Your logo</h2>
-          <p className="mt-1 text-ink-soft">Shown in a circle next to your name. A square picture works best.</p>
+          <p className="mt-1 text-ink-soft">Shown next to your name wherever customers see you. A square picture works best.</p>
           <div className="mt-4 flex flex-wrap items-center gap-4">
             <Avatar name={business.name} color={business.color} logo={photos.logo?.url} size="size-24 text-2xl" />
             <div className="flex flex-wrap gap-3">

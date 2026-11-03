@@ -12,7 +12,7 @@ import { SignupForm } from "./signup-form";
 
 export const metadata: Metadata = {
   title: "Sign up as a Contractor or Business",
-  description: `Join ${site.name} free and get requests from people nearby in ${site.city}.`,
+  description: `Join ${site.name} free and get requests from people nearby. Starting in ${site.launchAreas}.`,
 };
 
 export default async function BusinessSignupPage() {

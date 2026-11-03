@@ -9,7 +9,7 @@ import { getAccount } from "@/lib/server/auth";
 
 export const metadata: Metadata = {
   title: "Sign up",
-  description: `Create your free ${site.name} account: as a customer, to keep your requests and bookings in one place, or as a contractor or business, to get requests nearby.`,
+  description: `Create your free ${site.name} account: as a customer, to keep your requests in one place, or as a contractor or business, to get requests nearby.`,
 };
 
 // The choice between the two kinds of account. Each card is one link.
@@ -18,7 +18,7 @@ const cards = [
     kind: "customer",
     who: "I need help at home",
     title: "Customer",
-    gives: "Keep all your requests, messages and bookings in one place, on any device.",
+    gives: "Keep all your requests and messages in one place, on any device.",
     needs: "your name, mobile number and email.",
     fine: "Your number and address only go to the business you choose.",
     FineIcon: LockKeyhole,

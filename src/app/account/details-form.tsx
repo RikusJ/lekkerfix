@@ -53,7 +53,7 @@ export function DetailsForm({ details }: { details: CustomerPrefill }) {
         defaultValue={location}
         error={errors.locationLabel}
       />
-      <Field label="Street address" hint="Only the business you book sees it." optional error={errors.address}>
+      <Field label="Street address" hint="Only the business you choose sees it." optional error={errors.address}>
         <input
           name="address"
           autoComplete="street-address"

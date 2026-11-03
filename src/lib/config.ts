@@ -3,7 +3,10 @@
 export const site = {
   name: "LekkerFix",
   tagline: "Everything your home needs, from a burst pipe to a weekly clean",
+  // Where search and address suggestions work today.
   city: "Cape Town",
+  // Where LekkerFix is starting, for copy about the service as a whole.
+  launchAreas: "Windhoek and the Western Cape",
   locale: "en-ZA",
   currency: "ZAR",
   currencySymbol: "R",

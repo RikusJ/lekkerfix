@@ -59,6 +59,7 @@ import {
   saveToMyAccountAction,
   sendMessageAction,
 } from "./actions";
+import { formatPhone } from "@/lib/phone";
 
 // How often an open or booked request checks for news (a reply, a new time,
 // a message).
@@ -652,7 +653,7 @@ function Accepted({ job, service, business }: { job: CustomerJob; service?: Serv
         )}
         <p className="mt-2">
           {estimate ? "This is an estimate, not an appointment yet. " : ""}
-          {first} will contact you on <span className="whitespace-nowrap">{job.phone}</span> to agree the exact time. You
+          {first} will contact you on <span className="whitespace-nowrap">{formatPhone(job.phone)}</span> to agree the exact time. You
           can also call, WhatsApp or message them below.
         </p>
       </div>
@@ -706,7 +707,7 @@ function Booked({
           ) : (
             <>
               {business.name} is coming then. {first} has your number (
-              <span className="whitespace-nowrap">{job.phone}</span>) and address.
+              <span className="whitespace-nowrap">{formatPhone(job.phone)}</span>) and address.
             </>
           )}
         </p>
@@ -721,7 +722,7 @@ function Booked({
                 title: `${business.name}: ${job.title}`,
                 startsAt,
                 hours: appointment?.hours ?? null,
-                details: `${business.contactName}${business.phone ? `, ${business.phone}` : ""}. LekkerFix request #${job.number}.`,
+                details: `${business.contactName}${business.phone ? `, ${formatPhone(business.phone)}` : ""}. LekkerFix request #${job.number}.`,
                 location: [job.address, job.location.label].filter(Boolean).join(", "),
               })}
               target="_blank"
@@ -1109,7 +1110,7 @@ function ComplaintBox({
             <p className="whitespace-pre-line break-words">{complaint.note || "Our team has dealt with it."}</p>
           </Notice>
         ) : (
-          <p>We&apos;ll contact you within 2 working days on {job.phone}{job.email ? ` or ${job.email}` : ""}.</p>
+          <p>We&apos;ll contact you within 2 working days on {formatPhone(job.phone)}{job.email ? ` or ${job.email}` : ""}.</p>
         )}
       </section>
     );

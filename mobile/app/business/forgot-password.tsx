@@ -63,7 +63,7 @@ export default function ForgotPasswordScreen() {
             <View
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
-              style={{ width: 36, height: 36, borderRadius: radii.full, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center" }}
+              style={{ width: 36, height: 36, borderRadius: radii.input, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center" }}
             >
               <Text weight="bold" color="brand700" tabular>
                 {i + 1}

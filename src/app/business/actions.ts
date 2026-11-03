@@ -265,7 +265,7 @@ export async function askNewTime(_: FormState, form: FormData): Promise<FormStat
   const leadId = text(form, "leadId", 40);
   const { business } = await ownBusiness(isUuid(leadId) ? `/business/requests/${leadId}` : "/business/schedule");
   if (!business) return { error: NO_BUSINESS };
-  if (!isUuid(leadId)) return { error: "We can't find this booking." };
+  if (!isUuid(leadId)) return { error: "We can't find this request." };
   const { startsAt, note, errors } = readMoveInput(form);
   const values = typedValues(form);
   if (!startsAt) return { error: CHECK_FIELDS, fields: errors, values };
@@ -289,7 +289,7 @@ export async function cancelAppointment(_: FormState, form: FormData): Promise<F
   const leadId = text(form, "leadId", 40);
   const { business } = await ownBusiness(isUuid(leadId) ? `/business/requests/${leadId}` : "/business/schedule");
   if (!business) return { error: NO_BUSINESS };
-  if (!isUuid(leadId)) return { error: "We can't find this booking." };
+  if (!isUuid(leadId)) return { error: "We can't find this request." };
   const { reason, errors } = readCancelReason(form);
   const values = typedValues(form);
   if (Object.keys(errors).length) return { error: CHECK_FIELDS, fields: errors, values };

@@ -114,7 +114,7 @@ export function BusinessForm({
       </Section>
 
       <Section title="How customers reach you">
-        <Field label="Mobile number" hint="Only shown to customers who book you." error={errors.phone}>
+        <Field label="Mobile number" hint="Only shown to customers who send you a request." error={errors.phone}>
           <input
             name="phone"
             type="tel"
@@ -127,7 +127,7 @@ export function BusinessForm({
             className="input sm:max-w-sm"
           />
         </Field>
-        <Field label="Email for customers" optional hint="Only shown to customers who book you." error={errors.email}>
+        <Field label="Email for customers" optional hint="Only shown to customers who send you a request." error={errors.email}>
           <input
             name="email"
             type="email"

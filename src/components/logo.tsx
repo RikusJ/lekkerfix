@@ -2,15 +2,16 @@ import Link from "next/link";
 import { Wrench } from "lucide-react";
 import { site } from "@/lib/config";
 
-// The square with a wrench and the name: green on white, brass on the
-// slate header (light). compact keeps only the square on phones (the name
-// is still read out). The mark itself is redrawn later in the rollout.
+// The mark (a brass wrench on a slate square, the same as the app icon and
+// favicon) and the name. On the slate header (light) the square turns brass
+// and the wrench slate. compact keeps only the square on phones (the name is
+// still read out).
 export function Logo({ light = false, compact = false }: { light?: boolean; compact?: boolean }) {
   return (
     <Link href="/" className="flex min-h-12 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-input max-[379px]:gap-2">
       <span
         className={`grid size-9 place-items-center rounded-input max-[379px]:size-8 lg:size-10 ${
-          light ? "bg-apricot text-cocoa" : "bg-brand-600 text-white"
+          light ? "bg-apricot text-cocoa" : "bg-cocoa text-apricot"
         }`}
         aria-hidden
       >

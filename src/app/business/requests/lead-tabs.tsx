@@ -7,7 +7,8 @@ export type LeadTab = { id: string; label: string; count: number; intro?: string
 
 // Tabs over lists the server already rendered, so switching is instant. The
 // chosen tab goes in the address (?tab=booked) so a reload keeps it. Each tab
-// shows its count above its name, four across even on a small phone; the
+// shows its count above its name, two across on a phone and four on wider
+// screens, so no name is cut short; the
 // chosen one has the kit's selected look plus a thick bar along its foot.
 export function LeadTabs({ tabs, initial }: { tabs: LeadTab[]; initial: string }) {
   const [active, setActive] = useState(tabs.some((t) => t.id === initial) ? initial : tabs[0].id);
@@ -43,7 +44,7 @@ export function LeadTabs({ tabs, initial }: { tabs: LeadTab[]; initial: string }
 
   return (
     <div>
-      <div role="tablist" aria-label="Requests" className="grid max-w-2xl grid-cols-4 gap-2">
+      <div role="tablist" aria-label="Requests" className="grid max-w-2xl grid-cols-2 gap-2 sm:grid-cols-4">
         {tabs.map((tab, i) => {
           const selected = tab.id === active;
           return (

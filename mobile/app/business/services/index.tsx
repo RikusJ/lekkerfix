@@ -99,7 +99,7 @@ function Services({ business }: { business: OwnBusiness }) {
     >
       <Stack.Screen options={{ title }} />
       <Text color="inkSoft">
-        Your price list. Customers see these on your page and can book them. Switch one off to hide it for a while.
+        Your price list. Customers see these on your page and can request them. Switch one off to hide it for a while.
       </Text>
 
       {flash ? <Notice tone={flash.tone}>{flash.text}</Notice> : null}
@@ -264,7 +264,7 @@ function FirstService({ service }: { service?: Service }) {
         <View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={{ width: 56, height: 56, borderRadius: radii.full, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center" }}
+          style={{ width: 56, height: 56, borderRadius: radii.card, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center" }}
         >
           <Tag size={28} color={colors.brand700} />
         </View>

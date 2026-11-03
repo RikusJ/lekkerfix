@@ -57,7 +57,7 @@ export default async function EditServicePage({ params }: Props) {
               label="Delete this service"
               icon={<Trash2 aria-hidden />}
               question={`Delete "${listing.name}"?`}
-              detail="Customers won't be able to book it any more. This can't be undone."
+              detail="Customers won't be able to request it any more. This can't be undone."
               confirmLabel="Yes, delete it"
               cancelLabel="Keep it"
             />

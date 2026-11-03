@@ -5,7 +5,7 @@ import { DashboardHeading, Panel } from "@/components/dashboard-shell";
 import { EmptyState } from "@/components/ui";
 import { complaintReasonLabel } from "@/lib/complaints";
 import { formatDateTime } from "@/lib/jobs";
-import { telHref } from "@/lib/phone";
+import { formatPhone, telHref } from "@/lib/phone";
 import { requireAdmin } from "@/lib/server/auth";
 import { adminComplaints, type AdminComplaint } from "@/lib/server/complaints";
 import { ComplaintStatusBadge, Detail, linkClass } from "../ui";
@@ -104,7 +104,7 @@ function ComplaintCard({ complaint: c }: { complaint: AdminComplaint }) {
             )}
             {c.business?.phone && (
               <a href={telHref(c.business.phone)} className={`${linkClass} mt-0.5 flex items-center gap-1.5`}>
-                <Phone className="size-4" aria-hidden /> {c.business.phone}
+                <Phone className="size-4" aria-hidden /> {formatPhone(c.business.phone)}
               </a>
             )}
           </Detail>

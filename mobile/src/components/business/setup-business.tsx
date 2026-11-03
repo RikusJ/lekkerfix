@@ -87,7 +87,7 @@ export function SetupBusiness({ account, onCancel }: { account: Account; onCance
             <View
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
-              style={{ width: 32, height: 32, borderRadius: radii.full, backgroundColor: colors.white, alignItems: "center", justifyContent: "center" }}
+              style={{ width: 32, height: 32, borderRadius: radii.input, backgroundColor: colors.white, alignItems: "center", justifyContent: "center" }}
             >
               <Text weight="bold" color="brand700">
                 {i + 1}

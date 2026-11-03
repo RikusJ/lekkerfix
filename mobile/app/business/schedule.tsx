@@ -16,6 +16,7 @@ import { api } from "@/lib/api";
 import { useCatalog } from "@/lib/catalog";
 import { businessHref } from "@/lib/routes";
 import { colors } from "@/lib/theme";
+import { formatPhone } from "@shared/phone";
 
 const title = "Schedule";
 
@@ -168,7 +169,7 @@ function Item({ lead, showDay = false }: { lead: Lead; showDay?: boolean }) {
         </Badge>
       ) : null}
       <View style={{ gap: 4 }}>
-        {contact ? <IconLine icon={UserRound}>{`${contact.name}, ${contact.phone}`}</IconLine> : null}
+        {contact ? <IconLine icon={UserRound}>{`${contact.name}, ${formatPhone(contact.phone)}`}</IconLine> : null}
         <IconLine icon={MapPin}>{address}</IconLine>
       </View>
       <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12, gap: 8 }}>
@@ -189,7 +190,7 @@ function Item({ lead, showDay = false }: { lead: Lead; showDay?: boolean }) {
             <Button
               variant="secondary"
               icon={Phone}
-              onPress={() => void open(`tel:${contact.phone.replace(/[^\d+]/g, "")}`, `Call ${contact.phone}.`)}
+              onPress={() => void open(`tel:${contact.phone.replace(/[^\d+]/g, "")}`, `Call ${formatPhone(contact.phone)}.`)}
               accessibilityLabel={`Call ${contact.name}`}
               fullWidth={large}
               style={large ? undefined : { flex: 1 }}

@@ -179,7 +179,7 @@ function ListingRow({
           fields={{ id: listing.id }}
           label={<>Delete{which}</>}
           question={`Delete "${listing.name}"?`}
-          detail="Customers won't be able to book it any more. This can't be undone."
+          detail="Customers won't be able to request it any more. This can't be undone."
           confirmLabel="Yes, delete it"
           cancelLabel="Keep it"
         />

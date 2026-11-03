@@ -12,7 +12,7 @@ import { CustomerSignupForm } from "./customer-signup-form";
 
 export const metadata: Metadata = {
   title: "Sign up as a Customer",
-  description: `A free ${site.name} account keeps your requests, messages and bookings in one place, on any device.`,
+  description: `A free ${site.name} account keeps your requests and messages in one place, on any device.`,
 };
 
 // /signup/customer?job=<id> comes from a request's page: the request is
@@ -23,7 +23,7 @@ export default function CustomerSignupPage(props: PageProps<"/signup/customer">)
   return (
     <AuthShell
       title="Sign up as a Customer"
-      subtitle="Keep all your requests, messages and bookings in one place, on any device."
+      subtitle="Keep all your requests and messages in one place, on any device."
       footer={
         <div className="grid gap-1 text-center text-ink-soft">
           <p className="flex flex-wrap items-center justify-center gap-x-1">

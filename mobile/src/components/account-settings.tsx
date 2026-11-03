@@ -100,7 +100,7 @@ function LoggedInAs({ account }: { account: Account }) {
         <View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={{ width: 52, height: 52, borderRadius: radii.full, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center" }}
+          style={{ width: 52, height: 52, borderRadius: radii.card, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center" }}
         >
           <CircleUserRound size={28} color={colors.brand700} />
         </View>
@@ -234,7 +234,7 @@ function MyDetails({ account }: { account: Account }) {
       <TextField
         label="Street address"
         optional
-        hint="Only the business you book sees it."
+        hint="Only the business you choose sees it."
         value={address}
         onChangeText={(v) => {
           setAddress(v);
@@ -283,7 +283,7 @@ function DeleteAccount({ account }: { account: Account }) {
       await signOutOnPurpose(deleteAccount, {
         tone: "success",
         text: customer
-          ? "Your account is deleted. Your requests that weren't booked yet are cancelled."
+          ? "Your account is deleted. Your requests that weren't accepted yet are cancelled."
           : "Your account is deleted. Thanks for being part of LekkerFix.",
       });
       showBusinessTab();
@@ -314,7 +314,7 @@ function DeleteAccount({ account }: { account: Account }) {
       </View>
       {customer ? (
         <Notice tone="warning" testID="delete-requests-note">
-          Your requests that aren't booked yet are cancelled, so businesses stop seeing them. Booked and finished requests stay,
+          Your requests that aren't accepted yet are cancelled, so businesses stop seeing them. Accepted and finished requests stay,
           without your account, and still open with their links.
         </Notice>
       ) : null}

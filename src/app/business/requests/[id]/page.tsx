@@ -24,6 +24,7 @@ import { ConfirmAction } from "../../ui";
 import { AcceptedActions } from "./accepted-actions";
 import { BookingActions } from "./booking-actions";
 import { AcceptPanel, LeadConversation } from "./accept-panel";
+import { formatPhone } from "@/lib/phone";
 
 export const metadata: Metadata = { title: "Request" };
 
@@ -129,7 +130,7 @@ export default async function RequestPage({ params }: Props) {
               initial={acceptDefaults(lead)}
               priceNote={
                 lead.listing
-                  ? `${capitalise(customer)} chose "${lead.listing.name}" at ${listingPrice(lead.listing)}. If the job needs a different price, agree it with ${customer} before you start.`
+                  ? `${capitalise(customer)} chose "${lead.listing.name}" (${listingPrice(lead.listing)}). If the job needs a different price, agree it with ${customer} before you start.`
                   : `There's no set price for this. Agree the price with ${customer} before you start, by phone or a message here.`
               }
             />
@@ -187,7 +188,7 @@ function Contact({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["con
       </div>
       <dl className="mt-5 divide-y divide-line border-y border-line">
         <ContactRow label="Name">{contact.name}</ContactRow>
-        <ContactRow label="Mobile number">{contact.phone}</ContactRow>
+        <ContactRow label="Mobile number">{formatPhone(contact.phone)}</ContactRow>
         <ContactRow label="Address">{[contact.address, lead.location.label].filter(Boolean).join(", ")}</ContactRow>
         {contact.accessNotes && (
           <ContactRow label="Getting in">
@@ -279,7 +280,7 @@ function Booked({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["cont
       <dl className="mt-6 divide-y divide-line border-y border-line">
         {startsAt && <ContactRow label="When">{appointmentText(startsAt, appointment?.hours)}</ContactRow>}
         <ContactRow label="Name">{contact.name}</ContactRow>
-        <ContactRow label="Mobile number">{contact.phone}</ContactRow>
+        <ContactRow label="Mobile number">{formatPhone(contact.phone)}</ContactRow>
         <ContactRow label="Address">{address}</ContactRow>
         {contact.accessNotes && (
           <ContactRow label="Getting in">
@@ -378,7 +379,7 @@ function CalendarLinks({ lead, address, customer }: { lead: Lead; address: strin
     title: `LekkerFix: ${lead.title}`,
     startsAt,
     hours: lead.appointment?.hours ?? null,
-    details: `${customer}, ${lead.contact?.phone ?? ""}. Request #${lead.number}.`,
+    details: `${customer}, ${lead.contact ? formatPhone(lead.contact.phone) : ""}. Request #${lead.number}.`,
     location: address,
   });
   return (
@@ -446,7 +447,7 @@ function Detail({
     // The icon sits inside the <dt>, so the list stays a valid <dl>.
     <div className="relative min-w-0 pl-13">
       <dt className="text-ink-soft">
-        <span className="absolute top-0 left-0 grid size-10 place-items-center rounded-full bg-sand" aria-hidden>
+        <span className="absolute top-0 left-0 grid size-10 place-items-center rounded-card bg-sand" aria-hidden>
           <Icon className="size-5" />
         </span>
         {label}

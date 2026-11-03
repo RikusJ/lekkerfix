@@ -80,7 +80,7 @@ export function SignupForm({ services }: { services: Service[] }) {
         <Field label="Your name" error={errors.contactName}>
           <input name="contactName" required autoComplete="name" defaultValue={values.contactName} className="input" />
         </Field>
-        <Field label="Mobile number" hint="Only shown to customers who book you." error={errors.phone}>
+        <Field label="Mobile number" hint="Only shown to customers who send you a request." error={errors.phone}>
           <input
             name="phone"
             type="tel"

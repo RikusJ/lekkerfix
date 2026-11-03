@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { ArrowUpRight, Ban, Circle, CircleCheck, Hourglass, Inbox, PartyPopper } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, Ban, ChevronRight, Circle, CircleCheck, Hourglass, Inbox, PartyPopper } from "lucide-react";
 import { DashboardHeading } from "@/components/dashboard-shell";
-import { Badge, ButtonLink, Card, CardLink, EmptyState, Notice } from "@/components/ui";
+import { Badge, ButtonLink, Card, EmptyState, Notice } from "@/components/ui";
 import { site } from "@/lib/config";
 import { getService } from "@/lib/data";
 import { requireBusinessAccount } from "@/lib/server/auth";
@@ -65,7 +66,7 @@ export default async function BusinessOverviewPage({ searchParams }: Props) {
             <h2 id="counts-heading" className="heading-3">
               Your requests
             </h2>
-            <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <ul className="mt-4 grid overflow-hidden rounded-card border border-line bg-white md:grid-cols-2">
               <Count
                 href="/business/requests"
                 value={leads.open.length}
@@ -268,7 +269,7 @@ function Checklist({ business, listings, photoCount }: { business: OwnBusiness; 
       </div>
       <p className="mt-1 text-ink-soft">Customers are more likely to choose a business that tells them more.</p>
       <div
-        className="mt-3 h-3 overflow-hidden rounded-full bg-sand"
+        className="mt-3 h-3 overflow-hidden rounded-badge bg-sand"
         role="progressbar"
         aria-label="Setup progress"
         aria-valuemin={0}
@@ -276,27 +277,33 @@ function Checklist({ business, listings, photoCount }: { business: OwnBusiness; 
         aria-valuenow={done}
         aria-valuetext={`${done} of ${required.length} done`}
       >
-        <div className="h-full rounded-full bg-leaf" style={{ width: `${(done / required.length) * 100}%` }} />
+        <div className="h-full bg-leaf" style={{ width: `${(done / required.length) * 100}%` }} />
       </div>
-      <ul className="mt-4 grid grid-cols-1 gap-3">
+      <ul className="mt-4 divide-y divide-line overflow-hidden rounded-card border border-line bg-white">
         {steps.map((step) => (
           <li key={step.label} className="min-w-0">
-            <CardLink href={step.href} padding="sm">
-              {step.done ? (
-                <Badge tone="leaf" icon={<CircleCheck aria-hidden />}>
-                  Done
-                </Badge>
-              ) : (
-                <Badge tone="sand" icon={<Circle aria-hidden />}>
-                  To do
-                </Badge>
-              )}
-              <span className="mt-2 block font-bold">
-                {step.label}
-                {step.optional && <span className="font-medium text-ink-soft"> (if it applies)</span>}
+            <Link
+              href={step.href}
+              className="group flex items-center gap-4 px-4 py-4 hover:bg-chalk focus-visible:outline-offset-[-3px] sm:px-5"
+            >
+              <span className="min-w-0 flex-1">
+                {step.done ? (
+                  <Badge tone="leaf" icon={<CircleCheck aria-hidden />}>
+                    Done
+                  </Badge>
+                ) : (
+                  <Badge tone="sand" icon={<Circle aria-hidden />}>
+                    To do
+                  </Badge>
+                )}
+                <span className="mt-2 block font-bold group-hover:underline">
+                  {step.label}
+                  {step.optional && <span className="font-medium text-ink-soft"> (if it applies)</span>}
+                </span>
+                <span className="mt-0.5 block text-ink-soft">{step.detail}</span>
               </span>
-              <span className="mt-0.5 block text-ink-soft">{step.detail}</span>
-            </CardLink>
+              <ChevronRight className="size-6 shrink-0 text-ink-soft" aria-hidden />
+            </Link>
           </li>
         ))}
       </ul>
@@ -304,20 +311,24 @@ function Checklist({ business, listings, photoCount }: { business: OwnBusiness; 
   );
 }
 
+// One line of the counts: the number in a fixed column so they line up,
+// what it is, and where it goes. Two columns on wider screens.
 function Count({ href, value, label, detail }: { href: string; value: number; label: string; detail: string }) {
   return (
-    <li className="min-w-0">
-      <CardLink href={href} padding="sm" className="h-full">
-        <span className="flex items-center gap-4">
-          <span className="price grid h-12 min-w-12 shrink-0 place-items-center rounded-full bg-brand-100 px-2 text-2xl font-extrabold text-brand-700">
-            {value}
-          </span>
-          <span className="min-w-0">
-            <span className="block font-bold">{label}</span>
-            <span className="block text-ink-soft">{detail}</span>
-          </span>
+    <li className="min-w-0 border-t border-line first:border-t-0 md:odd:border-r md:[&:nth-child(2)]:border-t-0">
+      <Link
+        href={href}
+        className="group flex min-h-20 items-center gap-4 px-4 py-3 hover:bg-chalk focus-visible:outline-offset-[-3px] sm:px-5"
+      >
+        <span className={`price w-12 shrink-0 text-right text-[2rem] font-extrabold leading-none ${value ? "text-ink" : "text-ink-soft"}`}>
+          {value}
         </span>
-      </CardLink>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold group-hover:underline">{label}</span>
+          <span className="block text-ink-soft">{detail}</span>
+        </span>
+        <ChevronRight className="size-6 shrink-0 text-ink-soft" aria-hidden />
+      </Link>
     </li>
   );
 }

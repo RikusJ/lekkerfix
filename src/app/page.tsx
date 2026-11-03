@@ -47,7 +47,7 @@ const checks = [
   { icon: IdCard, title: "Approved by a person", text: `Each business is looked at by the ${site.name} team before it appears.` },
   { icon: BadgeCheck, title: "Licences and insurance", text: "Trade registrations and liability cover are confirmed wherever the work needs them." },
   { icon: UserCheck, title: "Checks you can see", text: "Every profile shows which checks we've confirmed, and nothing we haven't." },
-  { icon: Lock, title: "Your details stay private", text: "Your number and address only go to the business you book." },
+  { icon: Lock, title: "Your details stay private", text: "Your number and address only go to the business you choose." },
 ];
 
 // Suburbs to browse by, in the launch area.
@@ -166,7 +166,7 @@ export default async function Home() {
               Join {site.name}
             </h2>
             <p className="mt-3 text-lg text-ink-soft">
-              Customers: keep your bookings and details in one place. Businesses: plumbers, electricians, cleaners, domestic
+              Customers: keep your requests and details in one place. Businesses: plumbers, electricians, cleaners, domestic
               workers, gardeners and more, list your services and get booked by people nearby. Free to join, and we check
               every business before it goes live.
             </p>

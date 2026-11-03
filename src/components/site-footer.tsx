@@ -15,7 +15,7 @@ export function SiteFooter() {
             <div className="col-span-2 lg:col-span-1">
               <Logo />
               <p className="mt-3 max-w-[22em] text-body-sm">
-                Checked local help for every home service in {site.city}. Questions? Email{" "}
+                Checked local help for every home service, starting in {site.launchAreas}. Questions? Email{" "}
                 <a href={helpHref} className="inline-flex min-h-11 items-center font-bold text-ink underline underline-offset-4">
                   {site.supportEmail}
                 </a>

@@ -122,7 +122,7 @@ function EditService({ id, example, business }: { id: string; example: string; b
     if (!listing) return;
     const sure = await confirm({
       title: `Delete “${listing.name}”?`,
-      message: "Customers won't be able to book it any more. This can't be undone.",
+      message: "Customers won't be able to request it any more. This can't be undone.",
       confirmText: "Yes, delete it",
       cancelText: "Keep it",
       destructive: true,
