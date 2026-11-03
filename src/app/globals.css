@@ -61,6 +61,7 @@
   --color-danger: #b3261e;
   --color-danger-tint: #fbe9e7;
   --color-danger-ink: #7a1a14;
+  --color-alarm-on-dark: #f4a9a3; /* emergency on slate (7.7:1) */
   /* Waiting on someone: amber words on a pale amber ("Waiting for business",
      "Waiting for your answer"). 6.7:1. */
   --color-wait: #6e4e00;

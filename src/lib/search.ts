@@ -2,6 +2,7 @@
 // common problems, businesses' own listings and businesses. Typos are
 // forgiven.
 import { bestSimilarity, normalize, similarity } from "./fuzzy";
+import { formatMoney } from "./config";
 import { businessOf, getService } from "./data";
 import type { Business, Catalog, Listing, Service } from "./types";
 
@@ -240,6 +241,24 @@ export function popularServices(catalog: Catalog, limit = POPULAR_SERVICES.lengt
   const popular = POPULAR_SERVICES.map((slug) => getService(catalog, slug)).filter((s): s is Service => Boolean(s));
   const rest = catalog.services.filter((s) => !popular.includes(s));
   return [...popular, ...rest].slice(0, limit);
+}
+
+// The lowest price businesses list for each popular service, for the home
+// page's price list: "from R 380", "R 650" (one fixed price) or "R 280 an
+// hour". Services nobody lists a price for are left out.
+export function typicalPrices(catalog: Catalog, limit = 8): { service: Service; text: string }[] {
+  const rows: { service: Service; text: string }[] = [];
+  for (const service of popularServices(catalog)) {
+    const priced = catalog.listings.filter((l) => l.service === service.slug && l.priceType !== "quote" && l.price !== null);
+    if (!priced.length) continue;
+    const lowest = priced.reduce((a, b) => ((a.price ?? 0) <= (b.price ?? 0) ? a : b));
+    const amount = formatMoney(lowest.price ?? 0);
+    const text =
+      lowest.priceType === "hourly" ? `${amount} an hour` : priced.length > 1 || lowest.priceType === "from" ? `from ${amount}` : amount;
+    rows.push({ service, text });
+    if (rows.length === limit) break;
+  }
+  return rows;
 }
 
 // For a query nothing matches: the services nearest to it, or (close:

@@ -49,10 +49,10 @@ export function ProCard({
   const service = getService(catalog, forService && offers(business, forService) ? forService : business.service);
 
   return (
-    <Link href={href} className="group block min-w-0 rounded-[20px] focus-visible:outline-offset-4" data-testid="pro-card">
+    <Link href={href} className="group block min-w-0 rounded-card focus-visible:outline-offset-4" data-testid="pro-card">
       <PhotoCarousel business={business}>
         {business.emergency && (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-badge font-bold text-alarm shadow-card">
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-badge bg-white px-2.5 py-1 text-badge font-bold text-alarm">
             <Siren className="size-4" aria-hidden /> Emergency
           </span>
         )}

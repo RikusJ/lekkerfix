@@ -325,22 +325,22 @@ export function Accepted({ job, service, business, onJob }: { job: CustomerJob; 
   const estimate = job.estimate ? estimateText(job.estimate) : null;
   return (
     <View style={{ gap: 16 }} testID="job-accepted">
-      <Card tone="leaf" style={{ gap: 12, padding: 20 }}>
+      <Card tone="info" style={{ gap: 12, padding: 20 }}>
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ paddingTop: 2 }}>
-            <CalendarRange size={28} color={colors.success} />
+            <CalendarRange size={28} color={colors.info} />
           </View>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text size="xl" weight="bold" color="successInk" accessibilityRole="header">
+            <Text size="xl" weight="bold" color="ink" accessibilityRole="header">
               {`${business.name} accepted your request`}
             </Text>
             {estimate ? (
-              <Text color="successInk">
-                Estimated: <Text weight="bold" color="successInk">{estimate}</Text>
+              <Text color="ink">
+                Estimated: <Text weight="bold" color="ink">{estimate}</Text>
               </Text>
             ) : null}
-            {job.estimate?.updatedAt ? <Text color="successInk">{`Updated ${formatDateTime(job.estimate.updatedAt)}`}</Text> : null}
-            <Text color="successInk">
+            {job.estimate?.updatedAt ? <Text color="ink">{`Updated ${formatDateTime(job.estimate.updatedAt)}`}</Text> : null}
+            <Text color="ink">
               {`${estimate ? "This is an estimate, not an appointment yet. " : ""}${first} will contact you on ${job.phone} to agree the exact time. You can also call, WhatsApp or message them below.`}
             </Text>
           </View>

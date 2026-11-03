@@ -1,21 +1,21 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowRight, Briefcase, CalendarCheck, ChevronRight, Languages, MapPin, Navigation, Route, Siren, Store } from "lucide-react";
 import { getBusiness, getService, listingsOf, type Business, type Service } from "@/lib/data";
 import { formatDate } from "@/lib/jobs";
-import { site } from "@/lib/config";
+import { formatMoney, site } from "@/lib/config";
 import type { Review } from "@/lib/types";
 import { placesWithin } from "@/lib/places";
-import { businessPrice, listingPrice } from "@/lib/prices";
+import { listingPrice } from "@/lib/prices";
 import { getCatalog } from "@/lib/server/catalog";
 import { publicReviews } from "@/lib/server/reviews";
 import { directionsHref, fullAddress, prosHref, requestHref } from "@/lib/urls";
 import { Avatar } from "@/components/avatar";
 import { RatingLine, Stars } from "@/components/rating";
 import { ServiceIcon } from "@/components/service-icon";
-import { VerifiedBadges } from "@/components/verified-badges";
+import { CheckLedger } from "@/components/verified-badges";
 import { Badge, Card, EmergencyLink, PageContainer, buttonClass } from "@/components/ui";
 import { BookLink } from "./book-link";
 
@@ -70,7 +70,7 @@ function ProSkeleton() {
     <div className="space-y-6 pt-2" aria-hidden>
       <div className="h-5 w-48 animate-pulse rounded-badge bg-sand" />
       <div className="flex items-center gap-4">
-        <div className="size-16 shrink-0 animate-pulse rounded-full bg-sand max-sm:hidden" />
+        <div className="size-16 shrink-0 animate-pulse rounded-card bg-sand max-sm:hidden" />
         <div className="h-10 w-2/3 animate-pulse rounded-badge bg-sand" />
       </div>
       <div className="aspect-[16/7] animate-pulse rounded-card bg-sand" />
@@ -90,7 +90,6 @@ async function Pro({ params }: Pick<PageProps<"/pros/[slug]">, "params">) {
   const nearby = lat !== null && lng !== null ? placesWithin({ lat, lng }, business.radiusKm).filter((p) => p.name !== business.base) : [];
   const areas = nearby.slice(0, MAX_AREAS);
   const more = nearby.slice(MAX_AREAS);
-  const price = businessPrice(business);
   const firstName = business.contactName.split(" ")[0];
   const facts = [
     business.yearsExperience
@@ -148,14 +147,11 @@ async function Pro({ params }: Pick<PageProps<"/pros/[slug]">, "params">) {
             <span aria-hidden>·</span>
             <span>{offered.map((s) => s.pro).join(", ")}</span>
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <VerifiedBadges business={business} />
-            {business.emergency && (
-              <Badge tone="alarm" icon={<Siren aria-hidden />}>
-                Emergency call-outs
-              </Badge>
-            )}
-          </div>
+          {business.emergency && (
+            <Badge tone="alarm" icon={<Siren aria-hidden />}>
+              Emergency call-outs
+            </Badge>
+          )}
         </div>
       </header>
 
@@ -164,6 +160,19 @@ async function Pro({ params }: Pick<PageProps<"/pros/[slug]">, "params">) {
       <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
         <div className="min-w-0 space-y-12">
           {/* Fresha's tabs: they stay under the header on wide screens. */}
+          <section aria-labelledby="checks-title">
+            <h2 id="checks-title" className="heading-3">
+              What {site.name} checked
+            </h2>
+            <CheckLedger business={business} className="mt-3" />
+            {!business.checks.id && !business.checks.licence && !business.checks.insurance && !business.checks.background && (
+              <p className="mt-2 text-ink-soft">
+                The {site.name} team approved {business.name} before it could take requests. No licence, insurance or background
+                check is confirmed yet.
+              </p>
+            )}
+          </section>
+
           <nav aria-label="On this page" className="z-10 border-b border-line bg-white lg:sticky lg:top-20">
             <ul className="flex gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {[
@@ -190,7 +199,9 @@ async function Pro({ params }: Pick<PageProps<"/pros/[slug]">, "params">) {
             <h2 id="prices-title" className="heading-3">
               Services
             </h2>
-            <p className="mt-1 text-ink-soft">Choose a service and book. {firstName} confirms the time with you.</p>
+            <p className="mt-1 max-w-[36em] text-ink-soft">
+              Choose a service and send a request. {firstName} accepts with an estimated day, then agrees the exact time with you.
+            </p>
             {offered.map((s) => {
               const own = listings.filter((l) => l.service === s.slug);
               return (
@@ -201,29 +212,31 @@ async function Pro({ params }: Pick<PageProps<"/pros/[slug]">, "params">) {
                       {s.name}
                     </h3>
                   )}
-                  <ul className="divide-y divide-line overflow-hidden rounded-[20px] border border-line bg-white">
+                  <ul className="border-t-2 border-ink">
                     {own.map((l) => (
-                      <li key={l.id} className="flex items-center gap-4 p-4 sm:p-5" data-testid="profile-service">
-                        <div className="min-w-0 flex-1">
-                          <p className="text-lg font-bold leading-snug">{l.name}</p>
-                          {l.duration && <p className="text-body-sm text-ink-soft">{l.duration}</p>}
-                          {l.description && <p className="mt-1 max-w-[34em] text-body-sm text-ink-soft">{l.description}</p>}
-                          <p className="price mt-1 font-extrabold">{listingPrice(l)}</p>
-                        </div>
-                        <BookLink booking={{ service: l.service, listing: l.id, pro: business.slug }} variant="secondary" className="shrink-0">
-                          Book<span className="sr-only">: {l.name}</span>
-                        </BookLink>
-                      </li>
+                      <PriceRow
+                        key={l.id}
+                        name={l.name}
+                        price={listingPrice(l)}
+                        detail={l.description}
+                        time={l.duration}
+                        action={
+                          <BookLink booking={{ service: l.service, listing: l.id, pro: business.slug }} variant="secondary">
+                            Request<span className="sr-only">: {l.name}</span>
+                          </BookLink>
+                        }
+                      />
                     ))}
-                    <li className="flex items-center gap-4 bg-sand/60 p-4 sm:p-5">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-lg font-bold leading-snug">{own.length ? "Something else" : `${s.name}: tell them what you need`}</p>
-                        <p className="text-body-sm text-ink-soft">Describe the job, and agree the price with {firstName}.</p>
-                      </div>
-                      <BookLink booking={{ service: s.slug, pro: business.slug }} variant="secondary" className="shrink-0">
-                        Book<span className="sr-only">: something else in {s.name}</span>
-                      </BookLink>
-                    </li>
+                    <PriceRow
+                      name={own.length ? "Something else" : `${s.name}: tell them what you need`}
+                      price="Price agreed with you"
+                      detail={`Describe the job, and agree the price with ${firstName}.`}
+                      action={
+                        <BookLink booking={{ service: s.slug, pro: business.slug }} variant="secondary">
+                          Describe it<span className="sr-only">: something else in {s.name}</span>
+                        </BookLink>
+                      }
+                    />
                   </ul>
                 </div>
               );
@@ -255,7 +268,7 @@ async function Pro({ params }: Pick<PageProps<"/pros/[slug]">, "params">) {
                 Address
               </h2>
               <Card padding="lg" className="mt-3 flex flex-wrap items-center gap-4">
-                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
+                <span className="grid size-12 shrink-0 place-items-center rounded-card bg-brand-50 text-brand-700">
                   <Store className="size-6" aria-hidden />
                 </span>
                 <div className="min-w-[12rem] flex-1">
@@ -316,18 +329,15 @@ async function Pro({ params }: Pick<PageProps<"/pros/[slug]">, "params">) {
           </section>
 
           {/* Keeps the main action in reach while scrolling on a phone. */}
-          <div className="sticky bottom-0 z-20 -mx-4 flex items-center justify-between gap-3 border-t border-line bg-white/95 px-4 py-3 shadow-panel sm:-mx-6 sm:px-6 lg:hidden">
+          <div className="focus-on-dark sticky bottom-0 z-20 -mx-4 flex items-center justify-between gap-3 bg-cocoa px-4 py-3 text-on-dark sm:-mx-6 sm:px-6 lg:hidden">
             <div className="min-w-0">
-              <p className="font-bold leading-tight">
+              <p className="price font-bold leading-tight">{fromText(business)}</p>
+              <p className="text-badge text-on-dark-soft">
                 {listings.length} {listings.length === 1 ? "service" : "services"} listed
-              </p>
-              <p className="price text-badge text-ink-soft">
-                {price.amount}
-                {price.note && ` ${price.note}`}
               </p>
             </div>
             <BookLink booking={{ service: service.slug, pro: business.slug }} className="shrink-0" data-testid="profile-cta-bar">
-              Book now
+              Request
             </BookLink>
           </div>
         </div>
@@ -352,12 +362,12 @@ function Gallery({ business }: { business: Business }) {
   return (
     <section aria-label={`Photos from ${business.name}`} className="mt-6">
       {/* eslint-disable @next/next/no-img-element -- photos come from /photos/<id>, already sized */}
-      <div className={`grid gap-2 overflow-hidden rounded-[20px] sm:h-[22rem] lg:h-[26rem] ${side.length ? "sm:grid-cols-[3fr_2fr]" : ""}`}>
+      <div className={`grid gap-1 overflow-hidden rounded-card sm:h-[22rem] lg:h-[26rem] ${side.length ? "sm:grid-cols-[3fr_2fr]" : ""}`}>
         <a href={first} target="_blank" rel="noreferrer" className="block min-h-0">
           <img src={first} alt={`Photo 1 from ${business.name}`} className="aspect-[16/9] w-full object-cover sm:aspect-auto sm:h-full" />
         </a>
         {side.length > 0 && (
-          <ul className={`grid min-h-0 gap-2 max-sm:grid-cols-2 ${side.length > 1 ? "sm:grid-rows-2" : ""}`}>
+          <ul className={`grid min-h-0 gap-1 max-sm:grid-cols-2 ${side.length > 1 ? "sm:grid-rows-2" : ""}`}>
             {side.map((src, i) => (
               <li key={src} className="min-h-0">
                 <a href={src} target="_blank" rel="noreferrer" className="block h-full">
@@ -378,7 +388,7 @@ function Gallery({ business }: { business: Business }) {
             {more.map((src, i) => (
               <li key={src}>
                 <a href={src} target="_blank" rel="noreferrer" className="block">
-                  <img src={src} alt={`Photo ${i + 4} from ${business.name}`} className="aspect-square w-full rounded-input object-cover" loading="lazy" />
+                  <img src={src} alt={`Photo ${i + 4} from ${business.name}`} className="aspect-square w-full rounded-badge object-cover" loading="lazy" />
                 </a>
               </li>
             ))}
@@ -422,14 +432,59 @@ function Reviews({ business, reviews }: { business: Business; reviews: Review[] 
   );
 }
 
-function BookingCard({ business, service, firstName }: { business: Business; service: Service; firstName: string }) {
-  const price = businessPrice(business);
+// "From R 380", "R 280 an hour" or "Price agreed with you".
+function fromText(business: Business) {
+  const from = business.priceFrom;
+  if (!from) return "Price agreed with you";
+  return from.type === "hourly" ? `${formatMoney(from.amount)} an hour` : `From ${formatMoney(from.amount)}`;
+}
+
+// A line of the price list: the name, a dotted leader and the price, the
+// details under it and the Request button beside them.
+function PriceRow({
+  name,
+  price,
+  detail,
+  time,
+  action,
+}: {
+  name: string;
+  price: string;
+  detail?: string;
+  time?: string;
+  action: ReactNode;
+}) {
   return (
-    <Card panel padding="lg" className="shadow-panel!">
-      <p className="text-2xl font-extrabold leading-tight [overflow-wrap:anywhere]">{business.name}</p>
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 border-b border-line py-4" data-testid="profile-service">
+      <p className="flex min-w-0 items-baseline gap-2 text-lg font-bold leading-snug">
+        <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
+        <span className="min-w-5 flex-1 translate-y-[-0.3em] border-b-2 border-dotted border-control" aria-hidden />
+      </p>
+      <p className="price text-right text-lg font-extrabold leading-snug">{price}</p>
+      <div className="max-w-[34em] text-body-sm text-ink-soft">
+        {detail && <p>{detail}</p>}
+        {time && <p>Time: {time}</p>}
+      </div>
+      <div className="self-end justify-self-end">{action}</div>
+    </li>
+  );
+}
+
+function BookingCard({ business, service, firstName }: { business: Business; service: Service; firstName: string }) {
+  const from = business.priceFrom;
+  return (
+    <section aria-labelledby="request-card-title" className="rounded-card border border-line border-t-[6px] border-t-brand-600 bg-white p-6">
+      <h2 id="request-card-title" className="heading-3 [overflow-wrap:anywhere]">
+        Send {firstName} a request
+      </h2>
       <RatingLine rating={business.rating} className="mt-1" />
-      <p className="price mt-4 text-xl font-extrabold leading-tight">{price.amount}</p>
-      {price.note && <p className="text-ink-soft">{price.note}</p>}
+      <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-line pt-4">
+        <span className="text-ink-soft">{from ? "Prices from" : "Price"}</span>
+        <span className="price text-right text-2xl font-extrabold leading-tight">
+          {from ? formatMoney(from.amount) : "Agreed with you"}
+          {from?.type === "hourly" && <span className="block text-base font-medium text-ink-soft">an hour</span>}
+        </span>
+      </div>
       <BookLink
         booking={{ service: service.slug, pro: business.slug }}
         size="lg"
@@ -438,7 +493,7 @@ function BookingCard({ business, service, firstName }: { business: Business; ser
         className="mt-5"
         data-testid="profile-cta"
       >
-        Book now
+        Choose a service
       </BookLink>
       {business.emergency && (
         <EmergencyLink href={requestHref({ service: service.slug, pro: business.slug, urgency: "emergency" })} className="-ml-3 mt-3">
@@ -446,9 +501,9 @@ function BookingCard({ business, service, firstName }: { business: Business; ser
         </EmergencyLink>
       )}
       <p className="mt-4 text-body-sm text-ink-soft">
-        Booking is free. You choose the day, {firstName} confirms the time, and you pay {firstName} directly once the
-        work is done.
+        Requesting is free. {firstName} accepts with an estimated day, then agrees the exact time with you by phone or message. You
+        pay {firstName} directly once the work is done.
       </p>
-    </Card>
+    </section>
   );
 }

@@ -752,7 +752,7 @@ function ServiceRow({
   );
 }
 
-// Today and the next two weeks as round day buttons, scrolling sideways.
+// Today and the next two weeks as day tiles, scrolling sideways.
 function DayStrip({ id, days, value, onChange }: { id: string; days: string[]; value: string; onChange: (day: string) => void }) {
   return (
     <div id={id} tabIndex={-1} role="radiogroup" aria-labelledby="request-day-label" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2 outline-none">
@@ -767,17 +767,13 @@ function DayStrip({ id, days, value, onChange }: { id: string; days: string[]; v
             aria-checked={on}
             aria-label={formatDay(day)}
             onClick={() => onChange(day)}
-            className="flex w-16 shrink-0 flex-col items-center gap-1 text-body-sm font-semibold text-ink-soft"
+            className={`flex w-[4.5rem] shrink-0 flex-col items-center rounded-input border-2 py-2 leading-tight transition ${
+              on ? "border-brand-600 bg-brand-600 text-white" : "border-control bg-white text-ink hover:border-ink hover:bg-brand-50"
+            }`}
             data-testid={`request-day-${i}`}
           >
-            <span>{i === 0 ? "Today" : weekday}</span>
-            <span
-              className={`grid size-14 place-items-center rounded-full border-2 text-xl font-bold transition ${
-                on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-ink hover:border-ink"
-              }`}
-            >
-              {date}
-            </span>
+            <span className="text-body-sm font-semibold">{i === 0 ? "Today" : weekday}</span>
+            <span className="text-2xl font-extrabold tabular-nums">{date}</span>
             <span className="text-badge">{month}</span>
           </button>
         );
@@ -812,7 +808,7 @@ function Progress({ step }: { step: number }) {
       </p>
       <div className="mt-2.5 grid grid-cols-3 gap-1.5" aria-hidden>
         {steps.map((s, i) => (
-          <span key={s} className={`h-2 rounded-full ${i <= step ? "bg-brand-600" : "bg-line"}`} />
+          <span key={s} className={`h-2 rounded-badge ${i <= step ? "bg-brand-600" : "bg-line"}`} />
         ))}
       </div>
     </div>

@@ -784,8 +784,8 @@ function Booking({ business, init }: { business: Business; init: { draft: Draft;
                           right: 4,
                           width: 40,
                           height: 40,
-                          borderRadius: radii.full,
-                          backgroundColor: pressed ? colors.ink : "rgba(43, 32, 25, 0.78)",
+                          borderRadius: radii.input,
+                          backgroundColor: pressed ? colors.ink : "rgba(31, 42, 48, 0.78)",
                           alignItems: "center",
                           justifyContent: "center",
                         })}
@@ -1014,21 +1014,21 @@ function ServiceRow({
         style={{
           paddingHorizontal: 14,
           paddingVertical: 8,
-          borderRadius: radii.full,
+          borderRadius: radii.input,
           borderWidth: 1.5,
           borderColor: selected ? colors.brand600 : colors.lineStrong,
           backgroundColor: selected ? colors.brand600 : colors.white,
         }}
       >
         <Text weight="bold" style={{ color: selected ? colors.white : colors.ink }}>
-          {selected ? "Chosen" : "Book"}
+          {selected ? "Chosen" : "Choose"}
         </Text>
       </View>
     </Pressable>
   );
 }
 
-// The next days as round buttons in a row to swipe, like Fresha's.
+// The next days as square day tiles in a row to swipe.
 function DayStrip({ days, value, onChange }: { days: string[]; value: string; onChange: (day: string) => void }) {
   return (
     <ScrollView
@@ -1058,7 +1058,7 @@ function DayStrip({ days, value, onChange }: { days: string[]; value: string; on
                   style={{
                     width: 60,
                     height: 60,
-                    borderRadius: radii.full,
+                    borderRadius: radii.input,
                     alignItems: "center",
                     justifyContent: "center",
                     borderWidth: selected ? 0 : 1.5,
@@ -1117,7 +1117,7 @@ function Progress({ step }: { step: number }) {
       </Text>
       <View style={{ flexDirection: "row", gap: 6 }}>
         {steps.map((s, i) => (
-          <View key={s} style={{ flex: 1, height: 6, borderRadius: radii.full, backgroundColor: i <= step ? colors.brand600 : colors.line }} />
+          <View key={s} style={{ flex: 1, height: 6, borderRadius: radii.badge, backgroundColor: i <= step ? colors.brand600 : colors.line }} />
         ))}
       </View>
     </View>

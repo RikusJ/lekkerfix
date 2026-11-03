@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, MapPinOff, SearchX, Siren, SlidersHorizontal, Users } from "lucide-react";
 import { useCatalog } from "@/components/catalog-provider";
-import { ProCard } from "@/components/pro-card";
+import { ProRow, ProRowHeader } from "@/components/pro-row";
 import { ServiceIcon, ServiceIconDisc } from "@/components/service-icon";
 import { ButtonLink, CardLink, Chip, ChipLink, EmptyState, Notice, chipClass } from "@/components/ui";
 import {
@@ -198,7 +198,7 @@ export function ProSearch() {
       ) : (
         <>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <h2 className={`min-w-0 font-semibold text-ink-soft ${n > 0 ? "" : "sr-only"}`} aria-live="polite">
+            <h2 className={`heading-3 min-w-0 ${n > 0 ? "" : "sr-only"}`} aria-live="polite">
               {n > 0 && (
                 <>
                   {heading}
@@ -224,16 +224,20 @@ export function ProSearch() {
           )}
 
           {n > 0 ? (
-            <div className="mt-6 grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
-              {rows.map((r) => (
-                <ProCard
-                  key={r.business.slug}
-                  business={r.business}
-                  km={r.km}
-                  service={inView[0]?.slug}
-                  href={proHref(r.business.slug, { location, when, day })}
-                />
-              ))}
+            <div className="mt-6">
+              <ProRowHeader distance={rows.some((r) => r.km !== undefined)} />
+              <ul>
+                {rows.map((r) => (
+                  <li key={r.business.slug}>
+                    <ProRow
+                      business={r.business}
+                      km={r.km}
+                      service={inView[0]?.slug}
+                      href={proHref(r.business.slug, { location, when, day })}
+                    />
+                  </li>
+                ))}
+              </ul>
             </div>
           ) : (
             <EmptyState

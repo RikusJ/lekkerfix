@@ -1,17 +1,17 @@
-// The home screen, like Fresha's: a big title over one search (what, where
-// and when), then who you are (the sign-up choice, or a slim bar once
-// logged in), the newest businesses to swipe through, popular services
-// (every service a tap away), a few services to book at a set price, how
-// it works and the checks every business passes. Only real LekkerFix data:
-// sections with nothing in them are left out.
+// The home screen (Workbench, like the website's): the slate hero with one
+// search (what, where and when), then who you are (the sign-up choice, or a
+// slim bar once logged in), the newest businesses to swipe through, popular
+// services (every service a tap away), typical prices, how it works and the
+// checks every business passes. Only real LekkerFix data: sections with
+// nothing in them are left out.
 import { useEffect, useState, type ReactNode } from "react";
-import { ScrollView, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
-import { CircleCheck, Search } from "lucide-react-native";
+import { BadgeCheck, ChevronRight, IdCard, Lock, Search, UserCheck, type LucideIcon } from "lucide-react-native";
 import { site } from "@shared/config";
-import { businessesFor, businessOf, getService, groups, servicesInGroup } from "@shared/data";
-import { listingPrice } from "@shared/prices";
-import type { Catalog, Listing, LocationValue, Service } from "@shared/types";
+import { businessesFor, groups, servicesInGroup } from "@shared/data";
+import { typicalPrices } from "@shared/search";
+import type { Catalog, LocationValue, Service } from "@shared/types";
 import { AccountChoice } from "@/components/customer/account-choice";
 import { ProCard } from "@/components/customer/pro-card";
 import { locationToSend } from "@/components/customer/search-bar";
@@ -24,18 +24,18 @@ import {
   LocationField,
   Notice,
   Screen,
-  ServiceDisc,
   ServiceSearchField,
   Text,
+  focusOutline,
+  useFocusRing,
   useLargeText,
   type ServiceSearchValue,
 } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useCatalog, useCatalogState } from "@/lib/catalog";
 import { businessHref, findHref, param, proHref, requestHref, whenOptions, type When } from "@/lib/routes";
-import { colors, gutter, radii } from "@/lib/theme";
+import { colors, gutter, radii, touchTarget } from "@/lib/theme";
 
-const BOOKABLE_ROWS = 4;
 const NEW_BUSINESSES = 6;
 
 // One-time messages for links like "/?notice=account-deleted".
@@ -49,25 +49,13 @@ const steps = [
   { title: "Agree a time", text: "Choose the day and time of day that suits you. They accept with an estimate, agree the exact time with you, and you pay them directly." },
 ];
 
-const checks = [
-  "Approved by a person before it appears",
-  "Licences and insurance confirmed where needed",
-  "Your number only goes to the business you choose",
+// The same four lines as the website's "Help for your home" list.
+const checks: { icon: LucideIcon; title: string; text: string }[] = [
+  { icon: IdCard, title: "Approved by a person", text: `Each business is looked at by the ${site.name} team before it appears.` },
+  { icon: BadgeCheck, title: "Licences and insurance", text: "Confirmed wherever the work needs them." },
+  { icon: UserCheck, title: "Checks you can see", text: "Every profile shows which checks we've confirmed, and nothing we haven't." },
+  { icon: Lock, title: "Your details stay private", text: "Your number and address only go to the business you choose." },
 ];
-
-// Listings people can book at a set price, one per business so a single
-// business doesn't fill the section.
-function bookableListings(catalog: Catalog) {
-  const seen = new Set<string>();
-  return catalog.listings
-    .filter((l) => l.priceType !== "quote")
-    .filter((l) => {
-      if (seen.has(l.businessId)) return false;
-      seen.add(l.businessId);
-      return true;
-    })
-    .slice(0, BOOKABLE_ROWS);
-}
 
 export default function HomeScreen() {
   const catalog = useCatalog();
@@ -89,7 +77,7 @@ export default function HomeScreen() {
     navigation.setParams({ notice: undefined } as never);
   }, [noticeKey, navigation]);
 
-  const bookable = bookableListings(catalog);
+  const prices = typicalPrices(catalog, 6);
   const listed = catalog.businesses.length;
 
   return (
@@ -108,27 +96,17 @@ export default function HomeScreen() {
 
           <PopularServices catalog={catalog} />
 
-          {bookable.length > 0 ? (
-            <View style={{ gap: 12 }}>
-              <View style={{ gap: 4 }}>
-                <Heading>Book at a set price</Heading>
-                <Text color="inkSoft">The price is set. Pick a time and the business confirms.</Text>
-              </View>
-              {bookable.map((listing) => (
-                <BookableRow key={listing.id} catalog={catalog} listing={listing} />
-              ))}
-            </View>
-          ) : null}
+          {prices.length > 1 ? <TypicalPrices rows={prices} /> : null}
 
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: 4 }}>
             <Heading>How it works</Heading>
-            {steps.map((s, i) => (
-              <Card key={s.title} tone="sand">
-                <View style={{ flexDirection: "row", gap: 14 }}>
+            <View style={{ borderTopWidth: 2, borderTopColor: colors.ink }}>
+              {steps.map((s, i) => (
+                <View key={s.title} style={{ flexDirection: "row", gap: 14, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line }}>
                   <View
                     accessibilityElementsHidden
                     importantForAccessibility="no-hide-descendants"
-                    style={{ width: 40, height: 40, borderRadius: radii.full, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" }}
+                    style={{ width: 40, height: 40, borderRadius: radii.input, backgroundColor: colors.cocoa, alignItems: "center", justifyContent: "center" }}
                   >
                     <Text size="lg" weight="bold" style={{ color: colors.white }}>
                       {i + 1}
@@ -141,25 +119,31 @@ export default function HomeScreen() {
                     <Text color="inkSoft">{s.text}</Text>
                   </View>
                 </View>
-              </Card>
-            ))}
+              ))}
+            </View>
           </View>
 
-          <Card tone="leaf" style={{ gap: 10 }} testID="home-checks">
-            <Text size="lg" weight="bold" color="successInk" accessibilityRole="header">
-              Every business is checked by our team
-            </Text>
-            {checks.map((line) => (
-              <View key={line} style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
-                <View style={{ paddingTop: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <CircleCheck size={22} color={colors.success} />
+          <View style={{ gap: 12 }} testID="home-checks">
+            <Heading>Every business is checked by our team</Heading>
+            <View style={{ borderWidth: 1, borderColor: colors.line, borderRadius: radii.card, backgroundColor: colors.white }}>
+              {checks.map(({ icon: Icon, title, text }, i) => (
+                <View
+                  key={title}
+                  style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 16, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}
+                >
+                  <View style={{ paddingTop: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                    <Icon size={24} color={colors.brass} strokeWidth={2.25} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Text size="lg" weight="bold">
+                      {title}
+                    </Text>
+                    <Text color="inkSoft">{text}</Text>
+                  </View>
                 </View>
-                <Text color="successInk" style={{ flex: 1 }}>
-                  {line}
-                </Text>
-              </View>
-            ))}
-          </Card>
+              ))}
+            </View>
+          </View>
 
           {!session ? <Notice tone="sand">Requests you send are saved on this phone. Sign up to see them on any device.</Notice> : null}
 
@@ -170,8 +154,8 @@ export default function HomeScreen() {
   );
 }
 
-// The top of the page edge to edge: a soft peach wash behind the title and
-// the search, like Fresha's.
+// The top of the page edge to edge on slate, like the website's hero, with
+// the white search card on it.
 function Hero({ children }: { children: ReactNode }) {
   return (
     <View
@@ -179,28 +163,84 @@ function Hero({ children }: { children: ReactNode }) {
         marginHorizontal: -gutter,
         marginTop: -gutter,
         paddingHorizontal: gutter,
-        paddingTop: 28,
+        paddingTop: 24,
         paddingBottom: 28,
         gap: 20,
-        backgroundColor: colors.brand50,
-        borderBottomLeftRadius: radii.panel,
-        borderBottomRightRadius: radii.panel,
+        backgroundColor: colors.cocoa,
       }}
     >
-      <View style={{ gap: 8 }}>
-        <Text size="4xl" weight="bold" tracking="tight" align="center" accessibilityRole="header">
-          Book trusted home services
+      <View style={{ gap: 10 }}>
+        <Text size="4xl" weight="bold" tracking="tight" color="onDark" accessibilityRole="header">
+          Checked local help for your home, with prices up front
         </Text>
-        <Text color="inkSoft" align="center">
-          {`Plumbers, electricians, cleaners, gardeners and more in ${site.city}, every one checked by our team.`}
+        <Text color="onDarkSoft">
+          {`Compare plumbers, electricians, cleaners, gardeners and more in ${site.city} by price, photos of their work and what we checked.`}
         </Text>
       </View>
       {children}
-      <Text align="center">
-        <Text weight="bold">Booking is free.</Text>
-        <Text color="inkSoft"> You pay the business directly.</Text>
+      <Text color="onDarkSoft">
+        <Text weight="bold" color="onDark">
+          Asking is free.
+        </Text>
+        {" You pay the business directly."}
       </Text>
     </View>
+  );
+}
+
+// The lowest prices businesses list for popular jobs, like a trade price
+// list. Each line opens the businesses for that service.
+function TypicalPrices({ rows }: { rows: { service: Service; text: string }[] }) {
+  return (
+    <View style={{ gap: 4 }} testID="home-prices">
+      <Heading>{`Typical prices on ${site.name}`}</Heading>
+      <View style={{ borderTopWidth: 2, borderTopColor: colors.ink }}>
+        {rows.map((row) => (
+          <PriceLine key={row.service.slug} {...row} />
+        ))}
+      </View>
+      <Text color="inkSoft" style={{ marginTop: 6 }}>
+        You agree the final price with the business you choose.
+      </Text>
+    </View>
+  );
+}
+
+function PriceLine({ service, text }: { service: Service; text: string }) {
+  const { focused, focusProps } = useFocusRing();
+  return (
+    <Pressable
+      onPress={() => router.push(findHref({ service: service.slug }))}
+      {...focusProps}
+      accessibilityRole="link"
+      accessibilityLabel={`${service.name}, ${text}`}
+      accessibilityHint="Shows the businesses for it"
+      android_ripple={{ color: colors.pressed }}
+      testID={`price-${service.slug}`}
+      style={({ pressed }) => [
+        {
+          minHeight: touchTarget + 8,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+          paddingVertical: 12,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.line,
+          backgroundColor: pressed ? colors.sand : undefined,
+        },
+        focusOutline(focused),
+      ]}
+    >
+      <Text size="lg" weight="semibold" style={{ flex: 1, minWidth: 0 }}>
+        {service.name}
+      </Text>
+      <Text size="lg" weight="bold" tabular>
+        {text}
+      </Text>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <ChevronRight size={20} color={colors.inkSoft} strokeWidth={2.5} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -345,41 +385,11 @@ function PopularServices({ catalog }: { catalog: Catalog }) {
   );
 }
 
-function BookableRow({ catalog, listing }: { catalog: Catalog; listing: Listing }) {
-  const service = getService(catalog, listing.service);
-  const business = businessOf(catalog, listing);
-  if (!service || !business) return null;
-  const price = listingPrice(listing);
-  return (
-    <Card
-      onPress={() => router.push(requestHref({ service: service.slug, listing: listing.id, pro: business.slug }))}
-      accessibilityLabel={`Book ${listing.name} with ${business.name}, ${price}`}
-      testID={`book-${listing.id}`}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <ServiceDisc icon={service.icon} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text size="lg" weight="bold">
-            {listing.name}
-          </Text>
-          <Text color="inkSoft">
-            {business.name}
-            {listing.duration ? ` · ${listing.duration}` : ""}
-          </Text>
-          <Text weight="bold" tabular style={{ marginTop: 2 }}>
-            {price}
-          </Text>
-        </View>
-      </View>
-    </Card>
-  );
-}
-
 // The invitation to businesses, last on the page.
 function BusinessBand() {
   return (
     <View
-      style={{ backgroundColor: colors.sand, borderRadius: radii.panel, padding: 20, gap: 12 }}
+      style={{ backgroundColor: colors.sand, borderRadius: radii.card, padding: 20, gap: 12 }}
       testID="home-business-band"
     >
       <Text size="2xl" weight="bold" tracking="tight" accessibilityRole="header">
