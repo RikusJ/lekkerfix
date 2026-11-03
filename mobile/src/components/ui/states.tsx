@@ -7,7 +7,7 @@ import { Button } from "./button";
 import { Text } from "./text";
 
 // Nothing to show yet, with what to do about it: a white panel with a
-// peach disc, a title, a line or two and usually a Button.
+// pale green tile, a title, a line or two and usually a Button.
 export function EmptyState({
   icon: Icon = Inbox,
   title,
@@ -34,7 +34,7 @@ export function EmptyState({
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={{ width: 64, height: 64, borderRadius: radii.full, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center", marginBottom: 4 }}
+        style={{ width: 64, height: 64, borderRadius: radii.card, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center", marginBottom: 4 }}
       >
         <Icon size={30} color={colors.brand700} />
       </View>
@@ -103,7 +103,7 @@ export function ErrorView({
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={{ width: 64, height: 64, borderRadius: radii.full, backgroundColor: colors.dangerTint, alignItems: "center", justifyContent: "center", marginBottom: 4 }}
+        style={{ width: 64, height: 64, borderRadius: radii.card, backgroundColor: colors.dangerTint, alignItems: "center", justifyContent: "center", marginBottom: 4 }}
       >
         {offline ? <WifiOff size={30} color={colors.danger} /> : <CircleAlert size={30} color={colors.danger} />}
       </View>

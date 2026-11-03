@@ -25,15 +25,15 @@ const PILL = { width: 64, height: 34 };
 // never touch (the tab's own padding is given back with negative margins).
 const labelWidth = (screenWidth: number) => screenWidth / 4 - 2;
 
-// The current tab gets a peach pill behind an ember-deep icon (and a bold
-// label), so it never relies on colour alone.
+// The current tab gets a pale green box behind a deep green icon (and a
+// bold label), so it never relies on colour alone.
 function tabIcon(Icon: LucideIcon) {
   function TabIcon({ focused }: { color: ColorValue; focused: boolean }) {
     return (
       <View
         style={{
           ...PILL,
-          borderRadius: radii.full,
+          borderRadius: radii.input,
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: focused ? colors.brand100 : colors.transparent,
@@ -120,10 +120,11 @@ export default function TabsLayout() {
     <ReportLines.Provider value={report}>
       <Tabs
         screenOptions={{
-          headerStyle: { backgroundColor: colors.canvas },
-          headerTintColor: colors.ink,
-          headerTitleStyle: { ...typeScale.xl, fontFamily: fonts.bold, color: colors.ink },
-          headerShadowVisible: true,
+          // The slate header, the same as the stack's in app/_layout.tsx.
+          headerStyle: { backgroundColor: colors.cocoa },
+          headerTintColor: colors.onDark,
+          headerTitleStyle: { ...typeScale.xl, fontFamily: fonts.bold, color: colors.onDark },
+          headerShadowVisible: false,
           tabBarLabelPosition: "below-icon",
           tabBarLabel: TabLabel,
           tabBarIconStyle: PILL,
@@ -150,7 +151,7 @@ export default function TabsLayout() {
             height: barHeight + insets.bottom,
             paddingTop: 5,
             paddingBottom: 5 + insets.bottom,
-            shadowColor: "#4a2c14",
+            shadowColor: colors.cocoa,
             shadowOpacity: 0.06,
             shadowRadius: 16,
             shadowOffset: { width: 0, height: -4 },
@@ -164,14 +165,14 @@ export default function TabsLayout() {
           name="index"
           options={{
             title: "Home",
-            headerTitle: () => <Logo />,
+            headerTitle: () => <Logo light />,
             headerTitleAlign: "left",
             // Like Fresha's header: Log in at the top right until you are.
             headerRight: session
               ? undefined
               : () => (
                   <View style={{ marginRight: 12 }}>
-                    <Button variant="secondary" size="sm" onPress={() => router.push(customerHref.login)} testID="header-login">
+                    <Button variant="outlineLight" size="sm" onPress={() => router.push(customerHref.login)} testID="header-login">
                       Log in
                     </Button>
                   </View>

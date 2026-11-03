@@ -38,14 +38,14 @@ const navigationTheme: Theme = {
   },
 };
 
-// Shared look for every screen's header: white with a line under it, a bold
-// 20sp title and "Back" in words. A screen sets its own title with
+// Shared look for every screen's header (Workbench): a slate bar with a
+// white bold 20sp title and "Back" in words, like the website's header. A screen sets its own title with
 // <Stack.Screen options={{ title }} />.
 const headerOptions = {
-  headerStyle: { backgroundColor: colors.canvas },
-  headerTintColor: colors.ink,
-  headerTitleStyle: { fontSize: typeScale.xl.fontSize, fontFamily: fonts.bold, color: colors.ink },
-  headerShadowVisible: true,
+  headerStyle: { backgroundColor: colors.cocoa },
+  headerTintColor: colors.onDark,
+  headerTitleStyle: { fontSize: typeScale.xl.fontSize, fontFamily: fonts.bold, color: colors.onDark },
+  headerShadowVisible: false,
   headerBackButtonDisplayMode: "minimal" as const,
   headerLeft: ({ canGoBack }: { canGoBack?: boolean }) => (canGoBack ? <HeaderBack onPress={() => router.back()} /> : null),
   contentStyle: { backgroundColor: colors.canvas },
@@ -77,7 +77,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <AuthProvider>
         <CatalogProvider>
           <ThemeProvider value={navigationTheme}>

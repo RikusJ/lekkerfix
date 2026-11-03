@@ -207,7 +207,7 @@ export default function ForProsPage() {
               { icon: UserCheck, label: "Background checked" },
             ].map(({ icon: Icon, label }) => (
               <li key={label} className="flex flex-col items-start gap-3 rounded-[22px] border border-line bg-white p-5 shadow-card">
-                <Badge tone="leaf" icon={<Icon aria-hidden />}>
+                <Badge tone="seal" icon={<Icon aria-hidden />}>
                   {label}
                 </Badge>
               </li>

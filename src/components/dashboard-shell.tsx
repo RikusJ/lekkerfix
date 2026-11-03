@@ -33,13 +33,13 @@ export function DashboardShell({
       className={`min-h-[70vh] ${dashboard ? "text-body-sm" : ""}`}
     >
       {dashboard && (
-        <header className="sticky top-0 z-30 border-b border-line bg-white">
+        <header className="sticky top-0 z-30 bg-cocoa text-on-dark focus-on-dark">
           <a href="#content" className="skip-link">
             Skip to content
           </a>
           <div className="mx-auto flex min-h-16 w-full max-w-[1200px] items-center gap-3 px-4 sm:px-6 lg:px-10">
-            <Logo compact />
-            <span className="h-7 w-px shrink-0 bg-line" aria-hidden />
+            <Logo light compact />
+            <span className="h-7 w-px shrink-0 bg-on-dark-soft/40" aria-hidden />
             {/* Wraps rather than being cut short beside the Account button on
                 a narrow phone. */}
             <p className="min-w-0 text-lg leading-snug font-bold">{title}</p>

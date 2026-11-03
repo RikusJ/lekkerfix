@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 // Static cards have a 1px hairline edge and a soft shadow, and never a
 // chevron. Anything you can tap has a 2px control edge plus a chevron or a
 // text cue ("See prices ›"). Tinted cards (sand, peach, leaf) have no edge.
+// Corners: 8px, 12px for a panel.
 
 type Tone = "white" | "sand" | "peach" | "leaf";
 type Padding = "none" | "sm" | "md" | "lg";
@@ -29,7 +30,7 @@ export function cardClass({
   panel = false,
   className = "",
 }: { tone?: Tone; padding?: Padding; panel?: boolean; className?: string } = {}) {
-  return [panel ? "rounded-[24px] sm:rounded-panel" : "rounded-card", tones[tone], paddings[padding], className]
+  return [panel ? "rounded-panel" : "rounded-card", tones[tone], paddings[padding], className]
     .filter(Boolean)
     .join(" ");
 }

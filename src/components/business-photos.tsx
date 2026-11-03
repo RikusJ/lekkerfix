@@ -54,7 +54,7 @@ export function PhotoCarousel({
 }) {
   const pictures = [business.cover, ...business.photos].filter((p): p is string => Boolean(p)).slice(0, 5);
   return (
-    <div className={`relative overflow-hidden rounded-[18px] bg-sand ${className}`}>
+    <div className={`relative overflow-hidden rounded-card bg-sand ${className}`}>
       {pictures.length ? (
         <Slides pictures={pictures} name={business.name} />
       ) : (

@@ -6,7 +6,8 @@ import { Text } from "./text";
 // A business's logo, or its initials on its colour (business.color is a
 // Tailwind class such as "bg-sky-600"; see avatarColors). Decorative: the
 // name is always shown next to it. A fixed size, so the initials don't
-// scale. `ring` draws a white edge, for an avatar over a photo.
+// scale. `ring` draws a white edge, for an avatar over a photo. Square with
+// small corners, like the website's.
 export function Avatar({
   name,
   color,
@@ -33,7 +34,7 @@ export function Avatar({
       style={{
         width: size,
         height: size,
-        borderRadius: radii.full,
+        borderRadius: radii.card,
         backgroundColor: uri ? colors.white : avatarColor(color),
         alignItems: "center",
         justifyContent: "center",

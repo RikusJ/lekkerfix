@@ -14,6 +14,7 @@ const readable: Record<string, string> = {
 };
 
 // A business's logo when it has one, otherwise its initials on its colour.
+// Square with small corners, like a trade's stamp; people are never shown.
 export function Avatar({
   name,
   color,
@@ -28,7 +29,7 @@ export function Avatar({
   if (logo) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={logo} alt="" className={`shrink-0 rounded-full border border-line bg-white object-cover ${size}`} />
+      <img src={logo} alt="" className={`shrink-0 rounded-card border border-line bg-white object-cover ${size}`} />
     );
   }
   const initials = name
@@ -38,7 +39,7 @@ export function Avatar({
     .slice(0, 2);
   return (
     <span
-      className={`grid shrink-0 place-items-center rounded-full font-bold text-white ${readable[color] ?? color} ${size}`}
+      className={`grid shrink-0 place-items-center rounded-card font-bold text-white ${readable[color] ?? color} ${size}`}
       aria-hidden
     >
       {initials}

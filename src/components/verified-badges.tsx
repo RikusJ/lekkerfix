@@ -4,7 +4,8 @@ import type { BusinessChecks } from "@/lib/types";
 
 type Checked = { checks: BusinessChecks; licence: string; insuredFor: string };
 
-// Only the checks the LekkerFix team has confirmed for this business. Trades
+// Only the checks the LekkerFix team has confirmed for this business, each
+// with the brass seal. Trades
 // with a register show the licence; home help shows the background check.
 export function VerifiedBadges({ business, compact = false }: { business: Checked; compact?: boolean }) {
   const { checks, licence, insuredFor } = business;
@@ -19,7 +20,7 @@ export function VerifiedBadges({ business, compact = false }: { business: Checke
     <ul className="flex flex-wrap gap-2">
       {items.map(({ icon: Icon, label }) => (
         <li key={label} className="max-w-full">
-          <Badge tone="leaf" icon={<Icon aria-hidden />}>
+          <Badge tone="seal" icon={<Icon aria-hidden />}>
             {label}
           </Badge>
         </li>

@@ -15,13 +15,14 @@ export type SearchValues = { what: ServiceSearchValue; where: LocationValue; whe
 
 export const emptySearch: SearchValues = { what: { q: "" }, where: { label: "" }, when: "" };
 
-// The boxes inside the pill: no border or fill of their own, the pill is
+// The boxes inside the bar: no border or fill of their own, the bar is
 // the box.
-const bare = "border-0! bg-transparent! rounded-full! shadow-none! min-h-13!";
+const bare = "border-0! bg-transparent! rounded-input! shadow-none! min-h-13!";
 
-// Fresha's search bar: what, where and when in one white pill with a round
-// search button at its end. On phones the three stack in a rounded card
-// with the button under them. "lg" is the home page's big one, "sm" the
+// The search bar: what, where and when in one white box with the green
+// Search button at its end (Workbench: small corners, hairlines between the
+// parts). On phones the three stack with the button under them. It sets
+// ink text and an ink focus ring, so it also works on the slate header. "lg" is the home page's big one, "sm" the
 // header's. Searching opens the results (/pros); a business picked from the
 // suggestions opens its page, and one of its services goes straight to
 // booking it.
@@ -80,7 +81,7 @@ export function SearchPill({
     <div
       role="search"
       aria-label="Find a business"
-      className={`flex flex-col border border-line bg-white ${large ? "" : "[&_button[aria-label=Clear]]:hidden"} shadow-[0_2px_16px_rgb(43_32_25/0.10)] max-md:rounded-[28px] max-md:p-2 md:flex-row md:items-center md:rounded-full md:p-1.5 ${className}`}
+      className={`focus-on-light flex flex-col rounded-card border border-line bg-white text-ink ${large ? "" : "[&_button[aria-label=Clear]]:hidden"} shadow-card max-md:p-2 md:flex-row md:items-center md:p-1.5 ${className}`}
     >
       <ServiceSearch
         id={`${idPrefix}-what`}
@@ -122,7 +123,7 @@ export function SearchPill({
         type="button"
         onClick={() => go()}
         aria-label={large ? undefined : "Search"}
-        className={`flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-ink font-bold text-white transition-colors hover:bg-black max-md:mt-2 max-md:min-h-13 max-md:w-full md:ml-1 ${
+        className={`flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-input bg-brand-600 font-bold text-white transition-colors hover:bg-brand-700 active:bg-brand-800 max-md:mt-2 max-md:min-h-13 max-md:w-full md:ml-1 ${
           large ? "md:min-h-13 md:px-7 text-lg" : "md:size-12"
         }`}
         data-testid={`${idPrefix}-go`}

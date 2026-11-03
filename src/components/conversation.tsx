@@ -90,8 +90,8 @@ export function Conversation({
             return (
               <li key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
                 <p
-                  className={`max-w-[85%] whitespace-pre-line break-words rounded-2xl px-4 py-2.5 ${
-                    mine ? "rounded-br-md bg-brand-600 text-white" : "rounded-bl-md bg-sand text-ink"
+                  className={`max-w-[85%] whitespace-pre-line break-words rounded-card px-4 py-2.5 ${
+                    mine ? "rounded-br-[2px] bg-brand-600 text-white" : "rounded-bl-[2px] bg-sand text-ink"
                   }`}
                 >
                   {m.body}

@@ -77,8 +77,8 @@ export function ServiceIcon({ icon, ...props }: { icon: IconKey } & LucideProps)
   return <Icon {...props} />;
 }
 
-// The service's icon in a peach disc, for service tiles and rows.
-export function ServiceIconDisc({ icon, className = "size-12 rounded-2xl" }: { icon: IconKey; className?: string }) {
+// The service's icon on a pale green tile, for service tiles and rows.
+export function ServiceIconDisc({ icon, className = "size-12 rounded-card" }: { icon: IconKey; className?: string }) {
   return (
     <span className={`grid shrink-0 place-items-center bg-brand-100 text-brand-600 ${className}`} aria-hidden>
       <ServiceIcon icon={icon} className="size-[50%]" strokeWidth={2} />

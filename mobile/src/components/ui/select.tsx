@@ -117,7 +117,7 @@ export function Select<V extends string = string>({
                   alignItems: "center",
                   gap: 6,
                   paddingHorizontal: 14,
-                  borderRadius: radii.full,
+                  borderRadius: radii.input,
                   backgroundColor: pressed ? colors.brand50 : undefined,
                 },
                 focusOutline(closer.focused),

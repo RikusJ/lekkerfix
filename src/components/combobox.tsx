@@ -316,7 +316,7 @@ export function Combobox({
                   change("");
                   inputRef.current?.focus();
                 }}
-                className="grid size-11 place-items-center rounded-full text-ink-soft transition hover:bg-brand-50 hover:text-ink"
+                className="grid size-11 place-items-center rounded-input text-ink-soft transition hover:bg-brand-50 hover:text-ink"
               >
                 <X className="size-5" />
               </button>
@@ -374,7 +374,7 @@ export function Combobox({
                         >
                           {option.icon && (
                             <span
-                              className={`grid size-10 shrink-0 place-items-center rounded-xl ${
+                              className={`grid size-10 shrink-0 place-items-center rounded-input ${
                                 active ? "bg-white text-brand-700" : "bg-brand-50 text-brand-600"
                               }`}
                               aria-hidden

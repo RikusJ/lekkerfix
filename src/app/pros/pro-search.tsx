@@ -501,7 +501,7 @@ function NoMatch({
           <li key={s.slug} className="flex min-w-0">
             <CardLink href={href({ q: undefined, service: s.slug })} replace scroll={false} padding="sm" className="w-full">
               <span className="flex items-center gap-3">
-                <ServiceIconDisc icon={s.icon} className="size-11 rounded-[14px]" />
+                <ServiceIconDisc icon={s.icon} className="size-11 rounded-card" />
                 <span className="min-w-0">
                   <span className="block font-bold leading-snug">{s.name}</span>
                   <span className="block text-body-sm text-ink-soft">{s.blurb}</span>

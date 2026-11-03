@@ -5,11 +5,12 @@ import { colors, radii } from "@/lib/theme";
 import { Text } from "./text";
 
 // info, success, warning and error are the message tones (errors above a
-// form's button, "Request accepted", "Waiting for approval"). leaf, peach, sand
-// and alarm are the design's names for the reassurance notes: leaf "You
-// don't need an account to ask for help.", peach "Requests you made on
-// this phone will be saved to your account.", sand "Requests you send are
-// saved on this phone.", alarm for emergencies.
+// form's button, "Request accepted", "Waiting for approval"); warning is
+// amber. leaf, peach, sand and alarm are the design's names for the
+// reassurance notes: leaf "You don't need an account to ask for help.",
+// peach (blue since Workbench) "Requests you made on this phone will be
+// saved to your account.", sand "Requests you send are saved on this
+// phone.", alarm for emergencies.
 export type NoticeTone = "info" | "success" | "warning" | "error" | "leaf" | "peach" | "sand" | "alarm";
 
 type Look = { bg: string; text: string; iconColor: string; icon: LucideIcon };
@@ -21,10 +22,10 @@ const alarm: Look = { bg: colors.dangerTint, text: colors.dangerInk, iconColor: 
 const tones: Record<NoticeTone, Look> = {
   info: sand,
   success: leaf,
-  warning: { bg: colors.brand100, text: colors.ink, iconColor: colors.brand700, icon: TriangleAlert },
+  warning: { bg: colors.waitTint, text: colors.ink, iconColor: colors.wait, icon: TriangleAlert },
   error: alarm,
   leaf,
-  peach: { bg: colors.brand100, text: colors.ink, iconColor: colors.brand700, icon: Smartphone },
+  peach: { bg: colors.infoTint, text: colors.ink, iconColor: colors.info, icon: Smartphone },
   sand: { ...sand, icon: Smartphone },
   alarm,
 };
@@ -56,7 +57,7 @@ export function Notice({
       testID={testID}
       accessibilityRole={urgent ? "alert" : "summary"}
       accessibilityLiveRegion={urgent ? "assertive" : "polite"}
-      style={[{ flexDirection: "row", alignItems: "flex-start", gap: 12, borderRadius: radii.card, backgroundColor: t.bg, padding: 16 }, style]}
+      style={[{ flexDirection: "row", alignItems: "flex-start", gap: 12, borderRadius: radii.input, backgroundColor: t.bg, padding: 16 }, style]}
     >
       <View style={{ paddingTop: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Icon size={22} color={t.iconColor} />

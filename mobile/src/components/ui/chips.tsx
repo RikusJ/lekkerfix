@@ -56,8 +56,8 @@ export function Chips<V extends string = string>(
   );
 }
 
-// The one selected look, used everywhere: a peach fill, a 2dp ember edge
-// and a check.
+// The one selected look, used everywhere: a pale green fill, a 2dp green
+// edge and a check.
 export function Chip({
   selected,
   onPress,
@@ -112,7 +112,8 @@ export function Chip({
 }
 
 // A bigger option card with a line of detail, like the website's request
-// form choices. Picked: the same peach fill, ember edge and check as a Chip.
+// form choices. Picked: the same pale green fill, green edge and check as
+// a Chip.
 export function Choice({
   selected,
   onPress,
@@ -168,7 +169,7 @@ export function Choice({
           style={{
             width: 28,
             height: 28,
-            borderRadius: accessibilityRole === "checkbox" ? 8 : radii.full,
+            borderRadius: accessibilityRole === "checkbox" ? radii.badge : radii.full,
             alignItems: "center",
             justifyContent: "center",
             borderWidth: selected ? 0 : 2,

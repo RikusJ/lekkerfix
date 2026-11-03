@@ -61,6 +61,14 @@
   --color-danger: #b3261e;
   --color-danger-tint: #fbe9e7;
   --color-danger-ink: #7a1a14;
+  /* Waiting on someone: amber words on a pale amber ("Waiting for business",
+     "Waiting for your answer"). 6.7:1. */
+  --color-wait: #6e4e00;
+  --color-wait-tint: #fbf0d2;
+  /* Information and "Accepted": harbour blue on a pale blue. 7.3:1 on the
+     tint, 8.5:1 on white. */
+  --color-info: #1f4f7a;
+  --color-info-tint: #e5eef6;
 
   /* Type: running text 18px, dashboards and hints 17px, nothing under 16px. */
   --text-body: 1.125rem;
@@ -72,7 +80,8 @@
   --text-badge: 1rem;
   --text-badge--line-height: 1.375rem;
 
-  /* Shape: precise, small corners. */
+  /* Shape: precise, small corners. Buttons, inputs and chips use input;
+     only avatars of people and the round marks of radio choices are round. */
   --radius-badge: 4px;
   --radius-input: 6px;
   --radius-card: 8px;
@@ -337,9 +346,14 @@
   white-space: nowrap;
 }
 
-/* On slate (cocoa) and brand-700 surfaces the focus ring turns white. */
+/* On slate (cocoa) and brand-700 surfaces the focus ring turns white.
+   focus-on-light turns it back to ink for a white box inside a dark
+   surface, such as the header's search or the menu under it. */
 @utility focus-on-dark {
   --focus-ring: var(--color-on-dark);
+}
+@utility focus-on-light {
+  --focus-ring: var(--color-ink);
 }
 
 /* The business and admin areas draw their own slim header (DashboardShell),
