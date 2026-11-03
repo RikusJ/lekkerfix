@@ -140,6 +140,9 @@ export type BusinessInput = {
   baseLabel: string; // suburb or address they work from
   baseLat?: number | null; // from a picked suggestion; found from the label when missing
   baseLng?: number | null;
+  // Street address customers can visit (a shop or workshop), shown on the
+  // business's page; optional, up to 200 characters. "" removes it.
+  address?: string;
   radiusKm?: number | null; // 1 to 300, default 20
   yearsExperience?: number | null;
   languages?: string[];

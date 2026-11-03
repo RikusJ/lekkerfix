@@ -20,6 +20,7 @@ export function businessValues(business: OwnBusiness): Record<string, string> {
     service: business.service,
     bio: business.bio,
     baseLabel: business.base,
+    address: business.address,
     baseLat: business.lat === null ? "" : String(business.lat),
     baseLng: business.lng === null ? "" : String(business.lng),
     radiusKm: String(business.radiusKm),

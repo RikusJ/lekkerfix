@@ -44,6 +44,7 @@ export function readBusinessFields(form: Fields, catalog: Catalog) {
     category,
     bio: text(form, "bio", 2000),
     base_label: baseLabel,
+    address: text(form, "address", 200),
     lat,
     lng,
     radius_km: int(form, "radiusKm", { min: 1, max: 300 }) ?? 20,

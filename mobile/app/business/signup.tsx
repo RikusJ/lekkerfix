@@ -38,7 +38,7 @@ import { businessHref } from "@/lib/routes";
 type Part = "about" | "area" | "contact" | "more";
 const parts: [Part, string[]][] = [
   ["about", ["name", "contactName", "service"]],
-  ["area", ["baseLabel", "baseLat", "radiusKm"]],
+  ["area", ["baseLabel", "baseLat", "address", "radiusKm"]],
   ["contact", ["phone", "email", "password"]],
   ["more", ["bio", "emergency", "yearsExperience", "languages", "licence", "insuredFor"]],
 ];
