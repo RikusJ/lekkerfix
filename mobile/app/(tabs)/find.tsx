@@ -14,7 +14,7 @@ import { dayParts, isoDay, nextDays } from "@shared/jobs";
 import { placeAt, suggestPlaces } from "@shared/places";
 import { closestServices, matchBusinesses, matchServices } from "@shared/search";
 import type { Business, Catalog, LocationValue, Service } from "@shared/types";
-import { ProCard } from "@/components/customer/pro-card";
+import { ProRow } from "@/components/customer/pro-card";
 import { NotSetUpNotice, useCatalogGate, usePullToRefresh } from "@/components/customer/parts";
 import { SearchBar, locationToSend } from "@/components/customer/search-bar";
 import {
@@ -247,9 +247,9 @@ export default function FindScreen() {
               ) : null}
 
               {rows.length > 0 ? (
-                <View style={{ gap: 28 }}>
+                <View style={{ borderTopWidth: 2, borderTopColor: colors.ink }}>
                   {rows.map((r) => (
-                    <ProCard
+                    <ProRow
                       key={r.business.slug}
                       business={r.business}
                       km={r.km}
@@ -425,10 +425,10 @@ function FindSearchBar({
           flexDirection: "row",
           alignItems: "center",
           gap: 12,
-          paddingHorizontal: 18,
-          borderRadius: radii.full,
-          borderWidth: 1,
-          borderColor: colors.line,
+          paddingHorizontal: 16,
+          borderRadius: radii.input,
+          borderWidth: 2,
+          borderColor: pressed ? colors.ink : colors.lineStrong,
           backgroundColor: pressed ? colors.sand : colors.white,
           ...shadows.card,
         },

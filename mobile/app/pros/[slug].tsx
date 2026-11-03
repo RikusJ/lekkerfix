@@ -1,8 +1,8 @@
-// A business's page, like the website's /pros/[slug] and a venue on
-// Fresha: their photos to swipe, who they are and the checks we've
-// confirmed, tabs that jump to each part, then their services with a Book
-// button each, reviews, about and where they work. Book now (the footer)
-// books them for anything.
+// A business's page, like the website's /pros/[slug]: their photos to
+// swipe, who they are, what LekkerFix checked (a ledger with brass seals),
+// tabs that jump to each part, then their price list with a Request button
+// on each line, reviews, about and where they work. Request (the footer)
+// starts a request for anything.
 import { useCallback, useRef } from "react";
 import { Linking, Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -17,7 +17,7 @@ import { useResource } from "@/components/business/use-resource";
 import { PhotoCarousel } from "@/components/customer/business-photos";
 import { sinceText, yearsText } from "@/components/customer/pro-card";
 import { IconLine, firstName, useCatalogGate, usePullToRefresh } from "@/components/customer/parts";
-import { Avatar, Badge, Button, Card, EmptyState, Heading, RatingLine, Screen, Stars, Text, VerifiedBadges } from "@/components/ui";
+import { Avatar, Badge, Button, Card, CheckLedger, EmptyState, Heading, RatingLine, Screen, Stars, Text, focusOutline, useFocusRing } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useCatalog, useCatalogState } from "@/lib/catalog";
 import { findHref, param, readDay, readLocation, readWhen, requestHref, searchParams, type RequestQuery } from "@/lib/routes";
@@ -107,7 +107,7 @@ export default function ProScreen() {
         </Text>
       </View>
       <Button size="lg" fullWidth onPress={() => book({ service: service.slug, pro: business.slug })} testID="pro-cta">
-        Book now
+        Request
       </Button>
     </>
   );
@@ -132,7 +132,6 @@ export default function ProScreen() {
           {business.base}
           <Text weight="bold" color="brand700">{` · ${offered.map((s) => s.pro).join(", ")}`}</Text>
         </IconLine>
-        <VerifiedBadges business={business} />
         {business.emergency ? (
           <View style={{ gap: 8 }}>
             <Badge tone="emergency">Emergency call-outs</Badge>
@@ -143,44 +142,51 @@ export default function ProScreen() {
               accessibilityHint={`Asks ${first} to come out now`}
               testID="pro-emergency"
             >
-              Emergency? Book {first} now
+              Emergency? Ask {first} now
             </Button>
           </View>
         ) : null}
       </View>
+
+      {Object.values(business.checks).some(Boolean) ? (
+        <View style={{ gap: 10 }} testID="pro-checks">
+          <Heading size="xl">What LekkerFix checked</Heading>
+          <CheckLedger business={business} />
+        </View>
+      ) : null}
 
       <SectionTabs onPick={jump} />
 
       <View style={{ gap: 16 }} testID="pro-services" {...mark("services")}>
         <View style={{ gap: 4 }}>
           <Heading>Services</Heading>
-          <Text color="inkSoft">Choose a service to book a day.</Text>
+          <Text color="inkSoft">{`Choose a service and send a request. ${first} accepts with an estimated day, then agrees the exact time with you.`}</Text>
         </View>
         {offered.map((s) => {
           const listed = pricesFor(catalog, business, s.slug);
           return (
             <View key={s.slug} style={{ gap: 8 }}>
               {offered.length > 1 ? <Heading size="xl">{s.name}</Heading> : null}
-              <Card padded={false}>
-                {listed.map((l, i) => (
+              <View style={{ borderTopWidth: 2, borderTopColor: colors.ink }}>
+                {listed.map((l) => (
                   <ServiceLine
                     key={l.id}
-                    first={i === 0}
                     name={l.name}
-                    details={[l.duration, l.description].filter(Boolean).join(" · ")}
+                    details={[l.description, l.duration ? `Time: ${l.duration}` : ""].filter(Boolean).join("\n")}
                     price={listingPrice(l)}
                     onBook={() => book({ service: s.slug, listing: l.id, pro: business.slug })}
                     testID={`listing-${l.id}`}
                   />
                 ))}
                 <ServiceLine
-                  first={!listed.length}
                   name={listed.length ? "Something else" : s.name}
                   details={listed.length ? `Describe what you need and agree the price with ${first}.` : "Prices agreed with you before any work starts."}
+                  price="Price agreed with you"
+                  action={listed.length ? "Describe it" : "Request"}
                   onBook={() => book({ service: s.slug, pro: business.slug })}
                   testID={`listing-other-${s.slug}`}
                 />
-              </Card>
+              </View>
             </View>
           );
         })}
@@ -229,52 +235,52 @@ export default function ProScreen() {
       </View>
 
       <Text color="inkSoft" align="center">
-        Booking is free. You choose the day, {first} confirms the time, and you pay {first} directly once it&apos;s done.
+        Requesting is free. {first} accepts with an estimated day, then agrees the exact time with you. You pay {first} directly once it&apos;s done.
       </Text>
     </Screen>
   );
 }
 
-// One service on their menu: its name, details and price, and Book.
+// One line of their price list: the name with its price on the right, the
+// details under it, and Request.
 function ServiceLine({
-  first,
   name,
   details,
   price,
+  action = "Request",
   onBook,
   testID,
 }: {
-  first: boolean;
   name: string;
   details?: string;
   price?: string;
+  action?: string;
   onBook: () => void;
   testID: string;
 }) {
   return (
-    <View
-      style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderTopWidth: first ? 0 : 1, borderTopColor: colors.line }}
-      testID={testID}
-    >
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text size="lg" weight="bold">
+    <View style={{ gap: 8, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line }} testID={testID}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+        <Text size="lg" weight="bold" style={{ flex: 1, minWidth: 0 }}>
           {name}
         </Text>
-        {details ? <Text color="inkSoft">{details}</Text> : null}
         {price ? (
-          <Text weight="bold" tabular>
+          <Text size="lg" weight="bold" tabular align="right" style={{ flexShrink: 1, maxWidth: "45%" }}>
             {price}
           </Text>
         ) : null}
       </View>
-      <Button size="sm" variant="secondary" onPress={onBook} accessibilityLabel={`Book ${name}`} testID={`${testID}-book`}>
-        Book
-      </Button>
+      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>{details ? <Text color="inkSoft">{details}</Text> : null}</View>
+        <Button size="sm" variant="secondary" onPress={onBook} accessibilityLabel={`${action}: ${name}`} testID={`${testID}-book`}>
+          {action}
+        </Button>
+      </View>
     </View>
   );
 }
 
-// Pills that jump down to each part of the page, like Fresha's tabs.
+// Tabs that jump down to each part of the page.
 function SectionTabs({ onPick }: { onPick: (key: Section) => void }) {
   return (
     <ScrollView
@@ -285,26 +291,36 @@ function SectionTabs({ onPick }: { onPick: (key: Section) => void }) {
       contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 4, gap: 8 }}
     >
       {SECTIONS.map(({ key, label }) => (
-        <Pressable
-          key={key}
-          onPress={() => onPick(key)}
-          accessibilityRole="button"
-          accessibilityLabel={`Jump to ${label}`}
-          testID={`pro-tab-${key}`}
-          style={({ pressed }) => ({
-            minHeight: touchTarget,
-            paddingHorizontal: 18,
-            justifyContent: "center",
-            borderRadius: radii.full,
-            borderWidth: 1,
-            borderColor: colors.line,
-            backgroundColor: pressed ? colors.sand : colors.white,
-          })}
-        >
-          <Text weight="bold">{label}</Text>
-        </Pressable>
+        <SectionTab key={key} label={label} onPress={() => onPick(key)} testID={`pro-tab-${key}`} />
       ))}
     </ScrollView>
+  );
+}
+
+function SectionTab({ label, onPress, testID }: { label: string; onPress: () => void; testID: string }) {
+  const { focused, focusProps } = useFocusRing();
+  return (
+    <Pressable
+      onPress={onPress}
+      {...focusProps}
+      accessibilityRole="button"
+      accessibilityLabel={`Jump to ${label}`}
+      testID={testID}
+      style={({ pressed }) => [
+        {
+          minHeight: touchTarget,
+          paddingHorizontal: 18,
+          justifyContent: "center",
+          borderRadius: radii.input,
+          borderWidth: 1.5,
+          borderColor: pressed ? colors.ink : colors.lineStrong,
+          backgroundColor: pressed ? colors.sand : colors.white,
+        },
+        focusOutline(focused),
+      ]}
+    >
+      <Text weight="bold">{label}</Text>
+    </Pressable>
   );
 }
 

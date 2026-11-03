@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react-native";
 import { colors, radii, shadows } from "@/lib/theme";
 import { focusOutline, useFocusRing } from "./focus";
 
-export type CardTone = "white" | "canvas" | "sand" | "peach" | "leaf";
+export type CardTone = "white" | "canvas" | "sand" | "peach" | "leaf" | "info";
 
 const backgrounds: Record<CardTone, string> = {
   white: colors.white,
@@ -12,6 +12,7 @@ const backgrounds: Record<CardTone, string> = {
   sand: colors.sand,
   peach: colors.brand100,
   leaf: colors.successTint,
+  info: colors.infoTint, // "Accepted": blue, like its badge
 };
 
 // A box for a group of things: white with a hairline edge and a soft
@@ -49,7 +50,7 @@ export function Card({
   style?: StyleProp<ViewStyle>;
 }) {
   const { focused, focusProps } = useFocusRing();
-  const tinted = tone === "sand" || tone === "peach" || tone === "leaf";
+  const tinted = tone === "sand" || tone === "peach" || tone === "leaf" || tone === "info";
   const box: ViewStyle = {
     borderRadius: panel ? radii.panel : radii.card,
     backgroundColor: backgrounds[tone],

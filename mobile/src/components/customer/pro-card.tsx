@@ -1,13 +1,15 @@
-import { Pressable, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { Siren, Star } from "lucide-react-native";
+import { BadgeCheck, Siren, Star } from "lucide-react-native";
 import { getService, offers } from "@shared/data";
+import { formatMoney } from "@shared/config";
 import { formatDate } from "@shared/jobs";
 import type { Business } from "@shared/types";
-import { Text, focusOutline, useFocusRing } from "@/components/ui";
+import { Avatar, Text, focusOutline, useFocusRing } from "@/components/ui";
+import { photoUri } from "@/lib/api";
 import { useCatalog } from "@/lib/catalog";
 import { proHref } from "@/lib/routes";
-import { colors, radii, shadows } from "@/lib/theme";
+import { colors, radii } from "@/lib/theme";
 import { PhotoCarousel } from "./business-photos";
 
 // Mid-sentence: "Rondebosch, under 1 km away".
@@ -73,9 +75,8 @@ export function ProCard({
               gap: 4,
               paddingHorizontal: 10,
               paddingVertical: 4,
-              borderRadius: radii.full,
+              borderRadius: radii.badge,
               backgroundColor: colors.white,
-              ...shadows.card,
             }}
           >
             <Siren size={16} color={colors.danger} />
@@ -108,6 +109,118 @@ export function ProCard({
         </View>
         <Text color="inkSoft">{where}</Text>
         <Text color="inkSoft">{`${service?.pro ?? "Home services"} · ${reviews}`}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+// A business in the results, as a row of the comparison list (Workbench,
+// like the website's <ProRow> on a phone): a square photo, the name and
+// where they are, the lowest price on the right, then the rating, the
+// distance and how many checks we confirmed. Rows are divided by hairlines.
+export function ProRow({
+  business,
+  km,
+  service: forService,
+  href = proHref(business.slug),
+}: {
+  business: Business;
+  km?: number;
+  service?: string;
+  href?: string;
+}) {
+  const catalog = useCatalog();
+  const { focused, focusProps } = useFocusRing();
+  const service = getService(catalog, forService && offers(business, forService) ? forService : business.service);
+  const photo = business.cover ?? business.photos[0] ?? null;
+  const checks = Object.values(business.checks).filter(Boolean).length;
+  const from = business.priceFrom;
+  const price = from ? `${from.type === "hourly" ? "" : "from "}${formatMoney(from.amount)}${from.type === "hourly" ? " an hour" : ""}` : "Price agreed with you";
+  const rated = business.rating
+    ? `Rated ${business.rating.average.toFixed(1)} from ${business.rating.count} ${business.rating.count === 1 ? "review" : "reviews"}`
+    : "New, no reviews yet";
+  const label = [
+    business.name,
+    `${service?.pro ?? "Home services"} in ${business.base}`,
+    business.emergency ? "Emergency call-outs" : "",
+    price,
+    rated,
+    km !== undefined ? `${formatKm(km)} away` : "",
+    checks ? `${checks} ${checks === 1 ? "check" : "checks"} confirmed` : "",
+  ]
+    .filter(Boolean)
+    .join(". ");
+
+  return (
+    <Pressable
+      onPress={() => router.push(href)}
+      {...focusProps}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Opens their page"
+      android_ripple={{ color: colors.pressed }}
+      testID={`pro-${business.slug}`}
+      style={({ pressed }) => [
+        { flexDirection: "row", gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line, backgroundColor: pressed ? colors.sand : undefined },
+        focusOutline(focused),
+      ]}
+    >
+      <View style={{ width: 88, height: 88, borderRadius: radii.badge, overflow: "hidden", backgroundColor: colors.sand, alignItems: "center", justifyContent: "center" }}>
+        {photo ? (
+          <Image source={{ uri: photoUri(photo) }} style={{ width: 88, height: 88 }} resizeMode="cover" />
+        ) : (
+          <Avatar name={business.name} color={business.color} logo={business.logo} size={48} />
+        )}
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text size="lg" weight="bold">
+              {business.name}
+            </Text>
+            <Text color="inkSoft">{`${service?.pro ?? "Home services"} in ${business.base}`}</Text>
+            {business.emergency ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 }}>
+                <Siren size={18} color={colors.danger} />
+                <Text weight="bold" color="danger">
+                  Emergency
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <View style={{ alignItems: "flex-end" }}>
+            {from ? (
+              <>
+                <Text color="inkSoft">{from.type === "hourly" ? "per hour" : "from"}</Text>
+                <Text size="xl" weight="bold" tabular>
+                  {formatMoney(from.amount)}
+                </Text>
+              </>
+            ) : (
+              <Text color="inkSoft" align="right">{"Price agreed\nwith you"}</Text>
+            )}
+          </View>
+        </View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 14, rowGap: 4 }}>
+          {business.rating ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <Star size={18} color={colors.brass} fill={colors.brass} />
+              <Text weight="bold" tabular>
+                {business.rating.average.toFixed(1)}
+              </Text>
+              <Text color="inkSoft">{`(${business.rating.count})`}</Text>
+            </View>
+          ) : (
+            <Text color="inkSoft">New</Text>
+          )}
+          {km !== undefined ? <Text color="inkSoft">{formatKm(km)}</Text> : null}
+          {checks ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <BadgeCheck size={18} color={colors.brass} strokeWidth={2.25} />
+              <Text color="inkSoft">{`${checks} ${checks === 1 ? "check" : "checks"}`}</Text>
+            </View>
+          ) : null}
+        </View>
       </View>
     </Pressable>
   );

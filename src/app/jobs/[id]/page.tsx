@@ -36,7 +36,7 @@ async function Job({ params, searchParams }: Pick<PageProps<"/jobs/[id]">, "para
   if (!job) {
     return (
       <div className={cardClass({ padding: "lg", className: "flex flex-col items-center py-10 text-center sm:py-12" })}>
-        <span className="grid size-14 place-items-center rounded-full bg-brand-100 text-brand-700 [&_svg]:size-7" aria-hidden>
+        <span className="grid size-14 place-items-center rounded-card bg-brand-100 text-brand-700 [&_svg]:size-7" aria-hidden>
           <SearchX />
         </span>
         <h1 className="heading-panel mt-4">We can&apos;t find that request</h1>

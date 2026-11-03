@@ -27,4 +27,4 @@ export { SuggestInput, type SuggestOption, type SuggestSection } from "./suggest
 export { Text, type TextProps } from "./text";
 export { TextField, type TextFieldProps } from "./text-field";
 export { Heading, Title } from "./title";
-export { VerifiedBadges } from "./verified-badges";
+export { CheckLedger, VerifiedBadges } from "./verified-badges";

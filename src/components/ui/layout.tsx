@@ -111,23 +111,28 @@ export function TrustLine({ className = "", children }: { className?: string; ch
 
 // The red text link to the emergency request form. Never a filled red button
 // next to the main action; that is only for inside the emergency flow.
+// onDark: on the slate hero, in a light red with white words.
 export function EmergencyLink({
   href = requestHref({ urgency: "emergency" }),
+  onDark = false,
   className = "",
   children,
 }: {
   href?: string;
+  onDark?: boolean;
   className?: string;
   children?: ReactNode; // replaces "Burst pipe or no power?"
 }) {
   return (
     <Link
       href={href}
-      className={`inline-flex min-h-12 items-start gap-2.5 rounded-input py-[11px] pl-3 pr-4 text-lg font-bold leading-[1.625rem] text-alarm transition hover:bg-alarm-tint ${className}`}
+      className={`inline-flex min-h-12 items-start gap-2.5 rounded-input py-[11px] pl-3 pr-4 text-lg font-bold leading-[1.625rem] transition ${
+        onDark ? "text-alarm-on-dark hover:bg-white/10" : "text-alarm hover:bg-alarm-tint"
+      } ${className}`}
     >
       <Siren className="mt-px size-6 shrink-0" aria-hidden />
       <span>
-        <span className="font-medium text-ink">{children ?? "Burst pipe or no power?"}</span>{" "}
+        <span className={`font-medium ${onDark ? "text-on-dark" : "text-ink"}`}>{children ?? "Burst pipe or no power?"}</span>{" "}
         <span className="whitespace-nowrap underline decoration-[1.5px] underline-offset-4">Get emergency help</span>
       </span>
     </Link>

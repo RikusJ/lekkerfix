@@ -577,7 +577,7 @@ function Cancelled({ job }: { job: CustomerJob }) {
   const name = job.business?.name ?? "The business";
   return (
     <section className={cardClass({ padding: "lg", className: "flex flex-col items-center text-center" })}>
-      <span className="grid size-14 place-items-center rounded-full bg-oat text-ink-soft [&_svg]:size-7" aria-hidden>
+      <span className="grid size-14 place-items-center rounded-card bg-oat text-ink-soft [&_svg]:size-7" aria-hidden>
         <CircleX />
       </span>
       <h2 className="heading-3 mt-4">
@@ -636,8 +636,9 @@ function Accepted({ job, service, business }: { job: CustomerJob; service?: Serv
   const estimate = job.estimate ? estimateText(job.estimate) : null;
   return (
     <section className="space-y-4" data-testid="job-accepted">
-      <div className="rounded-card bg-leaf-tint p-5 text-leaf-ink sm:p-7">
-        <span className="grid size-12 place-items-center rounded-full bg-white text-leaf [&_svg]:size-7" aria-hidden>
+      {/* Blue, like the Accepted badge: accepted, but not an appointment yet. */}
+      <div className="rounded-card bg-info-tint p-5 text-ink sm:p-7">
+        <span className="grid size-12 place-items-center rounded-card bg-white text-info [&_svg]:size-7" aria-hidden>
           <CalendarRange />
         </span>
         <h2 className="heading-panel mt-4">{business.name} accepted your request</h2>
@@ -685,7 +686,7 @@ function Booked({
   return (
     <section className="space-y-4">
       <div className="rounded-card bg-leaf-tint p-5 text-leaf-ink sm:p-7">
-        <span className="grid size-12 place-items-center rounded-full bg-white text-leaf [&_svg]:size-7" aria-hidden>
+        <span className="grid size-12 place-items-center rounded-card bg-white text-leaf [&_svg]:size-7" aria-hidden>
           {done ? <CircleCheck /> : <CalendarCheck />}
         </span>
         <h2 className="heading-panel mt-4">
@@ -1198,7 +1199,7 @@ function ComplaintBox({
                 <button
                   type="button"
                   onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))}
-                  className="absolute -right-2 -top-2 grid size-9 place-items-center rounded-full border border-line bg-white shadow"
+                  className="absolute -right-2 -top-2 grid size-9 place-items-center rounded-input border border-line bg-white shadow-card"
                   aria-label={`Remove photo ${i + 1}`}
                 >
                   <X className="size-5" aria-hidden />
