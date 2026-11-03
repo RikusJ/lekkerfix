@@ -38,7 +38,7 @@ function MenuButton({
   return (
     <Button
       ref={ref}
-      variant="secondary"
+      variant="on-dark-outline"
       aria-expanded={open}
       aria-controls={controls || undefined}
       onClick={onClick}
@@ -110,7 +110,7 @@ function PhoneMenu() {
         id={sheetId}
         ref={sheetRef}
         hidden={!shown}
-        className="absolute inset-x-0 top-full h-[calc(100dvh-100%)] overflow-y-auto overscroll-contain border-t border-line bg-canvas lg:inset-x-auto lg:right-10 lg:top-[calc(100%-0.5rem)] lg:h-auto lg:max-h-[calc(100dvh-6rem)] lg:w-72 lg:rounded-card lg:border lg:shadow-panel"
+        className="focus-on-light absolute inset-x-0 top-full h-[calc(100dvh-100%)] overflow-y-auto overscroll-contain bg-canvas text-ink lg:inset-x-auto lg:right-10 lg:top-[calc(100%-0.5rem)] lg:h-auto lg:max-h-[calc(100dvh-6rem)] lg:w-72 lg:rounded-card lg:border lg:shadow-panel"
       >
         {shown && (
           <nav aria-label="Menu" className="mx-auto max-w-xl px-4 pb-12 pt-4 sm:px-6 lg:px-2 lg:py-3">

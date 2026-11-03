@@ -44,6 +44,10 @@ export const colors = {
   danger: "#b3261e", // alarm: emergency and errors, white on it 6.54:1
   dangerTint: "#fbe9e7",
   dangerInk: "#7a1a14", // text on dangerTint 9.02:1
+  wait: "#6e4e00", // waiting on someone: text on waitTint 6.72:1
+  waitTint: "#fbf0d2",
+  info: "#1f4f7a", // information and "Accepted": text on infoTint 7.28:1
+  infoTint: "#e5eef6",
 
   // Tailwind's palette, as used on the website before the redesign. New
   // code uses the tokens above.
@@ -133,7 +137,7 @@ export const radii = {
   input: 6, // inputs, chips, notices
   card: 8, // cards, tiles, choice rows
   panel: 12, // big panels, the Ask card
-  full: 9999, // every button, pills
+  full: 9999, // round marks only (radio choices, counts); buttons use input
   // The website's Tailwind names, kept for the screens that use them.
   lg: 10,
   xl: 14,

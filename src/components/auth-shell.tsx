@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 // The frame around the log in, sign up and password pages: a white card on
-// the cream page, and the slim footer (data-slim-footer) instead of the
+// the page, and the slim footer (data-slim-footer) instead of the
 // full one. `footer` sits under the card, for "Already have an account?"
 // lines and the sign-up choice.
 export function AuthShell({
@@ -40,7 +40,7 @@ export function FormSkeleton({ rows = 3 }: { rows?: number }) {
           <div className="h-14 animate-pulse rounded-input bg-sand" />
         </div>
       ))}
-      <div className="h-14 animate-pulse rounded-full bg-sand" />
+      <div className="h-14 animate-pulse rounded-input bg-sand" />
     </div>
   );
 }

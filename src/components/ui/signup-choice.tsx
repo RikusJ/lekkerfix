@@ -3,8 +3,8 @@ import { ChevronRight, House, Wrench } from "lucide-react";
 import { Notice } from "./notice";
 
 // The two ways to sign up. They look the same everywhere, on the website
-// and in the app: the customer with a house on a green disc, the business
-// with a wrench on a cocoa disc.
+// and in the app: the customer with a house on a green tile, the business
+// with a wrench on a slate tile.
 
 export const signupPaths = {
   customer: {
@@ -21,7 +21,7 @@ export const signupPaths = {
 
 type Kind = keyof typeof signupPaths;
 
-export function SignupDisc({ kind, className = "size-12 rounded-[15px] sm:size-14 sm:rounded-[18px]" }: { kind: Kind; className?: string }) {
+export function SignupDisc({ kind, className = "size-12 rounded-card sm:size-14" }: { kind: Kind; className?: string }) {
   const Icon = kind === "customer" ? House : Wrench;
   return (
     <span
@@ -43,7 +43,7 @@ function ChoiceRow({ kind, href, compact }: { kind: Kind; href: string; compact:
         kind === "customer" ? "bg-brand-50" : "bg-white"
       } ${compact ? "min-h-[4.5rem] px-3.5 py-3" : "min-h-24 py-4 pl-3.5 pr-3 sm:pl-[18px] sm:pr-4"}`}
     >
-      <SignupDisc kind={kind} className={compact ? "size-11 rounded-[14px]" : undefined} />
+      <SignupDisc kind={kind} className={compact ? "size-11 rounded-card" : undefined} />
       <span className="min-w-0 flex-1">
         <span className={`block font-extrabold leading-tight ${compact ? "text-lg" : "text-[1.1875rem] sm:text-xl"}`}>
           {path.title}
@@ -51,7 +51,7 @@ function ChoiceRow({ kind, href, compact }: { kind: Kind; href: string; compact:
         {!compact && <span className="mt-1 block text-body-sm text-ink-soft">{path.line}</span>}
       </span>
       <span
-        className={`grid shrink-0 place-items-center rounded-full ${
+        className={`grid shrink-0 place-items-center rounded-input ${
           compact ? "size-6" : "size-6 md:size-10 md:border-[1.5px] md:border-control md:bg-white"
         }`}
         aria-hidden

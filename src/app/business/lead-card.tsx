@@ -30,7 +30,7 @@ export function leadState(lead: Lead): { label: string; tone: BadgeTone; icon: R
   if (lead.status === "booked" && lead.appointment) {
     return { label: "Appointment confirmed", tone: "leaf", icon: <CalendarCheck aria-hidden /> };
   }
-  if (lead.status === "booked") return { label: "Accepted, set a time", tone: "leaf", icon: <Handshake aria-hidden /> };
+  if (lead.status === "booked") return { label: "Accepted, set a time", tone: "info", icon: <Handshake aria-hidden /> };
   if (lead.status === "cancelled") {
     return {
       label: lead.cancelledBy === "business" ? "You cancelled" : "Customer cancelled",
@@ -38,7 +38,7 @@ export function leadState(lead: Lead): { label: string; tone: BadgeTone; icon: R
       icon: <CircleX aria-hidden />,
     };
   }
-  return { label: "Waiting for your answer", tone: "peach", icon: <Hourglass aria-hidden /> };
+  return { label: "Waiting for your answer", tone: "wait", icon: <Hourglass aria-hidden /> };
 }
 
 export function kmText(km: number) {

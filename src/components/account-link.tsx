@@ -45,7 +45,7 @@ function CurrentAccountLink() {
   return (
     <ButtonLink
       href="/dashboard"
-      variant="secondary"
+      variant="on-dark-outline"
       className="whitespace-nowrap max-[429px]:px-3 max-[379px]:w-12 max-[379px]:px-0"
       data-testid="header-account"
     >

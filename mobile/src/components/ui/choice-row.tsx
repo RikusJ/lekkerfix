@@ -5,9 +5,9 @@ import { focusOutline, useFocusRing } from "./focus";
 import { Text } from "./text";
 
 // The two ways to sign up always look the same, on the website and in the
-// app: the Customer row on peach-soft with a white house on an ember disc,
-// the Contractor or Business row on white with an apricot wrench on a
-// cocoa disc.
+// app: the Customer row on the green wash with a white house on a green tile,
+// the Contractor or Business row on white with a brass wrench on a slate
+// tile.
 const variants = {
   customer: { bg: colors.brand50, pressed: colors.brand100, disc: colors.brand600, iconColor: colors.white, icon: House },
   business: { bg: colors.white, pressed: colors.brand50, disc: colors.cocoa, iconColor: colors.apricot, icon: Wrench },
@@ -78,7 +78,7 @@ export function ChoiceRow({
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={{ width: disc, height: disc, borderRadius: Math.round(disc * 0.31), backgroundColor: v.disc, alignItems: "center", justifyContent: "center" }}
+        style={{ width: disc, height: disc, borderRadius: radii.card, backgroundColor: v.disc, alignItems: "center", justifyContent: "center" }}
       >
         <Icon size={large ? 30 : 26} color={v.iconColor} strokeWidth={2} />
       </View>

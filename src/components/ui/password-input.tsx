@@ -17,7 +17,7 @@ export function PasswordInput({ id, className = "", ...props }: Omit<ComponentPr
         aria-controls={inputId}
         aria-label={shown ? "Hide password" : "Show password"}
         onClick={() => setShown((s) => !s)}
-        className="absolute right-1.5 top-1/2 inline-flex min-h-11 -translate-y-1/2 items-center gap-1.5 rounded-[10px] px-3 text-[1.0625rem] font-semibold text-ink transition hover:bg-brand-50 [&_svg]:size-5"
+        className="absolute right-1.5 top-1/2 inline-flex min-h-11 -translate-y-1/2 items-center gap-1.5 rounded-badge px-3 text-[1.0625rem] font-semibold text-ink transition hover:bg-brand-50 [&_svg]:size-5"
       >
         {shown ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
         {shown ? "Hide" : "Show"}

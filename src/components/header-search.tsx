@@ -10,8 +10,8 @@ import { readLocation, readWhen, whenOptions } from "@/lib/urls";
 // Pages with a search of their own, or where one would get in the way.
 const NO_SEARCH = /^\/($|login|signup|forgot-password|welcome|auth|request)/;
 
-// The header's search, like Fresha's: on wide screens the compact pill in
-// the middle of the header; on phones and tablets a slim pill under the
+// The header's search, like Fresha's: on wide screens the compact bar in
+// the middle of the header; on phones and tablets a slim box under the
 // logo that opens the full search. On the results page it shows the
 // current search. Not on the home page, which has the big one.
 export function HeaderSearch() {
@@ -66,7 +66,7 @@ function ForPath() {
             setOpenFor(pathname);
             setOpen((o) => !o);
           }}
-          className="flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-full border border-line bg-white px-4 text-left shadow-[0_2px_12px_rgb(43_32_25/0.08)]"
+          className="flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-input bg-white px-4 text-left text-ink"
           data-testid="header-search-open"
         >
           {open ? <X className="size-[1.375rem] shrink-0" aria-hidden /> : <Search className="size-[1.375rem] shrink-0" aria-hidden />}

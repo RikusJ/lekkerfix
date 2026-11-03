@@ -50,7 +50,7 @@ export function AccountMenu() {
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((o) => !o)}
-        className={buttonClass({ variant: "secondary", className: "gap-2 whitespace-nowrap pl-3.5 pr-3" })}
+        className={buttonClass({ variant: "on-dark-outline", className: "gap-2 whitespace-nowrap pl-3.5 pr-3" })}
         data-testid="account-menu"
       >
         <CircleUserRound aria-hidden />
@@ -60,7 +60,7 @@ export function AccountMenu() {
       <div
         id={listId}
         hidden={!open}
-        className="absolute right-0 top-full z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-card border border-line bg-white p-2 shadow-panel"
+        className="focus-on-light absolute right-0 top-full z-40 mt-2 w-72 text-ink max-w-[calc(100vw-2rem)] rounded-card border border-line bg-white p-2 shadow-panel"
       >
         <ul>
           <li>

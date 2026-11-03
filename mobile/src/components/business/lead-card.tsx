@@ -30,7 +30,7 @@ export function leadState(lead: Lead): { label: string; tone: BadgeTone; icon?: 
   if (lead.status === "cancelled") {
     return { label: lead.cancelledBy === "business" ? "You cancelled" : "Customer cancelled", tone: "cancelled" };
   }
-  return { label: "Waiting for your answer", tone: "brand", icon: Hourglass };
+  return { label: "Waiting for your answer", tone: "waiting", icon: Hourglass };
 }
 
 export function kmText(km: number) {

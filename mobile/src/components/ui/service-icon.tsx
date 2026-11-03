@@ -81,7 +81,7 @@ export function ServiceIcon({ icon, size = 22, color = colors.inkSoft, ...props 
   return <Icon size={size} color={color} {...props} />;
 }
 
-// A service's icon in ember on a peach rounded square, as on the service
+// A service's icon in green on a pale green tile, as on the service
 // tiles and in lists of services. Decorative: the service's name is
 // always next to it.
 export function ServiceDisc({ icon, size = 44 }: { icon: IconKey; size?: number }) {

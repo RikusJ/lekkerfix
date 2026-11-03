@@ -123,7 +123,7 @@ export function EmergencyLink({
   return (
     <Link
       href={href}
-      className={`inline-flex min-h-12 items-start gap-2.5 rounded-full py-[11px] pl-3 pr-4 text-lg font-bold leading-[1.625rem] text-alarm transition hover:bg-alarm-tint ${className}`}
+      className={`inline-flex min-h-12 items-start gap-2.5 rounded-input py-[11px] pl-3 pr-4 text-lg font-bold leading-[1.625rem] text-alarm transition hover:bg-alarm-tint ${className}`}
     >
       <Siren className="mt-px size-6 shrink-0" aria-hidden />
       <span>

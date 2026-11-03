@@ -284,7 +284,7 @@ function AskCard() {
         required
       />
       <View style={{ flexDirection: stack ? "column" : "row", gap: 10 }}>
-        <Button size="lg" variant="dark" icon={Search} fullWidth style={stack ? undefined : { flex: 1.25 }} onPress={() => search()} testID="home-ask">
+        <Button size="lg" icon={Search} fullWidth style={stack ? undefined : { flex: 1.25 }} onPress={() => search()} testID="home-ask">
           Search
         </Button>
         <Button

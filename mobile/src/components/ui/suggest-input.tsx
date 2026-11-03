@@ -174,7 +174,7 @@ export function SuggestInput({
                   marginRight: 2,
                   alignItems: "center",
                   justifyContent: "center",
-                  borderRadius: radii.full,
+                  borderRadius: radii.input,
                   backgroundColor: pressed ? colors.brand50 : undefined,
                 },
                 focusOutline(clear.focused),

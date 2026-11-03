@@ -6,7 +6,7 @@ import { Badge } from "./badge";
 type Checked = { checks: BusinessChecks; licence: string; insuredFor: string };
 
 // Only the checks the LekkerFix team has confirmed for this business, like
-// src/components/verified-badges.tsx, as green check badges. Trades with a
+// src/components/verified-badges.tsx, each with the brass seal. Trades with a
 // register show the licence; home help shows the background check.
 export function VerifiedBadges({ business, compact = false }: { business: Checked; compact?: boolean }) {
   const { checks, licence, insuredFor } = business;

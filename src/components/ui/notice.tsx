@@ -4,15 +4,17 @@ import { CircleAlert, CircleCheck, Info } from "lucide-react";
 // A short note in a tinted box, always with an icon:
 //   leaf  "You don't need an account to ask for help." (and other good news)
 //   peach "Requests you made on this phone will be saved to your account."
+//         (information to act on; blue since Workbench, "info" is the same)
 //   sand  "Requests you send are saved on this phone." (plain information)
 //   alarm problems; pass role="alert" when it appears after an action.
 // Other props (id, data-testid, aria-*) go on the box.
 
-export type NoticeTone = "leaf" | "peach" | "sand" | "alarm";
+export type NoticeTone = "leaf" | "info" | "peach" | "sand" | "alarm";
 
 const tones: Record<NoticeTone, { box: string; icon: string; Icon: typeof Info }> = {
   leaf: { box: "bg-leaf-tint text-leaf-ink", icon: "text-leaf", Icon: CircleCheck },
-  peach: { box: "bg-brand-100 text-ink", icon: "text-brand-700", Icon: Info },
+  info: { box: "bg-info-tint text-ink", icon: "text-info", Icon: Info },
+  peach: { box: "bg-info-tint text-ink", icon: "text-info", Icon: Info },
   sand: { box: "bg-sand text-ink", icon: "text-ink-soft", Icon: Info },
   alarm: { box: "bg-alarm-tint text-alarm-ink", icon: "text-alarm", Icon: CircleAlert },
 };

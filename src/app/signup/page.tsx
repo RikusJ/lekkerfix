@@ -97,7 +97,7 @@ function ChoiceCard({ kind, who, title, gives, needs, fine, FineIcon, band }: (t
     >
       {/* Side by side, both bands are as tall as a two-line title. */}
       <span className={`flex items-center gap-4 px-5 py-5 sm:gap-5 sm:px-7 sm:py-6 md:min-h-[9.375rem] ${band}`}>
-        <SignupDisc kind={kind} className="size-16 rounded-[20px] sm:size-[4.25rem]" />
+        <SignupDisc kind={kind} className="size-16 rounded-card sm:size-[4.25rem]" />
         <span className="min-w-0">
           <span className="block text-body-sm font-bold text-ink-soft">{who}</span>
           <span className="heading-panel mt-0.5 block">{title}</span>

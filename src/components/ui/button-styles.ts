@@ -1,6 +1,7 @@
 // Class names for the one button style, shared by <Button>, <ButtonLink> and
 // anything else that has to look like a button (a <summary>, a plain <a>).
-// Every button is a pill with a text label; none is ever greyed out.
+// Every button is a 6px-cornered rectangle with a text label (Workbench:
+// precise, not pills); none is ever greyed out.
 
 export type ButtonVariant = "primary" | "secondary" | "tertiary" | "danger" | "on-dark" | "on-dark-outline";
 export type ButtonSize = "md" | "lg";
@@ -13,9 +14,9 @@ const variants: Record<ButtonVariant, string> = {
   tertiary:
     "border-transparent bg-transparent text-brand-700 underline decoration-[1.5px] underline-offset-4 hover:bg-brand-50 hover:text-brand-800 active:bg-brand-100",
   danger: "border-transparent bg-alarm text-white hover:bg-alarm-ink active:bg-alarm-ink",
-  // On cocoa or brand-700 surfaces.
+  // On slate (cocoa) or brand-700 surfaces, such as the header.
   "on-dark": "border-transparent bg-on-dark text-brand-700 hover:bg-white focus-visible:outline-on-dark",
-  "on-dark-outline": "border-on-dark bg-transparent text-on-dark hover:bg-white/10 focus-visible:outline-on-dark",
+  "on-dark-outline": "border-on-dark-soft bg-transparent text-on-dark hover:border-on-dark hover:bg-white/10 active:bg-white/15 focus-visible:outline-on-dark",
 };
 
 const sizes: Record<ButtonSize, string> = {
@@ -35,7 +36,7 @@ export function buttonClass({
   className?: string;
 } = {}) {
   return [
-    "inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-full border-2 text-center font-bold leading-tight transition-colors",
+    "inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-input border-2 text-center font-bold leading-tight transition-colors",
     "[&_svg]:size-[1.375rem] [&_svg]:shrink-0",
     variants[variant],
     variant === "tertiary" ? sizes[size].replace(/\bpx-\d+\b/, "px-3") : sizes[size],

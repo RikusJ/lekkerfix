@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import {
+  BadgeCheck,
   CalendarCheck,
   CircleAlert,
   CircleCheck,
@@ -39,24 +40,28 @@ export type BadgeTone =
 
 type Look = { bg: string; text: string; icon?: LucideIcon; iconColor?: string; border?: string; dashed?: boolean };
 
-const waiting: Look = { bg: colors.sand, text: colors.inkSoft, icon: Clock };
+const waiting: Look = { bg: colors.waitTint, text: colors.wait, icon: Clock };
 const peach: Look = { bg: colors.brand100, text: colors.brand700 };
-const check: Look = { bg: colors.successTint, text: colors.successInk, icon: CircleCheck, iconColor: colors.success };
+const success: Look = { bg: colors.successTint, text: colors.successInk, icon: CircleCheck, iconColor: colors.success };
+const info: Look = { bg: colors.infoTint, text: colors.info, icon: Info };
+// A check the LekkerFix team made (Licence checked, Insured): the brass seal
+// and ink words, so a check never looks like a request's status.
+const check: Look = { bg: colors.sand, text: colors.ink, icon: BadgeCheck, iconColor: colors.brass, border: colors.line };
 const done: Look = { bg: colors.white, text: colors.ink, icon: CircleCheck, border: colors.lineStrong };
 const alarm: Look = { bg: colors.dangerTint, text: colors.dangerInk, iconColor: colors.danger };
 
 const tones: Record<BadgeTone, Look> = {
   neutral: { bg: colors.sand, text: colors.inkSoft },
   brand: peach,
-  success: check,
+  success,
   warning: waiting,
   danger: { ...alarm, icon: CircleAlert },
-  info: { ...done, icon: Info },
+  info,
   dark: { bg: colors.cocoa, text: colors.onDark },
   waiting,
   choose: peach,
-  accepted: { ...check, icon: Handshake },
-  booked: { ...check, icon: CalendarCheck },
+  accepted: { ...info, icon: Handshake },
+  booked: { ...success, icon: CalendarCheck },
   done,
   cancelled: { bg: colors.stone, text: colors.inkSoft, icon: CircleX },
   emergency: { ...alarm, icon: Siren },
@@ -97,7 +102,7 @@ export function Badge({
           paddingVertical: 3,
           borderRadius: radii.badge,
           backgroundColor: t.bg,
-          borderWidth: t.border ? 1.5 : 0,
+          borderWidth: t.border ? (t.dashed || t.border === colors.lineStrong ? 1.5 : 1) : 0,
           borderColor: t.border,
           borderStyle: t.dashed ? "dashed" : "solid",
         },

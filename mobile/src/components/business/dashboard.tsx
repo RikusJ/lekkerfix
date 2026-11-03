@@ -334,7 +334,7 @@ function Checklist({ business, listings, photoCount }: { business: OwnBusiness; 
                   </Text>
                 ) : null}
               </Text>
-              {step.done ? <Badge tone="check">Done</Badge> : <Text color="inkSoft">{step.detail}</Text>}
+              {step.done ? <Badge tone="success">Done</Badge> : <Text color="inkSoft">{step.detail}</Text>}
             </View>
           </View>
         </Card>
