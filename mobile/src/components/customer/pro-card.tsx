@@ -99,7 +99,7 @@ export function ProCard({
           </Text>
           {business.rating ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <Star size={18} color="#d97706" fill="#f59e0b" />
+              <Star size={18} color={colors.brass} fill={colors.brass} />
               <Text weight="bold" tabular>
                 {business.rating.average.toFixed(1)}
               </Text>

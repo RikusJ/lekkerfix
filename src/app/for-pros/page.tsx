@@ -50,11 +50,11 @@ const groupIcons: Record<ServiceGroup, LucideIcon> = {
 };
 
 const groupTones: Record<ServiceGroup, string> = {
-  repairs: "from-[#f26b1d] to-[#923110]",
+  repairs: "from-[#2f8a68] to-[#155440]",
   "home-help": "from-[#e8a33d] to-[#b45309]",
   outdoor: "from-[#4d9e5f] to-[#14532d]",
   install: "from-[#3b82c4] to-[#1e3a8a]",
-  moving: "from-[#8b6a55] to-[#2b1d14]",
+  moving: "from-[#5f6b70] to-[#1f2a30]",
 };
 
 const joining = [
@@ -112,10 +112,10 @@ export default function ForProsPage() {
         </div>
 
         <div className="relative mt-14 md:mt-20">
-          {/* The glow: Fresha's purple, in LekkerFix orange. */}
+          {/* A soft green glow under the drawings. */}
           <div
             aria-hidden
-            className="absolute inset-x-0 bottom-0 top-1/4 bg-[radial-gradient(60%_80%_at_20%_100%,rgb(242_107_29/0.55),transparent_70%),radial-gradient(55%_75%_at_80%_100%,rgb(255_180_138/0.8),transparent_70%),radial-gradient(40%_60%_at_50%_100%,rgb(180_60_11/0.35),transparent_70%)]"
+            className="absolute inset-x-0 bottom-0 top-1/4 bg-[radial-gradient(60%_80%_at_20%_100%,rgb(47_138_104/0.35),transparent_70%),radial-gradient(55%_75%_at_80%_100%,rgb(191_220_205/0.85),transparent_70%),radial-gradient(40%_60%_at_50%_100%,rgb(29_107_80/0.25),transparent_70%)]"
           />
           <div className={`${containerClass()} relative pb-14 md:pb-24`}>
             <div className="rise-in relative mx-auto max-w-[56rem] [animation-delay:320ms]">
@@ -290,7 +290,7 @@ export default function ForProsPage() {
       {/* The finish: a glowing band. */}
       <section
         aria-labelledby="join-title"
-        className="relative overflow-hidden bg-[radial-gradient(70%_120%_at_10%_100%,#f26b1d,transparent_70%),radial-gradient(60%_120%_at_90%_0%,#ffb48a,transparent_70%),linear-gradient(120deg,#b43c0b,#923110)] py-20 text-center text-on-dark focus-on-dark md:py-28"
+        className="relative overflow-hidden bg-cocoa py-20 text-center text-on-dark focus-on-dark md:py-28"
       >
         <div className={`${containerClass()} reveal`}>
           <h2 id="join-title" className="heading-1 text-balance">

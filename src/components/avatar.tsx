@@ -1,8 +1,9 @@
 // Businesses keep the colour they were given (lib/server/businesses.ts), but
 // white initials need a darker shade to stay readable (4.5:1 or more), so
 // each is shown one or two steps darker. Listed in full so Tailwind keeps them.
+// The default colour (orange-500, from the old look) shows as slate.
 const readable: Record<string, string> = {
-  "bg-orange-500": "bg-orange-700",
+  "bg-orange-500": "bg-cocoa",
   "bg-sky-600": "bg-sky-700",
   "bg-emerald-600": "bg-emerald-700",
   "bg-violet-600": "bg-violet-700",

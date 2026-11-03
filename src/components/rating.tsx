@@ -9,7 +9,7 @@ export function Stars({ value, className = "size-5" }: { value: number; classNam
       {[1, 2, 3, 4, 5].map((n) => (
         <Star
           key={n}
-          className={`${className} ${n <= full ? "fill-amber-500 text-amber-600" : "fill-none text-control"}`}
+          className={`${className} ${n <= full ? "fill-brass text-brass" : "fill-none text-control"}`}
           strokeWidth={2}
           aria-hidden
         />
@@ -23,7 +23,7 @@ export function RatingLine({ rating, className = "" }: { rating: Rating | null; 
   if (!rating) return <span className={`text-ink-soft ${className}`}>New on LekkerFix</span>;
   return (
     <span className={`inline-flex items-center gap-1.5 ${className}`}>
-      <Star className="size-5 shrink-0 fill-amber-500 text-amber-600" aria-hidden />
+      <Star className="size-5 shrink-0 fill-brass text-brass" aria-hidden />
       <span className="font-bold text-ink">{rating.average.toFixed(1)}</span>
       <span className="text-ink-soft">
         ({rating.count} {rating.count === 1 ? "review" : "reviews"})

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Wrench } from "lucide-react";
 import { site } from "@/lib/config";
 
-// The orange square with a wrench and the name. compact keeps only the
+// The green square with a wrench and the name. compact keeps only the
 // square on phones (the name is still read out).
 export function Logo({ light = false, compact = false }: { light?: boolean; compact?: boolean }) {
   return (
