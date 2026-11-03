@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, List, Map as MapIcon, MapPinOff, SearchX, Siren, SlidersHorizontal, Users } from "lucide-react";
+import { ChevronDown, MapPinOff, SearchX, Siren, SlidersHorizontal, Users } from "lucide-react";
 import { useCatalog } from "@/components/catalog-provider";
 import { ProCard } from "@/components/pro-card";
 import { ServiceIcon, ServiceIconDisc } from "@/components/service-icon";
@@ -25,7 +25,6 @@ import { placeAt, suggestPlaces } from "@/lib/places";
 import { closestServices, matchBusinesses, matchServices, popularServices } from "@/lib/search";
 import { proHref, prosHref, readDay, readLocation, readWhen, type ProsQuery } from "@/lib/urls";
 import type { LocationValue } from "@/lib/types";
-import { ResultsMap, type MapPin } from "./results-map";
 
 const sorts = {
   recommended: "Recommended",
@@ -71,12 +70,6 @@ export function ProSearch() {
   const params = useSearchParams();
   const router = useRouter();
   const catalog = useCatalog();
-  // Like Fresha: the map beside the list on wide screens unless hidden
-  // (?view=list), and on phones a Map button that opens it full screen.
-  const listOnly = params.get("view") === "list";
-  const [phoneMap, setPhoneMap] = useState(false);
-  const [active, setActive] = useState<string>();
-  const [hovered, setHovered] = useState<string>();
 
   const q = params.get("q")?.trim() ?? "";
   // "trade" is the older name for "service", still in old links and bookmarks.
@@ -171,17 +164,8 @@ export function ProSearch() {
         ? `No pros for ${inView[0].name} yet`
         : "No pros match your search yet";
 
-  const pins: MapPin[] = rows.map((r) => ({ ...r, href: proHref(r.business.slug, { location, when, day }) }));
-  const showMap = !listOnly && !noMatch && n > 0;
-  const toggle = new URLSearchParams(params);
-  if (listOnly) toggle.delete("view");
-  else toggle.set("view", "list");
-  const toggleHref = `/pros${toggle.size ? `?${toggle}` : ""}`;
-  const center = point ? { ...point, name: placeName } : undefined;
-
   return (
-    <div className={showMap ? "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-8" : "mx-auto max-w-[1120px]"}>
-    <div className="min-w-0">
+    <div>
       {unknownPlace && <UnknownPlace label={unknownPlace.label} href={href} />}
 
       {!q && <ServiceChips catalog={catalog} selected={service} href={href} />}
@@ -222,7 +206,6 @@ export function ProSearch() {
                 </>
               )}
             </h2>
-            <div className="flex items-start gap-2">
             <Filters
               emergency={emergency}
               emergencyOffered={emergencyOffered}
@@ -230,19 +213,6 @@ export function ProSearch() {
               canSortByDistance={Boolean(point)}
               onChange={(patch) => router.replace(href(patch), { scroll: false })}
             />
-            {n > 0 && (
-              <Link
-                href={toggleHref}
-                replace
-                scroll={false}
-                className={`${chipClass(false)} max-lg:hidden`}
-                data-testid="map-toggle"
-              >
-                <MapIcon aria-hidden />
-                {listOnly ? "Show map" : "Hide map"}
-              </Link>
-            )}
-            </div>
           </div>
 
           <DayTabs day={day} when={when} href={href} />
@@ -254,15 +224,15 @@ export function ProSearch() {
           )}
 
           {n > 0 ? (
-            <div className={`mt-6 grid gap-x-6 gap-y-9 sm:grid-cols-2 ${showMap ? "" : "lg:grid-cols-3"}`}>
-              {pins.map((r) => (
-                <div
+            <div className="mt-6 grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+              {rows.map((r) => (
+                <ProCard
                   key={r.business.slug}
-                  onMouseEnter={() => setHovered(r.business.slug)}
-                  onMouseLeave={() => setHovered(undefined)}
-                >
-                  <ProCard business={r.business} km={r.km} service={inView[0]?.slug} href={r.href} />
-                </div>
+                  business={r.business}
+                  km={r.km}
+                  service={inView[0]?.slug}
+                  href={proHref(r.business.slug, { location, when, day })}
+                />
               ))}
             </div>
           ) : (
@@ -287,36 +257,6 @@ export function ProSearch() {
           )}
         </>
       )}
-    </div>
-
-    {showMap && (
-      <>
-        <div className="sticky top-24 max-lg:hidden">
-          <ResultsMap pins={pins} active={active} hovered={hovered} onPick={setActive} center={center} className="h-[calc(100dvh-8rem)]" />
-        </div>
-        {/* Phones and tablets: a Map button, and the map full screen. */}
-        <button
-          type="button"
-          onClick={() => setPhoneMap(true)}
-          className="fixed bottom-5 left-1/2 z-20 flex min-h-12 -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-5 font-bold text-white shadow-panel lg:hidden"
-          data-testid="phone-map-open"
-        >
-          <MapIcon className="size-5" aria-hidden /> Map
-        </button>
-        {phoneMap && (
-          <div className="fixed inset-0 z-40 bg-white lg:hidden" role="dialog" aria-label="Map">
-            <ResultsMap pins={pins} active={active} onPick={setActive} center={center} raiseCard className="size-full rounded-none" />
-            <button
-              type="button"
-              onClick={() => setPhoneMap(false)}
-              className="absolute bottom-5 left-1/2 z-20 flex min-h-12 -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-5 font-bold text-white shadow-panel"
-            >
-              <List className="size-5" aria-hidden /> List
-            </button>
-          </div>
-        )}
-      </>
-    )}
     </div>
   );
 }
