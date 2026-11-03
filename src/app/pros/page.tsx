@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { site } from "@/lib/config";
-import { PageContainer } from "@/components/ui";
 import { ProSearch } from "./pro-search";
 
 export const metadata: Metadata = {
@@ -10,7 +9,8 @@ export const metadata: Metadata = {
 
 export default function ProsPage() {
   return (
-    <PageContainer className="pb-16 pt-5 md:pb-24 md:pt-8">
+    // Wider than other pages: the map sits beside the list.
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-5 sm:px-6 md:pb-24 md:pt-8 lg:px-10">
       {/* Like Fresha, the search (in the header) is the heading. */}
       <h1 className="sr-only">Find a business in {site.city}</h1>
       <Suspense
@@ -24,6 +24,6 @@ export default function ProsPage() {
       >
         <ProSearch />
       </Suspense>
-    </PageContainer>
+    </div>
   );
 }
