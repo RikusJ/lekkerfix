@@ -1,17 +1,35 @@
 # LekkerFix
 
-LekkerFix is "Fresha for home services": homeowners find and book checked local businesses for everything a home needs, from plumbers and electricians to domestic workers, nannies, cleaners, builders, gardeners, pool technicians, security installers and movers.
+LekkerFix connects people with checked local businesses for everything a home needs, from plumbers and electricians to domestic workers, nannies, cleaners, builders, gardeners, pool technicians, security installers and movers.
 
-Real businesses sign up, are approved by the LekkerFix team, and list their own services and prices. Customers search for what they need, where and when, compare businesses by price, photos and reviews, book one of a business's services for a day, and talk to it directly. There are no quotes. Everything is stored in [Supabase](https://supabase.com) (Postgres and Supabase Auth).
+Real businesses sign up, are approved by the LekkerFix team, and list their own services and prices. Customers search for what they need, where and when, compare businesses by price, photos and reviews, request a job from the business they choose (one of its listed services, or "Something else" they describe), and talk to it directly. The business accepts or turns the request down. There are no quotes: for anything without a set price, the two agree the price directly. Customers pay the business directly; LekkerFix doesn't take payments (yet).
+
+Planned launch areas are **Windhoek (Namibia)** and **the Western Cape (South Africa)**. The code is currently set up for Cape Town only: see [Markets](#markets).
+
+This repository holds the website (Next.js, at the root) and the Android and iOS app (Expo, in [`mobile/`](mobile/README.md)), which share the website's logic. Everything is stored in [Supabase](https://supabase.com) (Postgres and Supabase Auth). Instructions for Claude Code are in [`CLAUDE.md`](CLAUDE.md); [`AGENTS.md`](AGENTS.md) and [`mobile/AGENTS.md`](mobile/AGENTS.md) hold the framework rules for coding agents.
 
 ## How it works
 
 1. **A business signs up** at `/signup/business` with its name, main service, where it works from and how far it travels. It starts as *pending* and isn't shown on the site yet.
 2. **An admin reviews it** at `/admin/businesses`, ticks the checks they've confirmed (ID, background, licence, insurance) and approves it. Only confirmed checks are shown to customers.
 3. **The business adds its services, prices and photos** at `/business/services` and `/business/photos`: a fixed price, a starting price, an hourly rate or no set price, plus a logo, a cover photo and up to 12 photos of its work. Approved businesses appear in search, on the home page and on their profile at `/pros/[slug]`, with their photos and star rating.
-4. **A customer books a business**, like on Fresha: they search for what they need, where and when (the home page), see the businesses that do it there with their photos and prices (`/pros`), open one (`/pros/[slug]`) and press Book on one of its services. Booking (`/request`) has three steps: the service, the day and time of day (the business confirms the exact time), then the details to confirm (the problem, photos, the address and how to reach them). `/request` without a business sends them to `/pros`. Customers don't need an account: their request gets a private link (`/jobs/[id]`). Customers who want one can sign up at `/signup/customer` (with an email or with Google): their requests are then saved to it, so they see them on any device, and their details are filled in next time.
-5. **The business accepts or turns it down** from `/business/requests`. It sees the customer's name, number and address straight away, so it can call or WhatsApp them first, then accept with a day and time (the appointment) or say why it can't (the customer then chooses another). The two can also send messages on the request. The customer pays the business directly; online payments aren't built yet.
+4. **A customer requests a job from a business**: they search for what they need, where and when (the home page), see the businesses that do it there with their photos and prices (`/pros`), open one (`/pros/[slug]`) and press Book on one of its services. The request (`/request`) has three steps: the service (one of the business's listed services, or "Something else" to describe work it doesn't list, with the price agreed directly), the preferred day and time of day (or "As soon as possible" for services that take emergency call-outs), then the details to confirm (the problem, photos, the address and how to reach them). `/request` without a business sends them to `/pros`. Customers don't need an account: their request gets a private link (`/jobs/[id]`). Customers who want one can sign up at `/signup/customer` (with an email or with Google): their requests are then saved to it, so they see them on any device, and their details are filled in next time.
+5. **The business accepts or turns it down** from `/business/requests`. It sees the customer's name, number and address straight away, so it can call or WhatsApp them first, then accept or say why it can't (the customer then chooses another, and this business can't be chosen for that request again). Today, accepting means entering an exact day and start time, and the job then shows as confirmed: see [Booking: built today and intended](#booking-built-today-and-intended). The two can send messages on the request from the start. The customer pays the business directly; online payments aren't built yet.
 6. **Afterwards** the customer marks the job done and leaves a star review, which shows on the business's profile. If the business didn't do what it should, the customer logs a complaint; the LekkerFix team sees it at `/admin/complaints` and answers within 2 working days.
+
+## Booking: built today and intended
+
+Four things are kept apart: the customer's **preferred** day and time, the job being **accepted**, an **estimated** day or time window, and a **confirmed appointment**.
+
+**Built today** (`src/app/request/request-wizard.tsx`, `mobile/src/components/customer/request-wizard.tsx`, `src/lib/server/requests.ts`, `src/lib/server/jobs.ts`):
+
+- **Preferred day and time.** For visit services (cleaning, gardening, pool and so on) the customer picks how often, a first date and how long, and that date is saved. For other services the customer picks a day and a time of day; the day is saved as a rough timing ("Today", "This week"...) plus a line like "Best day: Thu 16 Oct, morning." in the description.
+- **Price.** The chosen listing's name, price, price type (fixed, from, hourly or no set price) and duration are copied onto the request. Nothing is paid or approved in the app. "Something else" has no price; it's agreed directly.
+- **Waiting.** The request is `open` ("Waiting for the business") and goes to the one business chosen. The customer can cancel it, or choose another business while waiting.
+- **Accepting is confirming.** The business accepts with an exact day, start time and (optionally) length, which can differ from the customer's preferred day. The request becomes `booked` and shows as "Confirmed" straight away. Turning down needs a reason.
+- **After that**, either side can ask to move the time (the other side accepts or declines it) or cancel with a reason. Both get emails, a reminder the day before, and calendar files; the business has a schedule (`/business/schedule`). The customer marks the job done, then can review or complain.
+
+**Intended, not built yet:** accepting should mean the business agrees to take the work on, not that a time is fixed. LekkerFix would then show an estimated date or time window, the business could update it after accepting, and the exact appointment would be arranged through LekkerFix messages or by phone. No calendar, availability management or automatic confirmation is planned. This needs product and database changes and hasn't been started.
 
 ## Pages
 
@@ -20,7 +38,7 @@ Real businesses sign up, are approved by the LekkerFix team, and list their own 
 | Everyone | Home: search, services by group, listed services, newest businesses | `/` |
 | Everyone | Find a pro: any service, near any suburb or address | `/pros` |
 | Everyone | Business profile: photos, services and prices, reviews, checks, areas covered | `/pros/[slug]` |
-| Customers | Search what, where and when, compare businesses, then book: service, day and time, confirm | `/`, `/pros`, `/pros/[slug]`, `/request` |
+| Customers | Search what, where and when, compare businesses, then request a job: service (or "Something else"), preferred day and time, confirm | `/`, `/pros`, `/pros/[slug]`, `/request` |
 | Customers | Your request: call, WhatsApp or message the business, choose another, mark it done, review, complain, save to my account | `/jobs/[id]` |
 | Customers | Optional account: sign up, my requests, my details | `/signup/customer`, `/my-requests`, `/account` |
 | Everyone | Sign up as a customer or a business (email or Google), log in, reset password | `/signup`, `/login`, `/forgot-password`, `/welcome` |
@@ -140,7 +158,7 @@ To make someone else an admin later, run `npm run create-admin` again with their
 
 ## The app's API
 
-The Android app (`mobile/`) talks to the website through a JSON API under `/api/v1`. `src/lib/api/contract.ts` lists every endpoint with what it takes and returns. It runs the same checks and changes as the website's forms, from the same code in `src/lib/server/`.
+The app (`mobile/`) talks to the website through a JSON API under `/api/v1`. `src/lib/api/contract.ts` lists every endpoint with what it takes and returns. It runs the same checks and changes as the website's forms, from the same code in `src/lib/server/`.
 
 - Customer accounts are optional, as on the website: a request's id is still its private link. A request sent with a signed-in customer's token is also saved to their account, and the app saves the requests made on the phone to the account when the customer signs up (only when that signs them in straight away) or logs in.
 - Signed-in endpoints need `Authorization: Bearer <access token>` from the app's Supabase sign-in. They act as that person, so row level security applies. Business endpoints answer 403 for customer accounts, and customer endpoints (`/api/v1/me/requests`) for businesses. The API never reads cookies, so it allows calls from any origin (CORS).
@@ -163,15 +181,27 @@ Service categories (name, keywords people type, common problems, booking type) a
 
 The "Where?" box is free text too. It suggests:
 
-- Suburbs from a local list of about 110 places in the launch area (`src/lib/places.ts`), closest names first, with typos forgiven ("rondebsch"), other names ("CBD", "Stellies") and postal codes ("7700").
-- Street addresses from [Photon](https://photon.komoot.io) (OpenStreetMap), limited to the launch area. If Photon is unreachable, suburb suggestions still work.
+- Suburbs from a local list of about 110 places in the Cape Town metro area (`src/lib/places.ts`), closest names first, with typos forgiven ("rondebsch"), other names ("CBD", "Stellies") and postal codes ("7700").
+- Street addresses from [Photon](https://photon.komoot.io) (OpenStreetMap), limited to a box around Cape Town (`site.geocoder.bbox`). If Photon is unreachable, suburb suggestions still work.
 - Your current location, from the browser.
 
 A picked location carries coordinates, so businesses are sorted by real distance and filtered by how far each one travels. In production, swap Photon for Google Places; the geocoder settings are in `src/lib/config.ts`, and the box is `src/components/location-input.tsx`.
 
+## Markets
+
+The planned launch areas are **Windhoek, Namibia** and **the Western Cape, South Africa** (starting with some areas, not every town at once). The code supports one market at a time and is set up for Cape Town:
+
+- `src/lib/config.ts`: one city (`Cape Town`), currency (`ZAR`, shown as `R`), locale (`en-ZA`), map centre and the address-suggestion box. These are placeholders.
+- `src/lib/places.ts`: about 110 Cape Town metro suburbs (no Windhoek places yet).
+- `src/lib/phone.ts`: WhatsApp links are only made for South African numbers (`0...` or `27...`); other numbers still get a call link.
+- Times are shown in UTC+2 all year, which is right for both countries.
+- The privacy policy (`src/app/privacy/page.tsx`) refers to South Africa's POPIA only.
+
+Windhoek and per-market currency, phone numbers, places and settings aren't built yet. Keep market-specific values in `src/lib/config.ts` and `src/lib/places.ts` rather than in pages.
+
 ## Settings
 
-The launch city, currency and geocoder are placeholders in `src/lib/config.ts` (Cape Town, rand, Photon). Change them there and the site follows; suburbs are in `src/lib/places.ts`.
+The city, currency and geocoder in `src/lib/config.ts` are placeholders (Cape Town, rand, Photon). Change them there and the site and app follow; suburbs are in `src/lib/places.ts`.
 
 The support address is `supportEmail` in `src/lib/config.ts`: `hello@lekkerfix.com`. The privacy policy, the app's Account screen and account deletion all send people there (the app picks it up from the same file), so before launch make sure that mailbox receives mail, or change the address there. Have the privacy policy at `src/app/privacy/page.tsx` checked against how you actually run LekkerFix, and add who runs it (the business's name and address), which POPIA asks for.
 
@@ -181,8 +211,26 @@ The support address is `supportEmail` in `src/lib/config.ts`: `hello@lekkerfix.c
 - `src/lib/server/`: everything that talks to Supabase (`catalog.ts` for the public catalog, `auth.ts`, `jobs.ts` for requests, messages, reviews and complaints, plus the dashboards' data).
 - `src/lib/supabase/`: the Supabase clients and environment settings. `src/proxy.ts` keeps sign-ins fresh.
 - `src/app/`: pages. `business/` and `admin/` are the dashboards.
-- `src/app/api/v1/`: the JSON API the Android app uses, described in `src/lib/api/contract.ts`.
+- `src/app/api/v1/`: the JSON API the app uses, described in `src/lib/api/contract.ts`.
+- `src/lib/` (outside `server/` and `supabase/`): pure logic shared with the app, which imports it as `@shared/*` (search, places, prices, jobs, appointments, config, types, the API contract). A change there changes the app too.
+- `src/components/ui/`: the website's UI kit. `src/app/globals.css`: the design tokens (colours, type, radius, shadows), mirrored in `mobile/src/lib/theme.ts`. The current look is not final; see `CLAUDE.md`.
+- `mobile/`: the app. See [`mobile/README.md`](mobile/README.md).
 
 ## Stack
 
-Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS 4, lucide-react icons, Supabase (Postgres and Auth).
+- Website: Next.js 16.4 (App Router, Cache Components), React 19.3, TypeScript, Tailwind CSS 4, lucide-react icons, Supabase (Postgres and Auth) via `@supabase/ssr`, hosted on Vercel (`vercel.json` holds the reminder cron).
+- App: Expo SDK 58, React Native 0.88, Expo Router, TypeScript, lucide-react-native, run in Expo Go.
+
+## Commands
+
+At the root:
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Runs the website at http://localhost:3000 |
+| `npm run build`, `npm run start` | Builds and runs the production website |
+| `npm run lint` | ESLint (skips `mobile/`) |
+| `npx next typegen`, then `npx tsc --noEmit` | Typechecks the website (there's no script for it). `typegen` writes the route types (like `PageProps`) into `.next/`; without it, or a `dev`/`build` run first, `tsc` fails on a fresh clone |
+| `npm run create-admin` | Creates an admin account, or makes an account an admin |
+
+The app's commands are in [`mobile/README.md`](mobile/README.md). There are no automated tests or CI yet: check changes with the linter, the typecheckers and by trying them.

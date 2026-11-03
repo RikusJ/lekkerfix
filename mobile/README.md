@@ -1,8 +1,23 @@
-# LekkerFix for Android
+# LekkerFix app (Android and iOS)
 
-The LekkerFix app for customers and businesses, built with [Expo](https://expo.dev) (React Native). Customers search for what they need, where and when, compare businesses by their prices, photos and reviews, book one for a day, and talk to it directly; businesses log in to accept or turn down requests, message customers, and manage their services, photos and profile. The admin area stays on the website.
+The LekkerFix app for customers and businesses, built with [Expo](https://expo.dev) SDK 58 (React Native 0.88, Expo Router, TypeScript, lucide-react-native). Customers search for what they need, where and when, compare businesses by their prices, photos and reviews, request a job from the one they choose (a listed service, or "Something else" they describe), and talk to it directly; businesses log in to accept or turn down requests, message customers, and manage their services, photos and profile. The admin area stays on the website. How booking works today, and how it's meant to work, is in the main README ("Booking: built today and intended").
 
-The app has no database of its own. It talks to the website's JSON API (`/api/v1`, described in `../src/lib/api/contract.ts`) and signs businesses in with the same Supabase project. Customers don't need an account, as on the website: the app remembers the requests made on the phone.
+The app is meant for **Android and iOS**. Today only Android is set up and documented: `app.json` has no iOS bundle identifier yet, and `eas.json` only has Android build settings. See [iOS](#ios) below.
+
+The app has no database of its own. It talks to the website's JSON API (`/api/v1`, described in `../src/lib/api/contract.ts`) and signs customers and businesses in with the same Supabase project. Customers don't need an account, as on the website: the app remembers the requests made on the phone.
+
+## Commands
+
+In `mobile/`:
+
+| Command | What it does |
+| --- | --- |
+| `npm run start` (or `npx expo start`) | Starts the Expo dev server; scan the QR code with Expo Go |
+| `npm run android` | The same, opening Android straight away |
+| `npm run web` | The app in a browser, for a quick look |
+| `npm run typecheck` | `tsc --noEmit` for the app |
+
+Add packages only with `npx expo install` (see `AGENTS.md`). There are no automated tests or CI in the repository.
 
 ## Try it on your phone (Windows PowerShell)
 
@@ -47,7 +62,7 @@ If the phone can't connect, allow Node.js through Windows Firewall on private ne
 
 ### In a browser
 
-`npx expo start --web` (or press `w` once Expo is running) opens the app in a browser. It's handy for a quick look, and the automated tests use it. With the website on the same PC, `EXPO_PUBLIC_API_URL` can be `http://localhost:3000`.
+`npx expo start --web` (or press `w` once Expo is running) opens the app in a browser. It's handy for a quick look, but it isn't a phone: check layout, the keyboard and touch on a real device too. With the website on the same PC, `EXPO_PUBLIC_API_URL` can be `http://localhost:3000`.
 
 ## Build an installable app (EAS)
 
@@ -80,6 +95,10 @@ The `development` profile is for a custom development build, only needed if the 
 
 **The package name can't change.** The app is `com.lekkerfix.app` (`android.package` in `app.json`), the domain lekkerfix.com reversed. Once the first build is uploaded to Google Play, that name is the app's identity for good: change it before the first upload if it should be different, never after.
 
+### iOS
+
+iOS is a target but isn't set up yet. Before the first iOS build: add `ios.bundleIdentifier` to `app.json` (like the Android package, it can't change after the first App Store upload), add iOS settings to `eas.json` if needed, and have an Apple Developer account. The app hasn't been tried on an iPhone yet.
+
 ### Android details
 
 - **Target API level:** Expo SDK 58 (React Native 0.88) builds with `targetSdk` 36 and `compileSdk` 37 (minimum Android 7, API 24), as Google Play asks, so no extra build settings are needed (no `expo-build-properties`).
@@ -99,11 +118,11 @@ The `development` profile is for a custom development build, only needed if the 
   - `business/`: log in, sign up, forgot password, a lead (`leads/[id]`: accept, turn down, messages), photos, services (`services/index`, `services/[id]` where the id is `new` or a service's id), the business profile and the account.
 - `src/lib/`: everything that isn't a screen.
   - `api.ts`: one typed function per API endpoint, `ApiError` and the error helpers.
-  - `auth.tsx`: the signed-in business (`useAuth()`), using `supabase.ts`.
+  - `auth.tsx`: the signed-in customer or business (`useAuth()`), using `supabase.ts`.
   - `catalog.tsx`: services, businesses and listings (`useCatalog()`), kept on the phone so the app opens offline.
   - `my-requests.ts`: the requests made on this phone.
   - `routes.ts`: links between screens.
-  - `env.ts`: the `.env` settings. `theme.ts`: the website's colours, spacing and type.
+  - `env.ts`: the `.env` settings. `theme.ts`: the design tokens (colours, spacing, type), the same values as the website's `src/app/globals.css`. Change both together. The current look isn't final: see the root `CLAUDE.md` before restyling.
 - `src/components/ui/`: the UI kit (buttons, fields, cards, notices, the "What do you need?" and "Where?" boxes...), all exported from `@/components/ui`.
 - `src/components/customer/`, `src/components/business/`: parts used by the customer and business screens.
 
@@ -120,4 +139,4 @@ The app uses the website's own logic instead of copies: `../src/lib/types.ts`, `
 - Load data with the functions in `api`, show `LoadingView` while loading and `ErrorView` with `onRetry` when it fails, and put `errorMessage(e)` in a `<Notice tone="error">` above a form's button and `fieldErrors(e)` on the fields.
 - Navigate with `router.push(...)` or `<Link>` from `expo-router` and the helpers in `src/lib/routes.ts`. Set a screen's header title with `<Stack.Screen options={{ title }} />`.
 - Copy is plain, short and friendly, using the website's wording where a screen mirrors a page. No dashes as punctuation in the app's text.
-- Check with `npx tsc --noEmit`, and `npx expo export --platform android` and `--platform web` (to a folder outside the repo, with `--output-dir`).
+- Check with `npm run typecheck` (or `npx tsc --noEmit`), and `npx expo export --platform android` and `--platform web` (to a folder outside the repo, with `--output-dir`).
