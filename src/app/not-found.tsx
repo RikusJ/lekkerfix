@@ -6,7 +6,7 @@ import { ButtonLink, PageContainer } from "@/components/ui";
 export default function NotFound() {
   return (
     <PageContainer width="text" className="py-16 text-center md:py-24">
-      <span className="mx-auto grid size-16 place-items-center rounded-full bg-brand-100 text-brand-700" aria-hidden>
+      <span className="mx-auto grid size-16 place-items-center rounded-card bg-brand-100 text-brand-700" aria-hidden>
         <MapPinOff className="size-8" />
       </span>
       <p className="mt-6 text-body-sm font-bold text-brand-700">Page not found</p>

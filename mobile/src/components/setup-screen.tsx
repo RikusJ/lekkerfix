@@ -48,7 +48,7 @@ export function SetupScreen({ problems }: { problems: EnvProblem[] }) {
 function Step({ n, children }: { n: number; children: ReactNode }) {
   return (
     <View style={{ flexDirection: "row", gap: 12 }}>
-      <View style={{ width: 32, height: 32, borderRadius: radii.full, backgroundColor: colors.brand600, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: 32, height: 32, borderRadius: radii.input, backgroundColor: colors.brand600, alignItems: "center", justifyContent: "center" }}>
         <Text weight="bold" allowFontScaling={false} style={{ color: colors.white, lineHeight: 22 }}>
           {n}
         </Text>

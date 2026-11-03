@@ -11,6 +11,7 @@ import { getCatalog } from "@/lib/server/catalog";
 import { leadsFor } from "@/lib/server/jobs";
 import type { Lead, Service } from "@/lib/types";
 import { SetupBusiness } from "../setup-business";
+import { formatPhone } from "@/lib/phone";
 
 export const metadata: Metadata = { title: "Schedule" };
 
@@ -146,7 +147,7 @@ function Item({ lead, service, showDay = false }: { lead: Lead; service?: Servic
             <p className="flex items-start gap-2">
               <UserRound className="mt-0.5 size-5 shrink-0 text-ink-soft" aria-hidden />
               <span>
-                {contact.name}, <span className="tabular-nums">{contact.phone}</span>
+                {contact.name}, <span className="tabular-nums">{formatPhone(contact.phone)}</span>
               </span>
             </p>
           )}

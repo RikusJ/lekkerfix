@@ -66,11 +66,11 @@ Keep these four ideas separate in code, copy and docs: the customer's **preferre
 | Font | Archivo (`next/font`, `src/app/layout.tsx`) | Archivo (`assets/fonts`, loaded in `app/_layout.tsx`) |
 | Icons | `lucide-react` | `lucide-react-native` |
 
-**Approved identity: "Workbench"** (chosen by the owner on 2026-11-03). Slate and white, fynbos green for actions, brass for the seals on checks and for stars, Archivo with semi-expanded headings, small corners, mostly flat. Prices, ratings and checks line up so customers can compare. The previews and the audit behind it are in the "LekkerFix design directions" artifact (https://claude.ai/artifact/6SWkXWnD9SDqnzdLae4qFR). The rollout is in steps: tokens and fonts on both platforms, then the UI kits, then the key screens, then everything else. Until it's finished, some components still have the old shapes (pill buttons, large corners); move them to Workbench, don't copy them. The two token files hold the same values: change both together. Light mode only; no dark mode without approval.
+**Approved identity: "Workbench"** (chosen by the owner on 2026-11-03). Slate and white, fynbos green for actions, brass for the seals on checks and for stars, Archivo with semi-expanded headings, small corners, mostly flat. Prices, ratings and checks line up so customers can compare. The previews and the audit behind it are in the "LekkerFix design directions" artifact (https://claude.ai/artifact/6SWkXWnD9SDqnzdLae4qFR). It's rolled out on both platforms: tokens and fonts, the UI kits, every screen, and the mark (a brass wrench on slate) in the logo, app icon, splash screen and favicon. If you find a leftover of the old look (pill buttons, large corners, orange), move it to Workbench; don't copy it. The two token files hold the same values: change both together. Light mode only; no dark mode without approval.
 
 ### Standards every design must meet
 
-- Text never below 16px (web) or 16sp (app); website body text about 18px. (The app's tab labels are 15sp today: fix when the app is restyled.)
+- Text never below 16px (web) or 16sp (app); website body text about 18px.
 - WCAG 2.2 AA. Never show meaning by colour alone: status has an icon and words.
 - Touch targets at least 48px where practical; one obvious main action per view.
 - Visible focus, logical keyboard order, reduced-motion support.

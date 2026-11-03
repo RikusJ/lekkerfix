@@ -84,7 +84,7 @@ export default function RootLayout() {
             <Stack screenOptions={headerOptions}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "LekkerFix" }} />
               <Stack.Screen name="pros/[slug]" options={{ title: "", ...withHome }} />
-              <Stack.Screen name="request" options={{ title: "Book", ...withHome }} />
+              <Stack.Screen name="request" options={{ title: "Request", ...withHome }} />
               <Stack.Screen name="jobs/[id]" options={{ title: "Your request", ...withHome }} />
               {/* The log-in and sign-up screens show only "Back": their own title says the rest. */}
               <Stack.Screen name="customer/signup" options={{ title: "" }} />

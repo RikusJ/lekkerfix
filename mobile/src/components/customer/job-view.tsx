@@ -54,6 +54,7 @@ import { BusinessChoice } from "./business-choice";
 import { formatKm, yearsText } from "./pro-card";
 import { IconLine, firstName } from "./parts";
 import { addPhotos } from "./photos";
+import { formatPhone } from "@shared/phone";
 
 // How the page offers to keep the request (see RequestSaveState in
 // @shared/types): in the signed-in customer's account, can be saved to it,
@@ -341,7 +342,7 @@ export function Accepted({ job, service, business, onJob }: { job: CustomerJob; 
             ) : null}
             {job.estimate?.updatedAt ? <Text color="ink">{`Updated ${formatDateTime(job.estimate.updatedAt)}`}</Text> : null}
             <Text color="ink">
-              {`${estimate ? "This is an estimate, not an appointment yet. " : ""}${first} will contact you on ${job.phone} to agree the exact time. You can also call, WhatsApp or message them below.`}
+              {`${estimate ? "This is an estimate, not an appointment yet. " : ""}${first} will contact you on ${formatPhone(job.phone)} to agree the exact time. You can also call, WhatsApp or message them below.`}
             </Text>
           </View>
         </View>
@@ -402,7 +403,7 @@ export function Booked({ job, service, business, onJob }: { job: CustomerJob; se
                 ? `How did ${first} do? Leave a review below to help others choose.`
                 : done
                   ? "Is everything done? Confirm it, or tell us if something isn't right."
-                  : `${business.name} is coming then. ${first} has your number (${job.phone}) and address.`}
+                  : `${business.name} is coming then. ${first} has your number (${formatPhone(job.phone)}) and address.`}
             </Text>
           </View>
         </View>
@@ -418,7 +419,7 @@ export function Booked({ job, service, business, onJob }: { job: CustomerJob; se
                   title: `${business.name}: ${job.title}`,
                   startsAt,
                   hours: appointment?.hours ?? null,
-                  details: `${business.contactName}${business.phone ? `, ${business.phone}` : ""}. LekkerFix request #${job.number}.`,
+                  details: `${business.contactName}${business.phone ? `, ${formatPhone(business.phone)}` : ""}. LekkerFix request #${job.number}.`,
                   location: [job.address, job.location.label].filter(Boolean).join(", "),
                 }),
                 "Add it to your calendar by hand.",
@@ -640,7 +641,7 @@ export function ComplaintBox({
             {complaint.note || "Our team has dealt with it."}
           </Notice>
         ) : (
-          <Text>{`We'll contact you within 2 working days on ${job.phone}${job.email ? ` or ${job.email}` : ""}.`}</Text>
+          <Text>{`We'll contact you within 2 working days on ${formatPhone(job.phone)}${job.email ? ` or ${job.email}` : ""}.`}</Text>
         )}
       </Card>
     );
@@ -939,7 +940,7 @@ export function KeepRequest({
         <Text color="inkSoft">
           {onPhone
             ? "It's in My requests on this phone. Its link is your private way back from anywhere, and anyone with it can see this request."
-            : "Keep this request's link. It's your private way back to your messages and booking, and anyone with it can see this request."}
+            : "Keep this request's link. It's your private way back to your messages and request, and anyone with it can see this request."}
         </Text>
         <Text selectable size="sm" style={{ borderRadius: radii.input, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: colors.canvas }}>
           {url}

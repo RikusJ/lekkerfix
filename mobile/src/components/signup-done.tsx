@@ -31,7 +31,7 @@ export function SignupDone({ done, account }: { done: SignupDoneState; account: 
           style={{
             width: 64,
             height: 64,
-            borderRadius: radii.full,
+            borderRadius: radii.card,
             backgroundColor: confirm ? colors.brand100 : colors.successTint,
             alignItems: "center",
             justifyContent: "center",

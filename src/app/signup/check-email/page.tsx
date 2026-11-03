@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Check your email" };
 export default function CheckEmailPage(props: PageProps<"/signup/check-email">) {
   return (
     <AuthShell title="Check your email">
-      <span className="grid size-16 place-items-center rounded-full bg-brand-100 text-brand-700" aria-hidden>
+      <span className="grid size-16 place-items-center rounded-card bg-brand-100 text-brand-700" aria-hidden>
         <MailCheck className="size-8" />
       </span>
       <p className="mt-5">

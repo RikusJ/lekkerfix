@@ -17,6 +17,7 @@ import { colors } from "@/lib/theme";
 import { EstimateFields, type EstimateValues } from "../appointments/estimate-fields";
 import type { Errors } from "./business-fields";
 import { problemsText, useFormFocus } from "./form-bits";
+import { formatPhone } from "@shared/phone";
 
 export function capitalise(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -48,7 +49,7 @@ function Contact({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["con
       <ContactButtons phone={contact.phone} name={first} whatsappText={`Hi ${first}, it's about your LekkerFix request #${lead.number}: ${lead.title}`} />
       <View style={{ gap: 12 }}>
         <Row label="Name" value={contact.name} />
-        <Row label="Mobile number" value={contact.phone} />
+        <Row label="Mobile number" value={formatPhone(contact.phone)} />
         <Row label="Address" value={[contact.address, lead.location.label].filter(Boolean).join(", ")} />
         {contact.accessNotes ? <Row label="Getting in" value={contact.accessNotes} /> : null}
       </View>
@@ -85,7 +86,7 @@ export function AcceptPanel({
   const focus = useFormFocus(scrollRef);
   const listing = lead.listing;
   const priceNote = listing
-    ? `${capitalise(customer)} chose “${listing.name}” at ${listingPrice(listing)}. If the job needs a different price, agree it with ${customer} before you start.`
+    ? `${capitalise(customer)} chose “${listing.name}” (${listingPrice(listing)}). If the job needs a different price, agree it with ${customer} before you start.`
     : `There's no set price for this. Agree the price with ${customer} before you start, by phone or a message here.`;
 
   async function accept() {

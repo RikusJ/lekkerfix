@@ -20,14 +20,14 @@ const archivo = Archivo({
 
 export const metadata: Metadata = {
   title: {
-    default: `${site.name}: home services in ${site.city}, booked today`,
+    default: `${site.name}: checked local help for your home`,
     template: `%s | ${site.name}`,
   },
-  description: `Book vetted pros for everything your home needs in ${site.city}: plumbers, electricians, domestic workers, cleaners, gardeners, pool and security pros, and more. Compare prices, photos and reviews, choose your business, and talk to them directly.`,
+  description: `Find checked local pros for everything your home needs in ${site.city}: plumbers, electricians, domestic workers, cleaners, gardeners, pool and security pros, and more. Compare prices, photos and reviews, choose your business, and talk to them directly.`,
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#1f2a30",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

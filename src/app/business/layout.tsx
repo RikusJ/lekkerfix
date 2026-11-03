@@ -14,6 +14,7 @@ export default function BusinessLayout({ children }: { children: ReactNode }) {
   return (
     <DashboardShell
       title="Your business"
+      tabBar
       nav={[
         { href: "/business", label: "Overview", icon: <LayoutDashboard />, exact: true },
         { href: "/business/requests", label: "Requests", icon: <Inbox /> },

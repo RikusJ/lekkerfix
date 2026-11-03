@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Linking, View } from "react-native";
 import { MessageCircle, Phone, Send } from "lucide-react-native";
 import { formatDateTime } from "@shared/jobs";
-import { telHref, whatsappHref } from "@shared/phone";
+import { formatPhone, telHref, whatsappHref } from "@shared/phone";
 import type { Message, Party } from "@shared/types";
 import { Button, Card, Heading, Notice, Text, TextField, showMessage } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
@@ -28,14 +28,14 @@ export function ContactButtons({ phone, name, whatsappText }: { phone: string; n
         size="lg"
         icon={Phone}
         fullWidth
-        onPress={() => void openLink(telHref(phone), phone)}
-        accessibilityLabel={`Call ${name} on ${phone}`}
+        onPress={() => void openLink(telHref(phone), formatPhone(phone))}
+        accessibilityLabel={`Call ${name} on ${formatPhone(phone)}`}
         testID="call"
       >
-        {`Call ${phone}`}
+        {`Call ${formatPhone(phone)}`}
       </Button>
       {whatsapp ? (
-        <Button variant="secondary" icon={MessageCircle} fullWidth onPress={() => void openLink(whatsapp, phone)} testID="whatsapp">
+        <Button variant="secondary" icon={MessageCircle} fullWidth onPress={() => void openLink(whatsapp, formatPhone(phone))} testID="whatsapp">
           {`WhatsApp ${name}`}
         </Button>
       ) : null}

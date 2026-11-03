@@ -176,7 +176,7 @@ function Bar({
             <View
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
-              style={{ width: 44, height: 44, borderRadius: radii.full, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center" }}
+              style={{ width: 44, height: 44, borderRadius: radii.input, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center" }}
             >
               <Icon size={24} color={colors.brand700} />
             </View>

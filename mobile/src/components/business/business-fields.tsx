@@ -361,7 +361,7 @@ export function ContactFields({ withEmail = true, ...props }: FieldsProps & { wi
         <TextField
           ref={focus?.input("phone")}
           label="Mobile number"
-          hint="Only shown to customers who book you."
+          hint="Only shown to customers who send you a request."
           placeholder="For example: 082 123 4567"
           value={values.phone}
           onChangeText={set("phone")}
@@ -379,7 +379,7 @@ export function ContactFields({ withEmail = true, ...props }: FieldsProps & { wi
             ref={focus?.input("email")}
             label="Email for customers"
             optional
-            hint="Only shown to customers who book you."
+            hint="Only shown to customers who send you a request."
             placeholder="For example: hello@mybusiness.co.za"
             value={values.email}
             onChangeText={set("email")}

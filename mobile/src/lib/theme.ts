@@ -172,7 +172,7 @@ export const fontFiles = {
 // phone's font size setting). Each step carries the regular face, so text
 // inputs that use a step directly get Archivo too.
 export const type = {
-  xs: { fontSize: 15, lineHeight: 20, fontFamily: fonts.regular }, // tab labels, counters: the smallest anything meaningful gets
+  xs: { fontSize: 16, lineHeight: 21, fontFamily: fonts.regular }, // tab labels, counters: never below 16sp
   sm: { fontSize: 16, lineHeight: 22, fontFamily: fonts.regular }, // badges, small print
   base: { fontSize: 17, lineHeight: 26, fontFamily: fonts.regular }, // body text, hints, labels
   lg: { fontSize: 18, lineHeight: 24, fontFamily: fonts.regular }, // input text, buttons, row and card titles

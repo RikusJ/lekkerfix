@@ -367,7 +367,7 @@ function Booking({ business, init }: { business: Business; init: { draft: Draft;
       return;
     }
     void confirm({
-      title: "Leave your booking?",
+      title: "Leave your request?",
       message: "What you've filled in will be lost.",
       confirmText: "Leave",
       cancelText: "Keep editing",
@@ -565,7 +565,7 @@ function Booking({ business, init }: { business: Business; init: { draft: Draft;
         style={largeText ? undefined : { flex: 1 }}
         testID="wizard-send"
       >
-        Confirm booking
+        Send request
       </Button>
     ) : step === SERVICE ? null : (
       <Button size="lg" onPress={next} fullWidth={largeText} style={largeText ? undefined : { flex: 1, paddingHorizontal: 16 }} testID="wizard-continue">
@@ -822,7 +822,7 @@ function Booking({ business, init }: { business: Business; init: { draft: Draft;
           <SectionHeading divider>Where and who</SectionHeading>
           {addressFromAccount || contactFromAccount ? (
             <Notice tone="info" icon={UserRound} testID="wizard-filled-account">
-              Filled in from your account. Change anything for this booking.
+              Filled in from your account. Change anything for this request.
             </Notice>
           ) : contactFromLast ? (
             <Notice tone="info" testID="wizard-filled-last">
@@ -930,7 +930,7 @@ function Booking({ business, init }: { business: Business; init: { draft: Draft;
             </View>
           </View>
           {submitError ? (
-            <Notice tone="error" title="Your booking wasn't sent">
+            <Notice tone="error" title="Your request wasn't sent">
               {submitError}
             </Notice>
           ) : null}

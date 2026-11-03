@@ -24,7 +24,7 @@ export function AdminHome({ account, onSetUpBusiness }: { account: Account; onSe
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={{ width: 64, height: 64, borderRadius: radii.full, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center" }}
+        style={{ width: 64, height: 64, borderRadius: radii.card, backgroundColor: colors.brand100, alignItems: "center", justifyContent: "center" }}
       >
         <ShieldCheck size={32} color={colors.brand700} />
       </View>

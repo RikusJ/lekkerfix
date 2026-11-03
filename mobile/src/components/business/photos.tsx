@@ -61,7 +61,7 @@ export function Photos({ photos, from }: { photos: string[]; from: string }) {
                   alignItems: "center",
                   gap: 6,
                   paddingHorizontal: 14,
-                  borderRadius: radii.full,
+                  borderRadius: radii.input,
                   borderWidth: 2,
                   borderColor: colors.onDark,
                   backgroundColor: pressed ? "rgba(255, 247, 238, 0.14)" : undefined,

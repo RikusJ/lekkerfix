@@ -10,7 +10,7 @@ import { searchParams } from "@/lib/routes";
 export default function RequestScreen() {
   const params = useLocalSearchParams();
   const gate = useCatalogGate();
-  const title = <Stack.Screen options={{ title: "Book" }} />;
+  const title = <Stack.Screen options={{ title: "Request" }} />;
   // The form starts from the catalog, so it waits for it on the first open.
   if (gate) {
     return (

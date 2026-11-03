@@ -19,7 +19,7 @@ const LABEL_MAX_SCALE = 1.3;
 // for the first guess at the bar's height. Each label then reports how many
 // lines it really took, since fonts differ by phone (and on the web).
 const LABEL_WIDTH_PER_SP = 5.5;
-const LABEL_LINE_HEIGHT = 18;
+const LABEL_LINE_HEIGHT = 21;
 const PILL = { width: 64, height: 34 };
 // A label may use the whole width of its tab, less a hair so neighbours
 // never touch (the tab's own padding is given back with negative margins).
@@ -65,8 +65,8 @@ function TabLabel({ focused, children }: { focused: boolean; children: string })
       onLayout={(e) => report(children, Math.max(1, Math.round(e.nativeEvent.layout.height / lineHeight)))}
       // The whole width of the tab, not just inside its padding. The explicit
       // maxWidth also replaces the web's "100% of the padded tab" cap. A
-      // slightly tighter letter spacing gives bold "My business" a few dp
-      // to spare on one line at 360dp in Roboto (about 83 of 88dp).
+      // slightly tighter letter spacing keeps bold "My business" on one line
+      // on most phones; on a narrow one it wraps and the bar grows.
       style={{
         lineHeight: LABEL_LINE_HEIGHT,
         letterSpacing: -0.2,
@@ -133,12 +133,12 @@ export default function TabsLayout() {
           tabBarBadgeStyle: {
             backgroundColor: colors.brand600,
             color: colors.white,
-            fontSize: 15,
+            fontSize: 16,
             fontFamily: fonts.bold,
-            lineHeight: 22,
-            height: 22,
-            minWidth: 22,
-            borderRadius: 11,
+            lineHeight: 24,
+            height: 24,
+            minWidth: 24,
+            borderRadius: 12,
             paddingHorizontal: 5,
             top: -2,
             end: 6,

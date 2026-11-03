@@ -48,7 +48,7 @@ export default function PrivacyPage() {
         <p className="text-body-sm font-bold text-brand-700">Last updated October 2026</p>
         <h1 className="heading-1 mt-2">Privacy policy</h1>
         <p className="lead mt-4 text-ink-soft">
-          {site.name} connects homeowners in {site.city} with local businesses for home services, on this website and in
+          {site.name} connects homeowners in {site.launchAreas} with local businesses for home services, on this website and in
           the {site.name} app. This page explains what we collect, who sees it, and how to have it deleted.
         </p>
 
@@ -123,8 +123,8 @@ export default function PrivacyPage() {
               <li>In the app, requests made on your phone are saved to your account when you sign up or log in.</li>
               <li>Only you and the {site.name} team see your account details.</li>
               <li>
-                Businesses see your requests exactly as they see anyone&apos;s: your full details only once you book
-                them.
+                Businesses see your requests exactly as they see anyone&apos;s: your full details only once you send
+                them a request.
               </li>
             </ul>
           </Part>
@@ -138,7 +138,7 @@ export default function PrivacyPage() {
             </p>
             <p>
               Once we approve your business, your profile, services, prices, areas and confirmed checks are public. Your
-              phone number is shared with a customer once they book you. Your login email isn&apos;t shown to anyone.
+              phone number is shared with a customer once they send you a request. Your login email isn&apos;t shown to anyone.
             </p>
           </Part>
 

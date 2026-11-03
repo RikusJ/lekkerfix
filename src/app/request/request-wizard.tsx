@@ -586,7 +586,7 @@ function Booking({
             </h2>
             {customer && (
               <Notice tone="peach" data-testid="request-prefilled">
-                Filled in from your account. Change anything for this booking.
+                Filled in from your account. Change anything for this request.
               </Notice>
             )}
             <div>
@@ -656,7 +656,7 @@ function Booking({
           </p>
           {customer && (
             <Notice tone="leaf" data-testid="request-saved-note">
-              This booking will be saved under My requests.
+              This request will be saved under My requests.
             </Notice>
           )}
           <p className="text-body-sm text-ink-soft">
@@ -682,12 +682,12 @@ function Booking({
             iconStart={emergency ? <Siren /> : undefined}
             icon={emergency ? undefined : <Send />}
             loading={submitting}
-            loadingText="Booking..."
+            loadingText="Sending..."
             onClick={submit}
             className="w-full sm:w-auto"
             data-testid="request-submit"
           >
-            Confirm booking
+            Send request
           </Button>
         ) : step === TIME || listing || draft.custom ? (
           <Button size="lg" onClick={next} icon={<ArrowRight />} className="w-full sm:w-auto" data-testid="request-continue">

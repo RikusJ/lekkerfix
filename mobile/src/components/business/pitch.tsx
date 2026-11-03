@@ -38,7 +38,7 @@ function Disc({ children, dark = false }: { children: ReactNode; dark?: boolean 
       style={{
         width: 44,
         height: 44,
-        borderRadius: dark ? radii.full : radii.input,
+        borderRadius: radii.input,
         backgroundColor: dark ? colors.cocoa : colors.brand100,
         alignItems: "center",
         justifyContent: "center",
@@ -66,7 +66,7 @@ export function Pitch({ flash = null }: { flash?: Flash | null }) {
           Spend your day on the work, not on admin.
         </Text>
         <Text style={{ color: colors.onDark }}>
-          List your services and prices, get requests from {site.city} homeowners near you, and talk to them directly from your phone. Free to
+          List your services and prices, get requests from homeowners near you, and talk to them directly from your phone. Free to
           join.
         </Text>
         <View style={{ gap: 12, marginTop: 6 }}>

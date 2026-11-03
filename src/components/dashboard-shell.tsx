@@ -2,12 +2,13 @@ import type { ReactNode } from "react";
 import { LogOut } from "lucide-react";
 import { logOut } from "@/app/auth/actions";
 import { AccountMenu } from "./account-menu";
-import { DashboardNav, type NavItem } from "./dashboard-nav";
+import { DashboardNav, DashboardTabBar, type NavItem } from "./dashboard-nav";
 import { Logo } from "./logo";
 import { buttonClass } from "./ui/button-styles";
 
-// The frame for signed-in areas: a menu (two columns of tabs on a phone, a
-// side menu on a desktop) and the page beside it.
+// The frame for signed-in areas: a menu (two columns of tabs on a phone, or
+// with tabBar a bar along the bottom like the app's; a side menu on a
+// desktop) and the page beside it.
 //   dashboard (business and admin): its own slim header with the logo, the
 //     area's name and an Account menu with Log out, in place of the public
 //     header and footer, and a slightly denser scale (17px text, 48px
@@ -19,11 +20,13 @@ export function DashboardShell({
   nav,
   children,
   variant = "dashboard",
+  tabBar = false,
 }: {
   title: string;
   nav: NavItem[];
   children: ReactNode;
   variant?: "dashboard" | "account";
+  tabBar?: boolean;
 }) {
   const dashboard = variant === "dashboard";
   return (
@@ -47,8 +50,10 @@ export function DashboardShell({
           </div>
         </header>
       )}
-      <div className="mx-auto grid w-full max-w-[1200px] gap-6 px-4 py-5 sm:px-6 sm:py-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10 lg:px-10 lg:py-10">
-        <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+      <div
+        className={`mx-auto grid w-full max-w-[1200px] gap-6 px-4 py-5 sm:px-6 sm:py-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10 lg:px-10 lg:py-10 ${tabBar ? "max-lg:pb-28" : ""}`}
+      >
+        <aside className={`min-w-0 lg:sticky lg:top-24 lg:self-start ${tabBar ? "max-lg:hidden" : ""}`}>
           {!dashboard && <p className="mb-3 text-lg font-bold">{title}</p>}
           <DashboardNav items={nav} label={`${title} menu`} />
           {!dashboard && (
@@ -63,6 +68,7 @@ export function DashboardShell({
           {children}
         </div>
       </div>
+      {tabBar && <DashboardTabBar items={nav} label={`${title} menu`} />}
     </div>
   );
 }

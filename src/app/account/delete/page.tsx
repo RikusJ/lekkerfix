@@ -47,9 +47,9 @@ function CustomerCopy() {
       </Removes>
       <p className="mt-5 font-bold">What happens to your requests:</p>
       <Removes>
-        <li>Requests that aren&apos;t booked yet are cancelled, so businesses stop seeing them.</li>
+        <li>Requests that aren&apos;t accepted yet are cancelled, so businesses stop seeing them.</li>
         <li>
-          Booked and finished requests stay, without your account, so the business you booked still has what it needs. They still
+          Accepted and finished requests stay, without your account, so the business still has what it needs. They still
           open with their links.
         </li>
       </Removes>

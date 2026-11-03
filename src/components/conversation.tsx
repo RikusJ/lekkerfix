@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { MessageCircle, Phone, Send } from "lucide-react";
 import { formatDateTime } from "@/lib/jobs";
-import { telHref, whatsappHref } from "@/lib/phone";
+import { formatPhone, telHref, whatsappHref } from "@/lib/phone";
 import type { Message, Party } from "@/lib/types";
 import { Button, ButtonLink, Notice, cardClass } from "./ui";
 
@@ -14,7 +14,7 @@ export function ContactButtons({ phone, name, whatsappText }: { phone: string; n
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
       <ButtonLink href={telHref(phone)} size="lg" iconStart={<Phone />} className="price" data-testid="call-link">
-        Call {phone}
+        Call {formatPhone(phone)}
       </ButtonLink>
       {whatsapp && (
         <ButtonLink href={whatsapp} target="_blank" rel="noreferrer" size="lg" variant="secondary" iconStart={<WhatsAppIcon />}>

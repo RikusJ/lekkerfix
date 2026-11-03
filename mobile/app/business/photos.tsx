@@ -116,7 +116,7 @@ function Photos({ business }: { business: OwnBusiness }) {
       <Card panel style={{ gap: 14 }} testID="photos-logo">
         <View style={{ gap: 4 }}>
           <Heading size="lg">Your logo</Heading>
-          <Text color="inkSoft">Shown in a circle next to your name. A square picture works best.</Text>
+          <Text color="inkSoft">Shown next to your name wherever customers see you. A square picture works best.</Text>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
           <Avatar name={business.name} color={business.color} logo={photos.logo?.url} size={88} />
