@@ -16,7 +16,7 @@ const features: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: Inbox, title: "Customers choose you", text: "Customers nearby compare businesses by price, photos and reviews. When they choose you, their request comes straight to you." },
   { icon: Tags, title: "Your services, your prices", text: "List what you do with a fixed price, a starting price, an hourly rate or no set price. Clear prices help customers choose you." },
   { icon: Images, title: "Photos that sell your work", text: "Add your logo, a cover photo and up to 12 photos of jobs you're proud of. They show on every card customers compare." },
-  { icon: Phone, title: "Talk to customers directly", text: "You get their name, number and address with the request. Call, WhatsApp or message them, then accept with a day and time." },
+  { icon: Phone, title: "Talk to customers directly", text: "You get their name, number and address with the request. Accept with an estimated day, then agree the exact time by message or phone." },
   { icon: Link2, title: "Your own profile page", text: "A page with your services, prices, areas and the checks we've confirmed, to share on WhatsApp or your van." },
 ];
 
@@ -24,7 +24,7 @@ const steps = [
   "Sign up with your business, main service and how far you travel",
   "Add your services and prices while we review your business",
   "We get in touch to confirm your checks, then approve you",
-  "Customers choose you, and you accept their requests with a day and time",
+  "Customers choose you, and you accept their requests with an estimated day",
 ];
 
 const signUp = () => router.push(businessHref.signup);

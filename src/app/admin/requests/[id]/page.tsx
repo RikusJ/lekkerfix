@@ -5,7 +5,7 @@ import { ExternalLink, LockKeyhole, MessageCircle, XCircle } from "lucide-react"
 import { Panel } from "@/components/dashboard-shell";
 import { ButtonLink, Notice } from "@/components/ui";
 import { appointmentText } from "@/lib/appointments";
-import { formatDateTime, whenText } from "@/lib/jobs";
+import { estimateText, formatDateTime, whenText } from "@/lib/jobs";
 import { listingPrice } from "@/lib/prices";
 import { Stars } from "@/components/rating";
 import { getAllServices, getRequestDetail, type BusinessLink } from "@/lib/server/admin";
@@ -36,8 +36,9 @@ export default async function AdminRequestPage({ params }: { params: Promise<{ i
   const canCancel = job.status === "open" || job.status === "booked";
   const history = [
     { label: "Sent", at: job.createdAt },
-    { label: "Booked", at: job.bookedAt },
-    { label: "Done", at: job.doneAt },
+    { label: "Accepted", at: job.bookedAt },
+    { label: "Marked completed by the business", at: job.doneAt },
+    { label: "Completion confirmed by the customer", at: job.completionConfirmedAt },
     { label: "Cancelled", at: job.cancelledAt },
   ].filter((step): step is { label: string; at: string } => step.at !== null);
 
@@ -52,7 +53,7 @@ export default async function AdminRequestPage({ params }: { params: Promise<{ i
           {job.title}
         </h1>
         <div className="mt-2">
-          <JobStatusBadge status={job.status} />
+          <JobStatusBadge status={job.status} hasAppointment={job.appointment !== null} />
         </div>
         <p className="mt-2 flex flex-wrap items-center gap-x-2 text-ink-soft">
           <ServiceName services={bySlug} slug={job.service} />
@@ -70,6 +71,13 @@ export default async function AdminRequestPage({ params }: { params: Promise<{ i
           Cancelled on <span className="price">{formatDateTime(job.cancelledAt)}</span>
           {job.cancelledBy && ` by the ${job.cancelledBy}`}. Businesses no longer see it.
           {job.cancelReason && <> Reason: &ldquo;{job.cancelReason}&rdquo;</>}
+        </Notice>
+      )}
+
+      {job.status === "booked" && !job.appointment && (
+        <Notice tone="leaf" className="mb-6">
+          Accepted, no appointment yet.
+          {job.estimate && <> Estimate: {estimateText(job.estimate)}.</>}
         </Notice>
       )}
 

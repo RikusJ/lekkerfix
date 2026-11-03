@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Ban, CalendarCheck, CircleX, Inbox } from "lucide-react";
+import { Ban, CalendarCheck, CircleX, Handshake, Inbox } from "lucide-react";
 import { DashboardHeading } from "@/components/dashboard-shell";
 import { ButtonLink, EmptyState } from "@/components/ui";
 import { requireBusinessAccount } from "@/lib/server/auth";
@@ -24,7 +24,10 @@ export default async function RequestsPage({ searchParams }: Props) {
 
   const [params, catalog, leads] = await Promise.all([searchParams, getCatalog(), leadsFor(business)]);
   const services = new Map(catalog.services.map((s) => [s.slug, s]));
-  const toDo = leads.booked.filter((l) => l.status !== "done");
+  // Accepted: the business will do it, but the exact time isn't agreed
+  // yet. Appointments: the time is agreed (and finished jobs after them).
+  const accepted = leads.booked.filter((l) => l.status === "booked" && !l.appointment);
+  const toDo = leads.booked.filter((l) => l.status === "booked" && l.appointment);
   const done = leads.booked.filter((l) => l.status === "done");
   const area = `within ${business.radiusKm} km of ${business.base || "your base"}`;
 
@@ -32,11 +35,17 @@ export default async function RequestsPage({ searchParams }: Props) {
     <>
       <DashboardHeading
         title="Requests"
-        subtitle="Customers who chose you. Open a request to accept it with a day and time, or say you can't take it."
+        subtitle="Customers who chose you. Open a request to accept it with an estimated day, or say you can't take it."
       />
       {params.done === "declined" && (
         <div className="mb-6">
           <FormMessage ok="Done. The customer is told you can't take it, and can choose another business." />
+          <ForgetParam name="done" />
+        </div>
+      )}
+      {params.done === "handed-back" && (
+        <div className="mb-6">
+          <FormMessage ok="Done. You handed the job back. The customer is told why, and can choose another business." />
           <ForgetParam name="done" />
         </div>
       )}
@@ -47,7 +56,8 @@ export default async function RequestsPage({ searchParams }: Props) {
             id: "new",
             label: "New",
             count: leads.open.length,
-            intro: "Customers who chose you and are waiting for your answer. Accept with a day and time, or let them know you can't.",
+            intro:
+              "Customers who chose you and are waiting for your answer. Accept with an estimated day, or let them know you can't.",
             content: leads.open.length ? (
               <LeadList leads={leads.open} services={services} />
             ) : (
@@ -71,25 +81,39 @@ export default async function RequestsPage({ searchParams }: Props) {
             ),
           },
           {
+            id: "accepted",
+            label: "Accepted",
+            count: accepted.length,
+            intro:
+              "Jobs you accepted with an estimate. Agree the exact time with the customer by message or phone, then set the appointment.",
+            content: accepted.length ? (
+              <LeadList leads={accepted} services={services} />
+            ) : (
+              <EmptyState icon={<Handshake />} title="No accepted jobs waiting for a time">
+                When you accept a request, it shows here until you set the appointment you agreed with the customer.
+              </EmptyState>
+            ),
+          },
+          {
             id: "booked",
-            label: "Booked",
+            label: "Appointments",
             count: toDo.length,
-            intro: "Jobs you accepted. Your Schedule shows them day by day.",
-            content: leads.booked.length ? (
+            intro: "Jobs with an agreed time. Your Schedule shows them day by day.",
+            content: toDo.length || done.length ? (
               <div className="space-y-8">
                 {toDo.length > 0 && <LeadList leads={toDo} services={services} />}
                 {done.length > 0 && (
                   <section aria-labelledby="done-heading">
                     <h2 id="done-heading" className="mb-3 text-xl font-bold">
-                      Finished jobs
+                      Completed jobs
                     </h2>
                     <LeadList leads={done} services={services} />
                   </section>
                 )}
               </div>
             ) : (
-              <EmptyState icon={<CalendarCheck />} title="No bookings yet">
-                When you accept a request, the job shows here.
+              <EmptyState icon={<CalendarCheck />} title="No appointments yet">
+                When you set the time you agreed with a customer, the job shows here.
               </EmptyState>
             ),
           },

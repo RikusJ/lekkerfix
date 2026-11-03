@@ -30,8 +30,8 @@ const steps = [
     text: "Compare checked local businesses by their photos, prices and reviews, and pick a service.",
   },
   {
-    title: "Book a day",
-    text: "Choose the day and time of day that suits you. They confirm the time, and you pay them directly once it's done.",
+    title: "Agree a time",
+    text: "Choose the day and time of day that suits you. They accept with an estimate, agree the exact time with you, and you pay them directly.",
   },
 ];
 

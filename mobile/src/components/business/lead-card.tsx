@@ -2,9 +2,18 @@
 // src/app/business/lead-card.tsx.
 import { View } from "react-native";
 import { router } from "expo-router";
-import { CalendarCheck, CalendarClock, Clock, Hourglass, MapPin, MessageCircle, type LucideIcon } from "lucide-react-native";
+import {
+  CalendarCheck,
+  CalendarClock,
+  CalendarRange,
+  Clock,
+  Hourglass,
+  MapPin,
+  MessageCircle,
+  type LucideIcon,
+} from "lucide-react-native";
 import { appointmentText } from "@shared/appointments";
-import { formatDateTime, whenText } from "@shared/jobs";
+import { estimateText, formatDateTime, whenText } from "@shared/jobs";
 import { listingPrice } from "@shared/prices";
 import type { Lead, Service } from "@shared/types";
 import { Badge, Card, ServiceIcon, Text, type BadgeTone } from "@/components/ui";
@@ -13,8 +22,11 @@ import { colors } from "@/lib/theme";
 
 // How a request stands for this business, as a badge with an icon and words.
 export function leadState(lead: Lead): { label: string; tone: BadgeTone; icon?: LucideIcon } {
-  if (lead.status === "done") return { label: "Done", tone: "done" };
-  if (lead.status === "booked") return { label: "Booked with you", tone: "booked" };
+  if (lead.status === "done") {
+    return { label: lead.completionConfirmedAt ? "Completed" : "Completed, waiting for the customer", tone: "done" };
+  }
+  if (lead.status === "booked" && lead.appointment) return { label: "Appointment confirmed", tone: "booked" };
+  if (lead.status === "booked") return { label: "Accepted, set a time", tone: "accepted" };
   if (lead.status === "cancelled") {
     return { label: lead.cancelledBy === "business" ? "You cancelled" : "Customer cancelled", tone: "cancelled" };
   }
@@ -71,9 +83,10 @@ export function IconLine({ icon: Icon, children }: { icon: LucideIcon; children:
 export function LeadCard({ lead, service }: { lead: Lead; service?: Service }) {
   const serviceName = service?.name ?? "Home service";
   const startsAt = lead.appointment?.startsAt;
+  const estimate = !startsAt && lead.status === "booked" && lead.estimate ? `Estimated ${estimateText(lead.estimate)}` : null;
   const when = startsAt
     ? `${appointmentText(startsAt, lead.appointment?.hours)}${lead.appointment?.move ? " (new time asked)" : ""}`
-    : whenText(lead, service?.booking ?? "quote");
+    : (estimate ?? whenText(lead, service?.booking ?? "quote"));
   const label = [
     lead.title,
     lead.urgency === "emergency" ? "Emergency" : "",
@@ -114,7 +127,7 @@ export function LeadCard({ lead, service }: { lead: Lead; service?: Service }) {
         ) : null}
         <View style={{ gap: 4 }}>
           <IconLine icon={MapPin}>{areaText(lead)}</IconLine>
-          <IconLine icon={startsAt ? CalendarCheck : CalendarClock}>{when}</IconLine>
+          <IconLine icon={startsAt ? CalendarCheck : estimate ? CalendarRange : CalendarClock}>{when}</IconLine>
           <IconLine icon={Clock}>{`Posted ${formatDateTime(lead.createdAt)}`}</IconLine>
         </View>
       </View>

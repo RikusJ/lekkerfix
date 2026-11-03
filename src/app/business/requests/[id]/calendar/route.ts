@@ -14,7 +14,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   if (!business) return missing;
   const lead = await leadFor(business, (await params).id);
   const startsAt = lead?.appointment?.startsAt;
-  if (!lead?.contact || !startsAt) return missing;
+  if (!lead?.contact || lead.status !== "booked" || !startsAt) return missing;
   const address = [lead.contact.address, lead.location.label].filter(Boolean).join(", ");
   const file = icsFile({
     uid: lead.id,

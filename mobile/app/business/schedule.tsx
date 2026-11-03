@@ -6,6 +6,7 @@ import { Stack, router } from "expo-router";
 import { CalendarDays, CalendarClock, MapPin, Navigation, Phone, UserRound } from "lucide-react-native";
 import { appointmentText, directionsUrl, localDay, longDayLabel, timeRange } from "@shared/appointments";
 import { getService } from "@shared/data";
+import { estimateText } from "@shared/jobs";
 import type { Lead, OwnBusiness } from "@shared/types";
 import { IconLine } from "@/components/business/lead-card";
 import { RequireBusiness } from "@/components/business/require-business";
@@ -73,7 +74,7 @@ function Schedule({ business }: { business: OwnBusiness }) {
           title="No appointments yet"
           message={
             business.status === "approved"
-              ? "When you accept a request, the appointment shows here on its day, with the address and their number."
+              ? "When you set the time you agreed with a customer, the appointment shows here on its day, with the address and their number. Accepted jobs without a time show here too."
               : "Once your business is approved and you accept requests, appointments show here."
           }
           action={
@@ -99,14 +100,17 @@ function Schedule({ business }: { business: OwnBusiness }) {
             </Group>
           ))}
           {noTime.length ? (
-            <Group title="Time still to agree" intro="Booked without a time. Phone the customer to agree one.">
+            <Group
+              title="Accepted, time still to agree"
+              intro="Not appointments yet. Agree the exact time with the customer, then open the job and set the appointment."
+            >
               {noTime.map((lead) => (
                 <Item key={lead.id} lead={lead} />
               ))}
             </Group>
           ) : null}
           {past.length ? (
-            <Group title="Earlier, not marked done" intro="Finished? Open the job and mark it as done.">
+            <Group title="Earlier, not marked completed" intro="Finished? Open the job and mark it as completed.">
               {past.map((lead) => (
                 <Item key={lead.id} lead={lead} showDay />
               ))}
@@ -140,7 +144,13 @@ function Item({ lead, showDay = false }: { lead: Lead; showDay?: boolean }) {
   const address = [contact?.address, lead.location.label].filter(Boolean).join(", ");
   const at = "lat" in lead.location ? lead.location : undefined;
   const move = appointment?.move;
-  const time = startsAt ? (showDay ? appointmentText(startsAt, appointment?.hours) : timeRange(startsAt, appointment?.hours)) : "Time to agree";
+  const time = startsAt
+    ? showDay
+      ? appointmentText(startsAt, appointment?.hours)
+      : timeRange(startsAt, appointment?.hours)
+    : lead.estimate
+      ? `Estimated ${estimateText(lead.estimate)}`
+      : "Time to agree";
   return (
     <Card style={{ gap: 12 }} testID={`appointment-${lead.id}`}>
       <Text size="2xl" weight="bold" tabular>

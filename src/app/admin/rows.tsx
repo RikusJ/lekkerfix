@@ -103,7 +103,7 @@ function RequestRow({ job, services }: { job: AdminJobRow; services: Map<string,
         </p>
       </div>
       <div>
-        <JobStatusBadge status={job.status} />
+        <JobStatusBadge status={job.status} hasAppointment={job.hasAppointment} />
       </div>
       <p className="text-ink-soft">
         <span className="xl:sr-only">With </span>

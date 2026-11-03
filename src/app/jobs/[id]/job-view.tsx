@@ -7,6 +7,7 @@ import {
   CalendarCheck,
   CalendarClock,
   CalendarPlus,
+  CalendarRange,
   Camera,
   Check,
   CircleCheck,
@@ -23,7 +24,16 @@ import {
 } from "lucide-react";
 import { getService, proNoun, type Service } from "@/lib/data";
 import { MAX_COMPLAINT_PHOTOS, complaintReasonLabel, complaintReasons } from "@/lib/complaints";
-import { formatDate, formatDateTime, frequencyLabel, urgencyLabel, whenText } from "@/lib/jobs";
+import {
+  estimateText,
+  formatDate,
+  formatDateTime,
+  frequencyLabel,
+  jobStage,
+  preferredText,
+  urgencyLabel,
+  whenText,
+} from "@/lib/jobs";
 import { distanceKm } from "@/lib/places";
 import { listingPrice } from "@/lib/prices";
 import { shrinkPhoto } from "@/lib/shrink-photo";
@@ -44,7 +54,7 @@ import {
   cancelRequestAction,
   chooseBusinessAction,
   complaintAction,
-  markDoneAction,
+  confirmDoneAction,
   reviewAction,
   saveToMyAccountAction,
   sendMessageAction,
@@ -96,6 +106,9 @@ export function JobView({ job, fresh, saved }: { job: CustomerJob; fresh: boolea
     return () => clearInterval(timer);
   }, [job.status, router]);
 
+  const stage = jobStage(job);
+  // "Report a problem" on a completed job opens the complaint form below.
+  const [reporting, setReporting] = useState(false);
   const saveBox = <SaveLink jobId={job.id} number={job.number} fresh={fresh} saved={saved} />;
   const talk = business && (
     <Conversation
@@ -115,13 +128,20 @@ export function JobView({ job, fresh, saved }: { job: CustomerJob; fresh: boolea
       <Header job={job} service={service} />
       {job.status === "open" && business && <Waiting job={job} business={business} service={service} />}
       {job.status === "open" && !business && <ChooseAnother job={job} service={service} />}
-      {(job.status === "booked" || job.status === "done") && business && (
-        <Booked job={job} service={service} business={business} />
+      {stage === "accepted" && business && <Accepted job={job} service={service} business={business} />}
+      {(stage === "appointment" || stage === "completed") && business && (
+        <Booked job={job} service={service} business={business} onReport={() => setReporting(true)} />
       )}
       {job.status === "cancelled" && <Cancelled job={job} />}
       {talk}
-      {job.status === "done" && business && <ReviewBox job={job} business={business} />}
-      {business && job.status !== "open" && <ComplaintBox job={job} business={business} />}
+      {job.status === "done" && job.completionConfirmedAt && business && <ReviewBox job={job} business={business} />}
+      {/* A completed job waiting for the customer has "Report a problem" up
+          top, which opens this form. */}
+      {business &&
+        job.status !== "open" &&
+        (reporting || job.complaint || !(job.status === "done" && !job.completionConfirmedAt)) && (
+          <ComplaintBox job={job} business={business} open={reporting} setOpen={setReporting} />
+        )}
       {!fresh && saveBox}
       <Details job={job} service={service} />
     </div>
@@ -142,7 +162,11 @@ function Header({ job, service }: { job: CustomerJob; service?: Service }) {
         <h1 className="heading-1 break-words">{job.title}</h1>
       </div>
       <div className="flex flex-wrap gap-2">
-        <JobStatusBadge status={job.status} needsBusiness={job.status === "open" && !job.business} />
+        <JobStatusBadge
+          status={job.status}
+          hasAppointment={job.appointment !== null}
+          needsBusiness={job.status === "open" && !job.business}
+        />
         {job.urgency === "emergency" && (
           <Badge tone="alarm" icon={<Siren aria-hidden />}>
             Emergency
@@ -154,13 +178,13 @@ function Header({ job, service }: { job: CustomerJob; service?: Service }) {
   );
 }
 
-// Sent, Time agreed, Done. Steps behind are ticked; the next one has an
-// outline, so a booked request doesn't look finished.
+// Sent, Accepted, Time agreed, Done. Steps behind are ticked; the next one
+// has an outline, so an accepted job doesn't look finished.
 function Tracker({ job }: { job: CustomerJob }) {
-  const stages = ["Sent", "Time agreed", "Done"];
-  const reached = { open: 1, booked: 2, done: 3, cancelled: 0 }[job.status];
+  const stages = ["Sent", "Accepted", "Time agreed", "Done"];
+  const reached = { waiting: 1, accepted: 2, appointment: 3, completed: 4, cancelled: 0 }[jobStage(job)];
   return (
-    <ol aria-label="Progress" className="grid grid-cols-3 gap-1 pt-1">
+    <ol aria-label="Progress" className="grid grid-cols-4 gap-1 pt-1">
       {stages.map((s, i) => {
         const done = i < reached;
         const next = i === reached;
@@ -390,13 +414,14 @@ function BusinessCard({ job, business, service }: { job: CustomerJob; business: 
   );
 }
 
-// Sent to one business, waiting for it to accept with a time.
+// Sent to one business, waiting for it to accept.
 function Waiting({ job, business, service }: { job: CustomerJob; business: JobBusiness; service?: Service }) {
   const { pending, error, act } = useAction();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [switching, setSwitching] = useState(false);
   const keepRef = useRef<HTMLButtonElement>(null);
   const first = firstName(business.contactName);
+  const wish = job.urgency === "emergency" ? null : preferredText(job);
 
   useEffect(() => {
     if (confirmCancel) keepRef.current?.focus();
@@ -406,9 +431,15 @@ function Waiting({ job, business, service }: { job: CustomerJob; business: JobBu
     <section aria-labelledby="waiting-title" className="space-y-4">
       <Notice tone="sand" icon={<LoaderCircle className="animate-spin [animation-duration:2s]" />} title={`Sent to ${business.name}`}>
         <p id="waiting-title">
-          Waiting for {first} to accept it with a day and time. You&apos;ll see it here
-          {job.email ? " and by email" : ""}. You can call, WhatsApp or message them in the meantime.
+          Waiting for {first} to accept it. When they do, they give an estimated day, and then agree the exact time
+          with you. You&apos;ll see it here{job.email ? " and by email" : ""}. You can call, WhatsApp or message them
+          in the meantime.
         </p>
+        {wish && (
+          <p className="mt-1">
+            You asked for: <span className="font-semibold">{wish}</span>. This is your preference, not an appointment.
+          </p>
+        )}
         <p className="mt-1">This page updates by itself.</p>
       </Notice>
 
@@ -552,11 +583,11 @@ function Cancelled({ job }: { job: CustomerJob }) {
       <h2 className="heading-3 mt-4">
         {job.cancelledBy === "business"
           ? `${name} cancelled the appointment`
-          : !job.appointment
-            ? "You cancelled this request"
-            : job.cancelledBy === "customer"
-              ? "You cancelled the appointment"
-              : "This appointment was cancelled"}
+          : job.cancelledBy === "customer" && job.cancelReason
+            ? "You cancelled this job"
+            : job.cancelledBy === "customer" || !job.cancelledBy
+              ? "You cancelled this request"
+              : "This request was cancelled"}
       </h2>
       {job.cancelReason && <p className="mt-1 break-words">Reason: &ldquo;{job.cancelReason}&rdquo;</p>}
       <p className="mt-1 text-ink-soft">
@@ -571,19 +602,86 @@ function Cancelled({ job }: { job: CustomerJob }) {
   );
 }
 
-function Booked({ job, service, business }: { job: CustomerJob; service?: Service; business: JobBusiness }) {
+function PriceCard({ job, first, estimate, when }: { job: CustomerJob; first: string; estimate?: string; when?: string | null }) {
+  return (
+    <div className={cardClass({ padding: "md" })}>
+      <h3 className="heading-3">What you agreed</h3>
+      <dl className="mt-3 space-y-2">
+        <div className="flex justify-between gap-4">
+          <dt className="text-ink-soft">{job.listing ? job.listing.name : "Price"}</dt>
+          <dd className="price shrink-0 text-right font-bold">{job.listing ? listingPrice(job.listing) : "Agreed with you"}</dd>
+        </div>
+        {estimate && (
+          <div className="flex justify-between gap-4">
+            <dt className="text-ink-soft">Estimated</dt>
+            <dd className="min-w-0 text-right font-bold">{estimate}</dd>
+          </div>
+        )}
+        {when && (
+          <div className="flex justify-between gap-4">
+            <dt className="text-ink-soft">Appointment</dt>
+            <dd className="min-w-0 text-right font-bold">{when}</dd>
+          </div>
+        )}
+      </dl>
+      <p className="mt-4 text-body-sm text-ink-soft">You pay {first} directly. LekkerFix doesn&apos;t take payments.</p>
+    </div>
+  );
+}
+
+// Accepted: the business will do the job and gave an estimated day or days.
+// The exact time isn't agreed yet, so there's nothing for a calendar.
+function Accepted({ job, service, business }: { job: CustomerJob; service?: Service; business: JobBusiness }) {
+  const first = firstName(business.contactName);
+  const estimate = job.estimate ? estimateText(job.estimate) : null;
+  return (
+    <section className="space-y-4" data-testid="job-accepted">
+      <div className="rounded-card bg-leaf-tint p-5 text-leaf-ink sm:p-7">
+        <span className="grid size-12 place-items-center rounded-full bg-white text-leaf [&_svg]:size-7" aria-hidden>
+          <CalendarRange />
+        </span>
+        <h2 className="heading-panel mt-4">{business.name} accepted your request</h2>
+        {estimate && (
+          <p className="mt-2">
+            Estimated: <span className="font-bold">{estimate}</span>
+            {job.estimate?.updatedAt && (
+              <span className="block text-body-sm">Updated {formatDateTime(job.estimate.updatedAt)}</span>
+            )}
+          </p>
+        )}
+        <p className="mt-2">
+          {estimate ? "This is an estimate, not an appointment yet. " : ""}
+          {first} will contact you on <span className="whitespace-nowrap">{job.phone}</span> to agree the exact time. You
+          can also call, WhatsApp or message them below.
+        </p>
+      </div>
+
+      <BusinessCard job={job} business={business} service={service} />
+      <PriceCard job={job} first={first} estimate={estimate ?? undefined} />
+      <BookingControls job={job} business={business.name} moving={false} accepted />
+    </section>
+  );
+}
+
+// A confirmed appointment, or a job the business marked completed.
+function Booked({
+  job,
+  service,
+  business,
+  onReport,
+}: {
+  job: CustomerJob;
+  service?: Service;
+  business: JobBusiness;
+  onReport: () => void;
+}) {
   const first = firstName(business.contactName);
   const done = job.status === "done";
+  const confirmed = done && job.completionConfirmedAt !== null;
   const appointment = job.appointment;
   const startsAt = appointment?.startsAt ?? null;
   const when = startsAt ? appointmentText(startsAt, appointment?.hours) : null;
   const { pending, error, act } = useAction();
-  // Once the appointment has started, the customer can say it's finished.
-  const started = useSyncExternalStore(
-    noSubscribe,
-    () => !startsAt || Date.parse(startsAt) <= Date.now(),
-    () => false,
-  );
   return (
     <section className="space-y-4">
       <div className="rounded-card bg-leaf-tint p-5 text-leaf-ink sm:p-7">
@@ -591,20 +689,23 @@ function Booked({ job, service, business }: { job: CustomerJob; service?: Servic
           {done ? <CircleCheck /> : <CalendarCheck />}
         </span>
         <h2 className="heading-panel mt-4">
-          {done ? "This job is done" : when ? `Confirmed: ${when}` : `You're booked with ${business.name}`}
+          {confirmed
+            ? "This job is done"
+            : done
+              ? `${business.name} marked this job as completed`
+              : when
+                ? `Appointment confirmed: ${when}`
+                : `You're booked with ${business.name}`}
         </h2>
         <p className="mt-2">
-          {done ? (
+          {confirmed ? (
             `How did ${first} do? Leave a review below to help others choose.`
-          ) : when ? (
+          ) : done ? (
+            "Is everything done? Confirm it, or tell us if something isn't right."
+          ) : (
             <>
               {business.name} is coming then. {first} has your number (
               <span className="whitespace-nowrap">{job.phone}</span>) and address.
-            </>
-          ) : (
-            <>
-              {first} has your number and address, and will call you on{" "}
-              <span className="whitespace-nowrap">{job.phone}</span> to confirm the time.
             </>
           )}
         </p>
@@ -630,45 +731,31 @@ function Booked({ job, service, business }: { job: CustomerJob; service?: Servic
             </ButtonLink>
           </div>
         )}
+        {done && !confirmed && (
+          <div className="mt-4 space-y-3">
+            {error && (
+              <Notice tone="alarm" role="alert">
+                {error}
+              </Notice>
+            )}
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Button loading={pending} iconStart={<Check />} onClick={() => act(() => confirmDoneAction(job.id))} data-testid="confirm-done">
+                Yes, it&apos;s done
+              </Button>
+              {!job.complaint && (
+                <Button variant="secondary" iconStart={<Flag />} onClick={onReport} data-testid="report-problem">
+                  Report a problem
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {!done && appointment?.move && <MoveNotice job={job} move={appointment.move} business={business.name} />}
 
       <BusinessCard job={job} business={business} service={service} />
-
-      <div className={cardClass({ padding: "md" })}>
-        <h3 className="heading-3">What you agreed</h3>
-        <dl className="mt-3 space-y-2">
-          <div className="flex justify-between gap-4">
-            <dt className="text-ink-soft">{job.listing ? job.listing.name : "Price"}</dt>
-            <dd className="price shrink-0 text-right font-bold">
-              {job.listing ? listingPrice(job.listing) : "Agreed with you"}
-            </dd>
-          </div>
-          {when && (
-            <div className="flex justify-between gap-4">
-              <dt className="text-ink-soft">When</dt>
-              <dd className="min-w-0 text-right font-bold">{when}</dd>
-            </div>
-          )}
-        </dl>
-        <p className="mt-4 text-body-sm text-ink-soft">You pay {first} directly. LekkerFix doesn&apos;t take payments.</p>
-      </div>
-
-      {!done && started && (
-        <div className={cardClass({ padding: "md", className: "space-y-3" })}>
-          <h3 className="heading-3">Is the job finished?</h3>
-          <p className="text-ink-soft">Let us know, and you can leave {first} a review.</p>
-          {error && (
-            <Notice tone="alarm" role="alert">
-              {error}
-            </Notice>
-          )}
-          <Button loading={pending} iconStart={<Check />} onClick={() => act(() => markDoneAction(job.id))} data-testid="mark-done">
-            Yes, it&apos;s done
-          </Button>
-        </div>
-      )}
+      <PriceCard job={job} first={first} when={when} />
 
       {!done && <BookingControls job={job} business={business.name} moving={appointment?.move?.by === "customer"} />}
     </section>
@@ -720,8 +807,20 @@ function MoveNotice({ job, move, business }: { job: CustomerJob; move: NonNullab
   );
 }
 
-// Ask for a new time, or cancel the appointment with a reason.
-function BookingControls({ job, business, moving }: { job: CustomerJob; business: string; moving: boolean }) {
+// Ask for a new time, or cancel the appointment with a reason. An accepted
+// job without an appointment can only be cancelled (the time is agreed with
+// the business first, by message or phone).
+function BookingControls({
+  job,
+  business,
+  moving,
+  accepted = false,
+}: {
+  job: CustomerJob;
+  business: string;
+  moving: boolean;
+  accepted?: boolean;
+}) {
   const [open, setOpen] = useState<"move" | "cancel" | null>(null);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -817,8 +916,13 @@ function BookingControls({ job, business, moving }: { job: CustomerJob; business
   if (open === "cancel") {
     return (
       <form onSubmit={submit} noValidate className="space-y-4 rounded-card bg-alarm-tint p-5 text-alarm-ink">
-        <h3 className="heading-3">Cancel this appointment?</h3>
-        <p>{business} is told straight away. Asking for a new time is often easier for both of you.</p>
+        <h3 className="heading-3">{accepted ? "Cancel this job?" : "Cancel this appointment?"}</h3>
+        <p>
+          {business} is told straight away.{" "}
+          {accepted
+            ? "If the estimated day doesn't suit you, a message or a call to agree another day is often easier."
+            : "Asking for a new time is often easier for both of you."}
+        </p>
         <label className="block">
           <span className="label">Why? {business} sees this</span>
           <textarea name="reason" rows={2} maxLength={300} className="input" aria-invalid={fields.reason ? true : undefined} />
@@ -834,7 +938,7 @@ function BookingControls({ job, business, moving }: { job: CustomerJob; business
             Yes, cancel it
           </Button>
           <Button variant="secondary" onClick={close}>
-            Keep the appointment
+            {accepted ? "Keep the job" : "Keep the appointment"}
           </Button>
         </div>
       </form>
@@ -849,11 +953,13 @@ function BookingControls({ job, business, moving }: { job: CustomerJob; business
         </Notice>
       )}
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Button variant="secondary" iconStart={<CalendarClock />} onClick={() => setOpen("move")}>
-          {moving ? "Ask for a different time" : "Need a different time?"}
-        </Button>
-        <Button variant="tertiary" iconStart={<CircleX />} onClick={() => setOpen("cancel")} className="self-start">
-          Cancel appointment
+        {!accepted && (
+          <Button variant="secondary" iconStart={<CalendarClock />} onClick={() => setOpen("move")}>
+            {moving ? "Ask for a different time" : "Need a different time?"}
+          </Button>
+        )}
+        <Button variant="tertiary" iconStart={<CircleX />} onClick={() => setOpen("cancel")} className="self-start" data-testid="cancel-booking">
+          {accepted ? "Cancel this job" : "Cancel appointment"}
         </Button>
       </div>
     </div>
@@ -960,8 +1066,17 @@ const MAX_COMPLAINT_PHOTO_CHARS = 380_000;
 
 // Tell the LekkerFix team the business didn't do what it should. One per
 // request; the team answers within 2 working days.
-function ComplaintBox({ job, business }: { job: CustomerJob; business: JobBusiness }) {
-  const [open, setOpen] = useState(false);
+function ComplaintBox({
+  job,
+  business,
+  open,
+  setOpen,
+}: {
+  job: CustomerJob;
+  business: JobBusiness;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}) {
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
@@ -969,7 +1084,13 @@ function ComplaintBox({ job, business }: { job: CustomerJob; business: JobBusine
   const [fields, setFields] = useState<Record<string, string>>({});
   const { pending, error, act } = useAction();
   const inputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const complaint = job.complaint;
+
+  // Opened from "Report a problem" further up: bring the form into view.
+  useEffect(() => {
+    if (open) formRef.current?.scrollIntoView({ block: "start" });
+  }, [open]);
 
   if (complaint) {
     const resolved = complaint.status === "resolved";
@@ -1014,6 +1135,7 @@ function ComplaintBox({ job, business }: { job: CustomerJob; business: JobBusine
 
   return (
     <form
+      ref={formRef}
       noValidate
       onSubmit={(e) => {
         e.preventDefault();

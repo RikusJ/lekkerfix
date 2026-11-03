@@ -4,10 +4,12 @@ import { createSecretClient } from "@/lib/supabase/server";
 import * as notify from "./notify";
 import { photoUrl } from "./photos";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { estimateText } from "@/lib/jobs";
 import type {
   BookedListing,
   Complaint,
   CustomerJob,
+  EstimatePart,
   JobBusiness,
   JobStatus,
   JobSummary,
@@ -29,12 +31,14 @@ import type {
 // its lead_id instead, and never get its id or its customer_id.
 //
 // A request goes to the one business the customer chose (business_id). It
-// accepts with a day and time, which books it, or turns it down; the
-// customer then chooses another. Only that business sees the request, and
-// it sees the customer's details so the two can talk directly.
+// accepts it with an estimate (status booked, no starts_at yet) or turns it
+// down; the customer then chooses another. The two agree the exact time by
+// message or phone, and the business enters it (starts_at): only then is it
+// an appointment. Only that business sees the request, and it sees the
+// customer's details so the two can talk directly.
 
 const SUMMARY_COLUMNS =
-  "id, lead_id, number, category, title, problem, description, listing_id, listing_name, listing_price, listing_price_type, listing_duration, business_id, direct, urgency, time_window, visit_frequency, visit_date, visit_hours, location_label, lat, lng, status, starts_at, hours, move_starts_at, move_by, move_note, cancelled_by, cancel_reason, created_at";
+  "id, lead_id, number, category, title, problem, description, listing_id, listing_name, listing_price, listing_price_type, listing_duration, business_id, direct, urgency, time_window, visit_frequency, visit_date, visit_hours, preferred_date, location_label, lat, lng, status, starts_at, hours, estimate_start, estimate_end, estimate_part, estimate_updated_at, move_starts_at, move_by, move_note, cancelled_by, cancel_reason, completion_confirmed_at, created_at";
 const PRIVATE_COLUMNS = "address, access_notes, customer_name, customer_phone, customer_email";
 
 type JobRow = {
@@ -57,17 +61,23 @@ type JobRow = {
   visit_frequency: VisitFrequency | null;
   visit_date: string | null;
   visit_hours: number | string | null;
+  preferred_date: string | null;
   location_label: string;
   lat: number | null;
   lng: number | null;
   status: JobStatus;
   starts_at: string | null;
   hours: number | string | null;
+  estimate_start: string | null;
+  estimate_end: string | null;
+  estimate_part: EstimatePart | null;
+  estimate_updated_at: string | null;
   move_starts_at: string | null;
   move_by: Party | null;
   move_note: string;
   cancelled_by: Party | null;
   cancel_reason: string;
+  completion_confirmed_at: string | null;
   created_at: string;
 };
 
@@ -143,8 +153,19 @@ function toSummary(row: JobRow, photos: string[] = []): JobSummary {
         ? { label: row.location_label, lat: row.lat, lng: row.lng }
         : { label: row.location_label },
     status: row.status,
+    preferredDate: row.preferred_date ?? row.visit_date,
+    estimate:
+      row.status !== "open" && row.estimate_start
+        ? {
+            start: row.estimate_start,
+            end: row.estimate_end,
+            part: row.estimate_part ?? "any",
+            updatedAt: row.estimate_updated_at,
+          }
+        : null,
+    // Only a time the two agreed and the business entered is an appointment.
     appointment:
-      row.status === "booked" || row.status === "done"
+      (row.status === "booked" || row.status === "done") && row.starts_at
         ? {
             startsAt: row.starts_at,
             hours: hoursOf(row.hours),
@@ -154,6 +175,7 @@ function toSummary(row: JobRow, photos: string[] = []): JobSummary {
                 : null,
           }
         : null,
+    completionConfirmedAt: row.status === "done" ? row.completion_confirmed_at : null,
     cancelledBy: row.status === "cancelled" ? row.cancelled_by : null,
     cancelReason: row.status === "cancelled" ? row.cancel_reason : "",
     photos,
@@ -231,6 +253,8 @@ export type NewJob = {
   urgency: Urgency | null;
   timeWindow: string;
   visit: { frequency: VisitFrequency; date: string; hours: number } | null;
+  // The customer's preferred day (YYYY-MM-DD), or null.
+  preferredDate: string | null;
   location: { label: string; lat?: number; lng?: number };
   address: string;
   accessNotes: string;
@@ -276,6 +300,7 @@ export async function createJob(job: NewJob) {
       visit_frequency: job.visit?.frequency ?? null,
       visit_date: job.visit?.date ?? null,
       visit_hours: job.visit?.hours ?? null,
+      preferred_date: job.preferredDate ?? job.visit?.date ?? null,
       location_label: job.location.label,
       lat: job.location.lat ?? null,
       lng: job.location.lng ?? null,
@@ -346,12 +371,27 @@ export async function jobCustomerId(id: string) {
 export async function customerRequests(db: SupabaseClient, customerId: string): Promise<RequestListItem[]> {
   const { data, error } = await db
     .from("jobs")
-    .select("id, number, category, title, status, business_id, starts_at, created_at")
+    .select("id, number, category, title, status, business_id, starts_at, estimate_start, estimate_end, estimate_part, estimate_updated_at, completion_confirmed_at, created_at")
     .eq("customer_id", customerId)
     .order("created_at", { ascending: false })
     .limit(100);
   if (error) fail("Couldn't load your requests", error);
-  const jobs = data as Pick<JobRow, "id" | "number" | "category" | "title" | "status" | "business_id" | "starts_at" | "created_at">[];
+  const jobs = data as Pick<
+    JobRow,
+    | "id"
+    | "number"
+    | "category"
+    | "title"
+    | "status"
+    | "business_id"
+    | "starts_at"
+    | "estimate_start"
+    | "estimate_end"
+    | "estimate_part"
+    | "estimate_updated_at"
+    | "completion_confirmed_at"
+    | "created_at"
+  >[];
   if (!jobs.length) return [];
 
   const ids = [...new Set(jobs.flatMap((j) => (j.business_id ? [j.business_id] : [])))];
@@ -370,6 +410,11 @@ export async function customerRequests(db: SupabaseClient, customerId: string): 
     createdAt: job.created_at,
     business: (job.business_id && names.get(job.business_id)) || null,
     startsAt: job.status === "booked" ? job.starts_at : null,
+    estimate:
+      job.status === "booked" && !job.starts_at && job.estimate_start
+        ? { start: job.estimate_start, end: job.estimate_end, part: job.estimate_part ?? "any", updatedAt: job.estimate_updated_at }
+        : null,
+    completionConfirmedAt: job.status === "done" ? job.completion_confirmed_at : null,
   }));
 }
 
@@ -539,19 +584,23 @@ export async function cancelJob(jobId: string) {
   return true;
 }
 
-// The customer says the job is finished, once its time has come.
-export async function customerMarkDone(jobId: string) {
+// The customer confirms a job the business marked completed. Reviews open
+// after that. Never before the business has marked it: an estimate or an
+// appointment passing doesn't complete anything.
+export async function customerConfirmDone(jobId: string) {
   if (!isUuid(jobId)) return false;
   const db = createSecretClient();
   const { data, error } = await db
     .from("jobs")
-    .update({ status: "done", done_at: new Date().toISOString(), move_starts_at: null, move_by: null, move_note: "" })
+    .update({ completion_confirmed_at: new Date().toISOString() })
     .eq("id", jobId)
-    .eq("status", "booked")
-    .or(`starts_at.is.null,starts_at.lte."${new Date().toISOString()}"`)
+    .eq("status", "done")
+    .is("completion_confirmed_at", null)
     .select("id");
   if (error) fail("Couldn't update the request", error);
-  return (data ?? []).length > 0;
+  if (!(data ?? []).length) return false;
+  notify.completionConfirmed(jobId);
+  return true;
 }
 
 // --- Messages ---------------------------------------------------------------------
@@ -590,14 +639,18 @@ export async function businessSendMessage(business: OwnBusiness, leadId: string,
 // --- Reviews -------------------------------------------------------------------------
 
 // The customer's review of a finished job, new or changed. False unless the
-// job is done.
+// business marked it completed and the customer confirmed that.
 export async function saveReview(jobId: string, rating: number, body: string) {
   if (!isUuid(jobId)) return false;
   const db = createSecretClient();
-  const { data, error } = await db.from("jobs").select("status, business_id, customer_name").eq("id", jobId).maybeSingle();
+  const { data, error } = await db
+    .from("jobs")
+    .select("status, business_id, customer_name, completion_confirmed_at")
+    .eq("id", jobId)
+    .maybeSingle();
   if (error) fail("Couldn't load the request", error);
-  const job = data as { status: JobStatus; business_id: string | null; customer_name: string } | null;
-  if (!job?.business_id || job.status !== "done") return false;
+  const job = data as { status: JobStatus; business_id: string | null; customer_name: string; completion_confirmed_at: string | null } | null;
+  if (!job?.business_id || job.status !== "done" || !job.completion_confirmed_at) return false;
   const saved = await db
     .from("reviews")
     .upsert(
@@ -647,8 +700,9 @@ function toLead(row: JobRow & PrivateRow, business: OwnBusiness, extra: Pick<Lea
 
 export type LeadLists = { open: Lead[]; booked: Lead[]; closed: Lead[] };
 
-// Requests sent to a business: new ones to accept or turn down, the ones it
-// is booked for (and has done), and cancelled ones.
+// Requests sent to a business: new ones to accept or turn down; the ones it
+// accepted (with or without an agreed appointment) and has done; and
+// cancelled ones. The screens split `booked` into Accepted and Appointments.
 export async function leadsFor(business: OwnBusiness): Promise<LeadLists> {
   const lists: LeadLists = { open: [], booked: [], closed: [] };
   if (business.status !== "approved") return lists;
@@ -684,10 +738,11 @@ export async function leadsFor(business: OwnBusiness): Promise<LeadLists> {
     else if (row.status === "cancelled") lists.closed.push(lead);
     else lists.booked.push(lead);
   }
-  // Coming up first, soonest first; done jobs after them, newest first.
+  // Coming up first, soonest first (by appointment, else by estimate);
+  // done jobs after them, newest first.
   const newest = (a: Lead, b: Lead) => b.createdAt.localeCompare(a.createdAt);
-  const soonest = (a: Lead, b: Lead) =>
-    (a.appointment?.startsAt ?? "9999").localeCompare(b.appointment?.startsAt ?? "9999");
+  const at = (l: Lead) => l.appointment?.startsAt ?? (l.estimate ? `${l.estimate.start}T00:00:00Z` : "9999");
+  const soonest = (a: Lead, b: Lead) => at(a).localeCompare(at(b));
   lists.booked.sort(
     (a, b) =>
       Number(a.status === "done") - Number(b.status === "done") ||
@@ -738,20 +793,49 @@ export async function leadFor(business: OwnBusiness, leadId: string): Promise<Le
   return (await findLead(business, leadId, true))?.lead ?? null;
 }
 
-// The business accepts a request sent to it, with the day and time it will
-// come: the appointment is then booked. A message to the customer can go
-// with it. False when the request is no longer waiting for them.
-export async function acceptLead(business: OwnBusiness, leadId: string, startsAt: string, hours: number | null, message: string) {
+// What a business gives when it accepts a job or changes its estimate.
+export type EstimateInput = { start: string; end: string | null; part: EstimatePart };
+
+// Saves a message from the business that goes with one of its actions. The
+// action's own email carries the news, so no separate message email.
+async function quietBusinessMessage(jobId: string, businessId: string, message: string) {
+  if (!message) return;
+  const db = createSecretClient();
+  const sent = await db.from("messages").insert({ job_id: jobId, business_id: businessId, sender: "business", body: message });
+  // The change matters more than the message.
+  if (sent.error) console.error(`Couldn't save the message with request ${jobId}: ${sent.error.message}`);
+}
+
+// The business accepts a request sent to it, with an estimate of when it
+// can do the work. That is not an appointment: starts_at stays empty until
+// the two agree a time and the business enters it (setAppointment). A
+// message to the customer can go with it. False when the request is no
+// longer waiting for them.
+//
+// `startsAt` is for app builds from before estimates, which accept with an
+// exact time: the job is then accepted and the appointment set at once.
+export async function acceptLead(
+  business: OwnBusiness,
+  leadId: string,
+  estimate: EstimateInput,
+  message: string,
+  appointment: { startsAt: string; hours: number | null } | null = null,
+) {
   const found = await findLead(business, leadId);
   if (!found || found.lead.status !== "open") return false;
   const db = createSecretClient();
+  const now = new Date().toISOString();
   const { data, error } = await db
     .from("jobs")
     .update({
       status: "booked",
-      booked_at: new Date().toISOString(),
-      starts_at: startsAt,
-      hours,
+      booked_at: now,
+      estimate_start: estimate.start,
+      estimate_end: estimate.end,
+      estimate_part: estimate.part,
+      estimate_updated_at: null,
+      starts_at: appointment?.startsAt ?? null,
+      hours: appointment?.hours ?? null,
       move_starts_at: null,
       move_by: null,
       move_note: "",
@@ -761,14 +845,108 @@ export async function acceptLead(business: OwnBusiness, leadId: string, startsAt
     .eq("status", "open")
     .eq("business_id", business.id)
     .select("id");
-  if (error) fail("Couldn't book the request", error);
+  if (error) fail("Couldn't accept the request", error);
   if (!(data ?? []).length) return false;
-  if (message) {
-    const sent = await db.from("messages").insert({ job_id: found.jobId, business_id: business.id, sender: "business", body: message });
-    // The booking matters more than the message.
-    if (sent.error) console.error(`Couldn't save the message with booking ${found.jobId}: ${sent.error.message}`);
-  }
-  notify.accepted(found.jobId);
+  await quietBusinessMessage(found.jobId, business.id, message);
+  if (appointment) notify.appointmentSet(found.jobId);
+  else notify.accepted(found.jobId);
+  return true;
+}
+
+// The business changes its estimate for a job it accepted, before an
+// appointment is agreed. The customer is told when it really changed.
+export async function updateEstimate(business: OwnBusiness, leadId: string, estimate: EstimateInput, message: string) {
+  const found = await findLead(business, leadId);
+  if (!found || found.lead.status !== "booked" || found.lead.appointment) return false;
+  const before = found.lead.estimate;
+  const same =
+    before && before.start === estimate.start && (before.end ?? null) === (estimate.end ?? null) && before.part === estimate.part;
+  const db = createSecretClient();
+  const { data, error } = await db
+    .from("jobs")
+    .update({
+      estimate_start: estimate.start,
+      estimate_end: estimate.end,
+      estimate_part: estimate.part,
+      ...(same ? {} : { estimate_updated_at: new Date().toISOString() }),
+    })
+    .eq("id", found.jobId)
+    .eq("status", "booked")
+    .is("starts_at", null)
+    .eq("business_id", business.id)
+    .select("id");
+  if (error) fail("Couldn't change the estimate", error);
+  if (!(data ?? []).length) return false;
+  await quietBusinessMessage(found.jobId, business.id, message);
+  if (!same) notify.estimateChanged(found.jobId, before ? estimateText(before) : null);
+  else if (message) notify.newMessage(found.jobId, business.id, "business");
+  return true;
+}
+
+// The business enters the appointment it agreed with the customer (by
+// message or phone) for a job it accepted. From then on it's a confirmed
+// appointment: calendars, reminders, moving and cancelling work on it.
+export async function setAppointment(
+  business: OwnBusiness,
+  leadId: string,
+  startsAt: string,
+  hours: number | null,
+  message: string,
+) {
+  const found = await findLead(business, leadId);
+  if (!found || found.lead.status !== "booked" || found.lead.appointment) return false;
+  const db = createSecretClient();
+  const { data, error } = await db
+    .from("jobs")
+    .update({ starts_at: startsAt, hours, move_starts_at: null, move_by: null, move_note: "", reminded_at: null })
+    .eq("id", found.jobId)
+    .eq("status", "booked")
+    .is("starts_at", null)
+    .eq("business_id", business.id)
+    .select("id");
+  if (error) fail("Couldn't set the appointment", error);
+  if (!(data ?? []).length) return false;
+  await quietBusinessMessage(found.jobId, business.id, message);
+  notify.appointmentSet(found.jobId);
+  return true;
+}
+
+// The business hands back a job it accepted but can no longer do, before an
+// appointment is agreed (after that, it cancels the appointment). The
+// request is open again for the customer to choose another business, as
+// when a business turns one down, and this business can't be chosen for it
+// again.
+export async function handBack(business: OwnBusiness, leadId: string, reason: string) {
+  const found = await findLead(business, leadId);
+  if (!found || found.lead.status !== "booked" || found.lead.appointment) return false;
+  const { jobId } = found;
+  const db = createSecretClient();
+  const { data, error } = await db
+    .from("jobs")
+    .update({
+      status: "open",
+      business_id: null,
+      direct: true,
+      booked_at: null,
+      estimate_start: null,
+      estimate_end: null,
+      estimate_part: null,
+      estimate_updated_at: null,
+      hours: null,
+      move_starts_at: null,
+      move_by: null,
+      move_note: "",
+    })
+    .eq("id", jobId)
+    .eq("status", "booked")
+    .is("starts_at", null)
+    .eq("business_id", business.id)
+    .select("id");
+  if (error) fail("Couldn't hand the job back", error);
+  if (!(data ?? []).length) return false;
+  const declined = await db.from("lead_declines").upsert({ job_id: jobId, business_id: business.id, reason });
+  if (declined.error) fail("Couldn't save why you handed it back", declined.error);
+  notify.handedBack(jobId, business.id, reason);
   return true;
 }
 
@@ -794,16 +972,25 @@ export async function declineLead(business: OwnBusiness, leadId: string, reason:
   return true;
 }
 
-// The booked business marks the work as finished.
+// The business marks the work as completed, once there is an appointment.
+// The customer then confirms it (customerConfirmDone) or reports a problem.
 export async function markDone(business: OwnBusiness, leadId: string) {
   const found = await findLead(business, leadId);
-  if (!found || found.lead.status !== "booked") return false;
+  if (!found || found.lead.status !== "booked" || !found.lead.appointment) return false;
   const db = createSecretClient();
   const { data, error } = await db
     .from("jobs")
-    .update({ status: "done", done_at: new Date().toISOString(), move_starts_at: null, move_by: null, move_note: "" })
+    .update({
+      status: "done",
+      done_at: new Date().toISOString(),
+      completion_confirmed_at: null,
+      move_starts_at: null,
+      move_by: null,
+      move_note: "",
+    })
     .eq("id", found.jobId)
     .eq("status", "booked")
+    .not("starts_at", "is", null)
     .select("id");
   if (error) fail("Couldn't update the request", error);
   if (!(data ?? []).length) return false;
@@ -834,17 +1021,19 @@ async function myBookedJobId(business: OwnBusiness, leadId: string) {
   return found?.lead.status === "booked" ? found.jobId : null;
 }
 
-// One side asks for a new time. It replaces any new time asked before; the
-// confirmed time stays until the other side accepts.
+// One side asks for a new time for a confirmed appointment. It replaces any
+// new time asked before; the confirmed time stays until the other side
+// accepts. An accepted job without an appointment has nothing to move.
 async function askToMove(jobId: string, by: Party, startsAt: string, note: string) {
   const job = await bookedJob(jobId);
-  if (!job) return false;
+  if (!job?.starts_at) return false;
   const db = createSecretClient();
   const { data, error } = await db
     .from("jobs")
     .update({ move_starts_at: startsAt, move_by: by, move_note: note })
     .eq("id", jobId)
     .eq("status", "booked")
+    .not("starts_at", "is", null)
     .select("id");
   if (error) fail("Couldn't ask for the new time", error);
   if (!(data ?? []).length) return false;
@@ -878,10 +1067,13 @@ async function answerMove(jobId: string, by: Party, accept: boolean, expected?: 
   return answer;
 }
 
+// Cancels an accepted job (the customer) or a confirmed appointment (either
+// side), with a reason the other side is told. A business hands back an
+// accepted job without an appointment instead (handBack).
 async function cancelBooked(jobId: string, by: Party, reason: string) {
   if (!isUuid(jobId)) return false;
   const db = createSecretClient();
-  const { data, error } = await db
+  let query = db
     .from("jobs")
     .update({
       status: "cancelled",
@@ -893,8 +1085,9 @@ async function cancelBooked(jobId: string, by: Party, reason: string) {
       move_note: "",
     })
     .eq("id", jobId)
-    .eq("status", "booked")
-    .select("id");
+    .eq("status", "booked");
+  if (by === "business") query = query.not("starts_at", "is", null);
+  const { data, error } = await query.select("id");
   if (error) fail("Couldn't cancel the booking", error);
   if (!(data ?? []).length) return false;
   notify.bookingCancelled(jobId, by);

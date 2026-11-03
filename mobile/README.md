@@ -1,6 +1,6 @@
 # LekkerFix app (Android and iOS)
 
-The LekkerFix app for customers and businesses, built with [Expo](https://expo.dev) SDK 58 (React Native 0.88, Expo Router, TypeScript, lucide-react-native). Customers search for what they need, where and when, compare businesses by their prices, photos and reviews, request a job from the one they choose (a listed service, or "Something else" they describe), and talk to it directly; businesses log in to accept or turn down requests, message customers, and manage their services, photos and profile. The admin area stays on the website. How booking works today, and how it's meant to work, is in the main README ("Booking: built today and intended").
+The LekkerFix app for customers and businesses, built with [Expo](https://expo.dev) SDK 58 (React Native 0.88, Expo Router, TypeScript, lucide-react-native). Customers search for what they need, where and when, compare businesses by their prices, photos and reviews, request a job from the one they choose (a listed service, or "Something else" they describe), and talk to it directly; businesses log in to accept requests with an estimated day or turn them down, message customers, set the appointment they agreed, and manage their services, photos and profile. The admin area stays on the website. How booking works (waiting, accepted, appointment confirmed, completed) is in the main README ("Booking: how it works").
 
 The app is meant for **Android and iOS**. Today only Android is set up and documented: `app.json` has no iOS bundle identifier yet, and `eas.json` only has Android build settings. See [iOS](#ios) below.
 
@@ -115,7 +115,7 @@ iOS is a target but isn't set up yet. Before the first iOS build: add `ios.bundl
   - `(tabs)/`: the tabs: Home (`index`), Find a pro (`find`), My requests (`requests`) and the business tab (`business`, "For pros" until a business logs in, then "My business").
   - `pros/[slug].tsx`, `request.tsx`, `jobs/[id].tsx`: a pro's profile (photos and reviews), booking a business (the service, the day and time of day, then the details to confirm) and a customer's request (messages, review, complaint).
   - `welcome.tsx`, `auth-callback.tsx`: choosing customer or business after a first Google sign-in, and where Google comes back to.
-  - `business/`: log in, sign up, forgot password, a lead (`leads/[id]`: accept, turn down, messages), photos, services (`services/index`, `services/[id]` where the id is `new` or a service's id), the business profile and the account.
+  - `business/`: log in, sign up, forgot password, a lead (`leads/[id]`: accept with an estimate, turn down, change the estimate, set the appointment, hand back, messages), photos, services (`services/index`, `services/[id]` where the id is `new` or a service's id), the business profile and the account.
 - `src/lib/`: everything that isn't a screen.
   - `api.ts`: one typed function per API endpoint, `ApiError` and the error helpers.
   - `auth.tsx`: the signed-in customer or business (`useAuth()`), using `supabase.ts`.

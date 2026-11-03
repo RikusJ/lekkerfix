@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CalendarCheck, CircleX } from "lucide-react";
-import { AppointmentFields } from "@/components/appointment-fields";
+import { CircleX, Handshake } from "lucide-react";
+import { EstimateFields } from "@/components/estimate-fields";
 import { Conversation } from "@/components/conversation";
 import { Field, FormMessage, SubmitButton } from "@/components/form";
 import { Button, cardClass } from "@/components/ui";
@@ -15,8 +15,9 @@ function capitalise(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-// A request waiting for this business: accept it with a day and time, or
-// turn it down with a reason the customer sees.
+// A request waiting for this business: accept it with an estimate of when
+// it can do the work, or turn it down with a reason the customer sees.
+// Accepting isn't an appointment: the exact time is agreed afterwards.
 export function AcceptPanel({
   leadId,
   customer,
@@ -39,18 +40,18 @@ export function AcceptPanel({
     <div className="space-y-4">
       <section className={cardClass({ className: "border-2 border-brand-600" })} aria-labelledby="accept-heading">
         <h2 id="accept-heading" className="heading-3 flex items-center gap-2">
-          <CalendarCheck className="size-6 text-brand-700" aria-hidden />
+          <Handshake className="size-6 text-brand-700" aria-hidden />
           Accept this job
         </h2>
         <p className="mt-1 max-w-[40em] text-ink-soft">
-          Choose the day and time you&apos;ll come. {capitalise(customer)} is told straight away, and it goes in your
-          schedule. Not sure yet? Call or message {customer} first.
+          Say roughly when you can do it. {capitalise(customer)} gets your estimate straight away. It isn&apos;t an
+          appointment yet: afterwards you agree the exact time with {customer} by message or phone, and set it here.
         </p>
         <p className="mt-3 max-w-[40em] rounded-input bg-sand p-4">{priceNote}</p>
 
         <form ref={form} action={action} noValidate className="mt-6 max-w-2xl space-y-6">
           <input type="hidden" name="leadId" value={leadId} />
-          <AppointmentFields values={values} errors={errors} withHours />
+          <EstimateFields values={values} errors={errors} />
           <Field
             label={`Message to ${customer}`}
             optional
@@ -61,7 +62,7 @@ export function AcceptPanel({
           </Field>
           <FormMessage error={state.error} ok={state.ok} />
           <SubmitButton pendingText="Accepting…" className="w-full sm:w-auto" data-testid="accept-request">
-            Accept and send the time
+            Accept with this estimate
           </SubmitButton>
         </form>
       </section>

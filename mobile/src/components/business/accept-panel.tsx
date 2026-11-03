@@ -1,19 +1,20 @@
 // A request waiting for this business, like the website's
 // src/app/business/requests/[id]/accept-panel.tsx: who chose them (with
-// Call and WhatsApp), the form to accept it with a day and time, and a way
+// Call and WhatsApp), the form to accept it with an estimate, and a way
 // to turn it down with a reason the customer sees. Also the messages with
 // the customer and their review, for every request.
 import { useState, type RefObject } from "react";
 import { View, type ScrollViewInstance } from "react-native";
-import { CalendarCheck, CircleX, Star } from "lucide-react-native";
-import { checkAppointment, hourOptions } from "@shared/appointments";
+import { CircleX, Handshake, Star } from "lucide-react-native";
+import { checkEstimate, localDay } from "@shared/appointments";
+import { estimatePartFor } from "@shared/jobs";
 import { listingPrice } from "@shared/prices";
-import type { Lead } from "@shared/types";
+import type { EstimatePart, Lead } from "@shared/types";
 import { ContactButtons, Conversation } from "@/components/conversation";
 import { Button, Card, Heading, Notice, Stars, Text, TextField, confirm } from "@/components/ui";
 import { api, errorMessage, fieldErrors } from "@/lib/api";
 import { colors } from "@/lib/theme";
-import { AppointmentFields, type AppointmentValues } from "../appointments/appointment-fields";
+import { EstimateFields, type EstimateValues } from "../appointments/estimate-fields";
 import type { Errors } from "./business-fields";
 import { problemsText, useFormFocus } from "./form-bits";
 
@@ -22,7 +23,7 @@ export function capitalise(text: string) {
 }
 
 // The fields in the order they appear, for moving to the first problem.
-const fieldOrder = ["date", "time", "message"];
+const fieldOrder = ["start", "end", "part", "message"];
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -70,11 +71,12 @@ export function AcceptPanel({
   // The screen's scroll view, to move to a field with a problem.
   scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
-  // The form starts from the day and length the customer asked for.
-  const [values, setValues] = useState<AppointmentValues & { message: string }>(() => ({
-    date: lead.visit?.date ?? "",
-    time: "",
-    hours: lead.visit && hourOptions.includes(lead.visit.hours) ? String(lead.visit.hours) : "",
+  // The estimate starts from the day and time of day the customer asked
+  // for. A day that has passed is left for the business to choose.
+  const [values, setValues] = useState<EstimateValues & { message: string }>(() => ({
+    start: lead.preferredDate && lead.preferredDate >= localDay(new Date()) ? lead.preferredDate : "",
+    end: "",
+    part: lead.urgency === "emergency" ? "any" : estimatePartFor(lead.timeWindow),
     message: "",
   }));
   const [errors, setErrors] = useState<Errors>({});
@@ -87,9 +89,8 @@ export function AcceptPanel({
     : `There's no set price for this. Agree the price with ${customer} before you start, by phone or a message here.`;
 
   async function accept() {
-    const time = checkAppointment(values.date, values.time);
-    // The day's message shows on the date field.
-    const found: Errors = "iso" in time ? {} : { ...(time.day ? { date: time.day } : {}), ...(time.time ? { time: time.time } : {}) };
+    const checked = checkEstimate(values.start, values.end, values.part);
+    const found: Errors = "estimate" in checked ? {} : (checked as Errors);
     setErrors(found);
     if (focus.first(found, fieldOrder)) {
       setError(problemsText(found));
@@ -99,9 +100,9 @@ export function AcceptPanel({
     setSending(true);
     try {
       const { lead: next } = await api.acceptLead(lead.id, {
-        date: values.date,
-        time: values.time,
-        hours: values.hours ? Number(values.hours) : null,
+        start: values.start,
+        end: values.end || null,
+        part: values.part as EstimatePart,
         message: values.message.trim(),
       });
       onLead(next);
@@ -122,29 +123,30 @@ export function AcceptPanel({
       <Card panel style={{ gap: 20, borderWidth: 2, borderColor: colors.brand600 }} testID="accept-form">
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <CalendarCheck size={24} color={colors.brand700} />
+            <Handshake size={24} color={colors.brand700} />
             <Heading size="xl">Accept this job</Heading>
           </View>
           <Text color="inkSoft">
-            Choose the day and time you&apos;ll come. {capitalise(customer)} is told straight away, and it goes in your schedule. Not sure yet?
-            Call or message {customer} first.
+            Say roughly when you can do it. {capitalise(customer)} gets your estimate straight away. It isn&apos;t an appointment yet:
+            afterwards you agree the exact time with {customer} by message or phone, and set it here.
           </Text>
           <Card tone="sand">
             <Text>{priceNote}</Text>
           </Card>
         </View>
 
-        <View ref={focus.at("date")}>
-          <View ref={focus.at("time")}>
-            <AppointmentFields
-              values={values}
-              onChange={(next) => {
-                setValues((v) => ({ ...v, ...next }));
-                setErrors(({ date: _d, time: _t, ...rest }) => rest);
-              }}
-              errors={errors}
-              withHours
-            />
+        <View ref={focus.at("start")}>
+          <View ref={focus.at("end")}>
+            <View ref={focus.at("part")}>
+              <EstimateFields
+                values={values}
+                onChange={(next) => {
+                  setValues((v) => ({ ...v, ...next }));
+                  setErrors(({ start: _s, end: _e, part: _p, ...rest }) => rest);
+                }}
+                errors={errors}
+              />
+            </View>
           </View>
         </View>
 
@@ -165,8 +167,8 @@ export function AcceptPanel({
 
         <View ref={focus.at("send")} style={{ gap: 12 }}>
           {error ? <Notice tone="error">{error}</Notice> : null}
-          <Button size="lg" icon={CalendarCheck} onPress={() => void accept()} loading={sending} loadingText="Accepting…" fullWidth testID="accept-request">
-            Accept and send the time
+          <Button size="lg" icon={Handshake} onPress={() => void accept()} loading={sending} loadingText="Accepting…" fullWidth testID="accept-request">
+            Accept with this estimate
           </Button>
         </View>
       </Card>

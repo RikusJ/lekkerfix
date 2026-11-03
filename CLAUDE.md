@@ -42,13 +42,14 @@ Confirmed decisions:
 - **Maps:** don't add a map to search results without asking first.
 - **Payments:** customers pay businesses directly. Prices are shown and saved with a request, but nothing is paid in the app. This is the current model, not a permanent limit.
 
-### Booking: what's built vs what's intended
+### Booking
 
-Keep these four ideas separate in code, copy and docs: the customer's **preferred** day/time, the job being **accepted**, an **estimated** day/time window, and a **confirmed appointment**.
+Keep these four ideas separate in code, copy and docs: the customer's **preferred** day/time, the job being **accepted**, the business's **estimated** day(s), and a **confirmed appointment**. README.md ("Booking: how it works") has the details.
 
-- **Built today:** the customer's preferred day is kept as a date only for visit services; for other services it becomes a rough urgency plus a "Best day: ..." line in the description. When the business accepts, it must enter an exact day and start time, and the job shows as "Confirmed" straight away. Afterwards either side can ask to move the time (the other side must agree) or cancel with a reason. There are day-before reminders, a business schedule and calendar files.
-- **Intended (not built):** accepting means the business agrees to do the work, not that a time is fixed. LekkerFix shows a rough estimated date or time window, the business can update it after accepting, and the exact appointment is arranged through LekkerFix messages or by phone.
-- Moving from built to intended is a product change that needs the owner's go-ahead. Don't build calendars, availability management or automatic appointment confirmation.
+- Statuses stay `open`/`booked`/`done`/`cancelled`. The stage shown comes from them plus `starts_at`: `booked` without `starts_at` is **Accepted**, with it **Appointment confirmed** (`jobStage` and `stageLabels` in `src/lib/jobs.ts`). Use those labels everywhere.
+- Every request keeps a `preferred_date`. Accepting needs an estimate (first day, optional last day, morning/afternoon/evening/any) and is not an appointment: no confirmation, calendar files or reminders until the business enters the time agreed by message or phone.
+- Before an appointment the business can change the estimate or hand the job back with a reason; after it, the existing move and cancel apply. Only the business marks a job completed (needs an appointment); the customer confirms it before reviewing, or reports a problem.
+- Don't build calendars, availability management or automatic appointment confirmation.
 
 ### Markets
 

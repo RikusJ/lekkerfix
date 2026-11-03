@@ -3,6 +3,9 @@
 // by hand like formatDateTime in jobs.ts, so the server, every browser and
 // the phone print the same thing. South Africa is UTC+2 all year.
 
+import { isEstimatePart } from "./jobs";
+import type { EstimatePart } from "./types";
+
 const OFFSET_MS = 2 * 60 * 60 * 1000;
 const OFFSET = "+02:00";
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -54,6 +57,28 @@ export function checkAppointment(day: string, time: string, now = new Date()): {
     return { day: `Choose a day in the next ${MAX_DAYS_AHEAD} days.` };
   }
   return { iso };
+}
+
+// What's wrong with an estimate (a first day, an optional last day and a
+// time of day), or the estimate. Days are YYYY-MM-DD in the launch city.
+export function checkEstimate(
+  start: string,
+  end: string,
+  part: string,
+  now = new Date(),
+): { estimate: { start: string; end: string | null; part: EstimatePart } } | { start?: string; end?: string; part?: string } {
+  const isDay = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) && appointmentIso(day, "12:00") !== null;
+  const today = localDay(now);
+  const last = localDay(new Date(now.getTime() + MAX_DAYS_AHEAD * 24 * 60 * 60 * 1000));
+  if (!start) return { start: "Choose the first day you could do it." };
+  if (!isDay(start)) return { start: "Choose a day from the list." };
+  if (start < today) return { start: "That day has passed. Choose today or a later day." };
+  if (start > last) return { start: `Choose a day in the next ${MAX_DAYS_AHEAD} days.` };
+  if (end && !isDay(end)) return { end: "Choose a day from the list." };
+  if (end && end < start) return { end: "The last day can't be before the first day." };
+  if (end && end > last) return { end: `Choose a day in the next ${MAX_DAYS_AHEAD} days.` };
+  if (!isEstimatePart(part)) return { part: "Choose a rough time of day." };
+  return { estimate: { start, end: end && end !== start ? end : null, part } };
 }
 
 function dayName(day: string, long = false) {

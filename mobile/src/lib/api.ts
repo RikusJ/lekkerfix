@@ -16,6 +16,9 @@
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import type {
   AcceptInput,
+  AppointmentInput,
+  EstimateInput,
+  HandBackInput,
   ApiError as ApiErrorBody,
   BusinessPageResponse,
   BusinessInput,
@@ -230,7 +233,9 @@ export const api = {
       body: { body } satisfies MessageInput,
     }),
   // The customer says the job is finished (409 before its time).
-  markDone: (requestId: string) => request<CustomerJobResponse>(`/requests/${id(requestId)}/done`, { method: "POST" }),
+  // Confirms that a job the business marked completed is done; reviews open
+  // after that. 409 until the business has marked it completed.
+  confirmDone: (requestId: string) => request<CustomerJobResponse>(`/requests/${id(requestId)}/done`, { method: "POST" }),
   saveReview: (requestId: string, input: ReviewInput) =>
     request<CustomerJobResponse>(`/requests/${id(requestId)}/review`, { method: "POST", body: input }),
   logComplaint: (requestId: string, input: ComplaintInput) =>
@@ -316,9 +321,18 @@ export const api = {
   // Empty lists until the business is approved.
   getLeads: () => request<LeadsResponse>("/business/leads", { auth: true }),
   getLead: (leadId: string) => request<LeadResponse>(`/business/leads/${id(leadId)}`, { auth: true }),
-  // Accepts a request with the day and time the business will come.
+  // Accepts a request with an estimate of when the business can do it. Not
+  // an appointment: that is agreed afterwards and set with setAppointment.
   acceptLead: (leadId: string, input: AcceptInput) =>
     request<LeadResponse>(`/business/leads/${id(leadId)}/accept`, { method: "POST", body: input, auth: true }),
+  // While accepted, before an appointment: change the estimate, set the
+  // appointment agreed with the customer, or hand the job back.
+  updateEstimate: (leadId: string, input: EstimateInput) =>
+    request<LeadResponse>(`/business/leads/${id(leadId)}/estimate`, { method: "POST", body: input, auth: true }),
+  setAppointment: (leadId: string, input: AppointmentInput) =>
+    request<LeadResponse>(`/business/leads/${id(leadId)}/appointment`, { method: "POST", body: input, auth: true }),
+  handBackLead: (leadId: string, input: HandBackInput) =>
+    request<Ok>(`/business/leads/${id(leadId)}/hand-back`, { method: "POST", body: input, auth: true }),
   sendLeadMessage: (leadId: string, body: string) =>
     request<LeadResponse>(`/business/leads/${id(leadId)}/messages`, {
       method: "POST",

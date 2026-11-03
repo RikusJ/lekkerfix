@@ -5,6 +5,7 @@ import { DashboardHeading } from "@/components/dashboard-shell";
 import { ServiceIcon } from "@/components/service-icon";
 import { Badge, ButtonLink, EmptyState, cardClass } from "@/components/ui";
 import { appointmentText, directionsUrl, localDay, longDayLabel, timeRange } from "@/lib/appointments";
+import { estimateText } from "@/lib/jobs";
 import { requireBusinessAccount } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
 import { leadsFor } from "@/lib/server/jobs";
@@ -54,7 +55,8 @@ export default async function SchedulePage() {
             </ButtonLink>
           }
         >
-          When you accept a request, the appointment shows here on its day, with the address and their number.
+          When you set the time you agreed with a customer, the appointment shows here on its day, with the address and
+          their number. Accepted jobs without a time show here too.
         </EmptyState>
       ) : (
         <div className="space-y-10">
@@ -73,14 +75,17 @@ export default async function SchedulePage() {
             </Group>
           ))}
           {noTime.length > 0 && (
-            <Group title="Time still to agree" intro="Booked without a time. Phone the customer to agree one.">
+            <Group
+              title="Accepted, time still to agree"
+              intro="Not appointments yet. Agree the exact time with the customer, then open the job and set the appointment."
+            >
               {noTime.map((lead) => (
                 <Item key={lead.id} lead={lead} service={services.get(lead.service)} />
               ))}
             </Group>
           )}
           {past.length > 0 && (
-            <Group title="Earlier, not marked done" intro="Finished? Open the job and mark it as done.">
+            <Group title="Earlier, not marked completed" intro="Finished? Open the job and mark it as completed.">
               {past.map((lead) => (
                 <Item key={lead.id} lead={lead} service={services.get(lead.service)} showDay />
               ))}
@@ -113,7 +118,13 @@ function Item({ lead, service, showDay = false }: { lead: Lead; service?: Servic
     <li className={cardClass({ padding: "sm" })}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
         <p className="shrink-0 text-[1.5rem] leading-8 font-extrabold tabular-nums sm:w-40">
-          {startsAt ? (showDay ? appointmentText(startsAt, appointment?.hours) : timeRange(startsAt, appointment?.hours)) : "Time to agree"}
+          {startsAt
+            ? showDay
+              ? appointmentText(startsAt, appointment?.hours)
+              : timeRange(startsAt, appointment?.hours)
+            : lead.estimate
+              ? `Estimated ${estimateText(lead.estimate)}`
+              : "Time to agree"}
         </p>
         <div className="min-w-0 flex-1 space-y-1.5">
           <p className="flex items-center gap-2 font-semibold text-ink-soft">

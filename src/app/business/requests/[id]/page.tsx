@@ -9,8 +9,8 @@ import { Badge, ButtonLink, Card, Notice, cardClass } from "@/components/ui";
 import { ContactButtons } from "@/components/conversation";
 import { Stars } from "@/components/rating";
 import { getService } from "@/lib/data";
-import { appointmentText, directionsUrl, googleCalendarUrl, hourOptions, wazeUrl } from "@/lib/appointments";
-import { formatDateTime, whenText } from "@/lib/jobs";
+import { appointmentText, directionsUrl, googleCalendarUrl, hourOptions, localDay, wazeUrl } from "@/lib/appointments";
+import { estimatePartFor, estimateText, formatDateTime, whenText } from "@/lib/jobs";
 import { listingPrice } from "@/lib/prices";
 import { requireBusinessAccount } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
@@ -21,6 +21,7 @@ import { BackLink } from "../../back-link";
 import { kmText, LeadBadges, leadState } from "../../lead-card";
 import { SetupBusiness } from "../../setup-business";
 import { ConfirmAction } from "../../ui";
+import { AcceptedActions } from "./accepted-actions";
 import { BookingActions } from "./booking-actions";
 import { AcceptPanel, LeadConversation } from "./accept-panel";
 
@@ -152,13 +153,21 @@ function capitalise(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-// The accept form starts from the day and length the customer asked for.
+// The accept form's estimate starts from the day and time of day the
+// customer asked for. A day that has passed is left for the business to
+// choose.
 function acceptDefaults(lead: Lead): Record<string, string> {
+  const today = localDay(new Date());
+  const start = lead.preferredDate && lead.preferredDate >= today ? lead.preferredDate : "";
+  return { start, end: "", part: lead.urgency === "emergency" ? "any" : estimatePartFor(lead.timeWindow), message: "" };
+}
+
+// The appointment form starts from the estimate's first day and the
+// length the customer asked for.
+function appointmentDefaults(lead: Lead) {
   return {
-    date: lead.visit?.date ?? "",
-    time: "",
+    date: lead.estimate?.start ?? lead.preferredDate ?? "",
     hours: lead.visit && hourOptions.includes(lead.visit.hours) ? String(lead.visit.hours) : "",
-    message: "",
   };
 }
 
@@ -208,6 +217,8 @@ function ReviewCard({ review, customer }: { review: NonNullable<Lead["review"]>;
 
 function Booked({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["contact"]> }) {
   const done = lead.status === "done";
+  // Accepted, but the exact time isn't agreed yet.
+  const accepted = lead.status === "booked" && !lead.appointment;
   const first = contact.name.split(" ")[0] || "the customer";
   const state = leadState(lead);
   const appointment = lead.appointment;
@@ -223,12 +234,28 @@ function Booked({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["cont
         </Badge>
       )}
       <h2 id="booked-heading" className="heading-3 mt-3">
-        {done ? "This job is done" : startsAt ? `Confirmed: ${appointmentText(startsAt, appointment?.hours)}` : `Phone ${first} to agree on a time`}
+        {done
+          ? "You marked this job as completed"
+          : startsAt
+            ? `Appointment confirmed: ${appointmentText(startsAt, appointment?.hours)}`
+            : `Agree the exact time with ${first}`}
       </h2>
+      {accepted && lead.estimate && (
+        <p className="mt-2">
+          Your estimate: <span className="font-bold">{estimateText(lead.estimate)}</span>
+          {lead.estimate.updatedAt && (
+            <span className="block text-body-sm text-ink-soft">Updated {formatDateTime(lead.estimate.updatedAt)}</span>
+          )}
+        </p>
+      )}
       <p className="mt-1 text-ink-soft">
         {done
-          ? "You marked this job as done. Thanks for using LekkerFix."
-          : `You accepted ${first}'s request. Only you can see these details.`}
+          ? lead.completionConfirmedAt
+            ? `${capitalise(first)} confirmed the job is done. Thanks for using LekkerFix.`
+            : `Waiting for ${first} to confirm it's done. They can also tell the LekkerFix team if something isn't right.`
+          : accepted
+            ? `You accepted ${first}'s request. Call, WhatsApp or message ${first} to agree the day and start time, then set the appointment. Only you can see these details.`
+            : `Only you can see ${first}'s details.`}
       </p>
 
       {move && !done && <MoveNotice lead={lead} move={move} customer={first} />}
@@ -266,15 +293,26 @@ function Booked({ lead, contact }: { lead: Lead; contact: NonNullable<Lead["cont
         )}
       </dl>
 
-      {!done && (
+      {accepted && (
+        <div className="mt-6">
+          <AcceptedActions
+            leadId={lead.id}
+            customer={capitalise(first)}
+            estimate={{ start: lead.estimate?.start ?? "", end: lead.estimate?.end ?? "", part: lead.estimate?.part ?? "" }}
+            appointmentDefaults={appointmentDefaults(lead)}
+          />
+        </div>
+      )}
+
+      {!done && !accepted && (
         <div className="mt-6 space-y-5">
           <ConfirmAction
             action={markJobDone}
             fields={{ leadId: lead.id }}
-            label="Mark as done"
+            label="Mark as completed"
             question="Is the job finished?"
-            detail={`${first} sees on their request that you've marked the job as done.`}
-            confirmLabel="Yes, mark it done"
+            detail={`${capitalise(first)} is asked to confirm it's done, and can then leave a review.`}
+            confirmLabel="Yes, mark it completed"
             cancelLabel="Not yet"
             tone="sand"
           />
@@ -367,7 +405,9 @@ function Closed({ lead }: { lead: Lead }) {
       {lead.cancelledBy ? (
         <>
           <h2 className="heading-3 mt-3">
-            {lead.cancelledBy === "business" ? "You cancelled this appointment" : `${capitalise(lead.customerFirstName || "The customer")} cancelled this appointment`}
+            {lead.cancelledBy === "business"
+              ? "You cancelled this appointment"
+              : `${capitalise(lead.customerFirstName || "The customer")} cancelled this job`}
           </h2>
           {lead.cancelReason && <p className="mt-1 [overflow-wrap:anywhere]">Reason: &ldquo;{lead.cancelReason}&rdquo;</p>}
         </>

@@ -10,6 +10,7 @@ import {
   ArrowUpRight,
   Ban,
   CalendarCheck,
+  Handshake,
   CalendarDays,
   Circle,
   CircleCheck,
@@ -387,7 +388,7 @@ function Requests({
   const header = (
     <View style={{ gap: 4 }}>
       <Heading>Requests</Heading>
-      <Text color="inkSoft">Customers who chose you. Open a request to accept it with a day and time, or say you can't take it.</Text>
+      <Text color="inkSoft">Customers who chose you. Open a request to accept it with an estimated day, or say you can't take it.</Text>
     </View>
   );
 
@@ -409,7 +410,10 @@ function Requests({
   }
 
   const { open, booked, closed } = leads.data;
-  const toDo = booked.filter((l) => l.status !== "done");
+  // Accepted: the business will do it, but the exact time isn't agreed
+  // yet. Appointments: the time is agreed (and completed jobs after them).
+  const accepted = booked.filter((l) => l.status === "booked" && !l.appointment);
+  const toDo = booked.filter((l) => l.status === "booked" && l.appointment);
   const done = booked.filter((l) => l.status === "done");
 
   return (
@@ -425,7 +429,7 @@ function Requests({
             count: open.length,
             content: open.length ? (
               <View style={{ gap: 12 }}>
-                <TabIntro>Customers who chose you and are waiting for your answer. Accept with a day and time, or let them know you can&apos;t.</TabIntro>
+                <TabIntro>Customers who chose you and are waiting for your answer. Accept with an estimated day, or let them know you can&apos;t.</TabIntro>
                 <LeadList leads={open} services={services} />
               </View>
             ) : (
@@ -443,20 +447,37 @@ function Requests({
             ),
           },
           {
+            id: "accepted",
+            label: "Accepted",
+            count: accepted.length,
+            content: accepted.length ? (
+              <View style={{ gap: 12 }}>
+                <TabIntro>Jobs you accepted with an estimate. Agree the exact time with the customer by message or phone, then set the appointment.</TabIntro>
+                <LeadList leads={accepted} services={services} />
+              </View>
+            ) : (
+              <EmptyState
+                icon={Handshake}
+                title="No accepted jobs waiting for a time"
+                message="When you accept a request, it shows here until you set the appointment you agreed with the customer."
+              />
+            ),
+          },
+          {
             id: "booked",
-            label: "Booked",
+            label: "Appointments",
             count: toDo.length,
-            content: booked.length ? (
+            content: toDo.length || done.length ? (
               <View style={{ gap: 24 }}>
                 {toDo.length ? (
                   <View style={{ gap: 12 }}>
-                    <TabIntro>Jobs you accepted. Your Schedule shows them day by day.</TabIntro>
+                    <TabIntro>Jobs with an agreed time. Your Schedule shows them day by day.</TabIntro>
                     <LeadList leads={toDo} services={services} />
                   </View>
                 ) : null}
                 {done.length ? (
                   <View style={{ gap: 12 }}>
-                    <Heading size="xl">Done</Heading>
+                    <Heading size="xl">Completed</Heading>
                     <LeadList leads={done} services={services} />
                   </View>
                 ) : null}
@@ -464,8 +485,8 @@ function Requests({
             ) : (
               <EmptyState
                 icon={CalendarCheck}
-                title="No bookings yet"
-                message="Jobs you accept show here, with the customer's details."
+                title="No appointments yet"
+                message="When you set the time you agreed with a customer, the job shows here."
               />
             ),
           },

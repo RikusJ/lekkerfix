@@ -1,9 +1,9 @@
 import "server-only";
-import { isHours } from "@/lib/appointments";
+import { isHours, localDay } from "@/lib/appointments";
 import { getService } from "@/lib/data";
 import { isPriceType } from "@/lib/prices";
 import type { Catalog, OwnBusiness, OwnListing, PriceType } from "@/lib/types";
-import { readAppointment } from "./appointment-form";
+import { readAppointment, readEstimateInput } from "./appointment-form";
 import { checked, int, text, type Fields } from "./form";
 
 // Form values and form checks for the business dashboard (src/app/business).
@@ -82,14 +82,22 @@ export function readListingFields(form: Fields, catalog: Catalog) {
   return { fields, errors };
 }
 
-// Reads and checks the accept form, or the app's AcceptInput: the day and
-// time the business will come, roughly how long, and a message.
+// Reads and checks the accept form, or the app's AcceptInput: the estimate
+// of when the business can do it, and a message. App builds from before
+// estimates send a day and time instead: that day becomes the estimate and
+// the time its appointment.
 export function readAcceptInput(form: Fields) {
-  const errors: Record<string, string> = {};
-  const startsAt = readAppointment(form, errors);
-  const hours = Number(text(form, "hours", 4));
-  return {
-    input: { startsAt: startsAt ?? "", hours: isHours(hours) ? hours : null, message: text(form, "message", 2000) },
-    errors,
-  };
+  if (!text(form, "start", 10) && text(form, "date", 10) && text(form, "time", 5)) {
+    const errors: Record<string, string> = {};
+    const startsAt = readAppointment(form, errors);
+    const hours = Number(text(form, "hours", 4));
+    return {
+      estimate: startsAt ? { start: localDay(startsAt), end: null, part: "any" as const } : null,
+      appointment: startsAt ? { startsAt, hours: isHours(hours) ? hours : null } : null,
+      message: text(form, "message", 2000),
+      errors,
+    };
+  }
+  const { estimate, message, errors } = readEstimateInput(form);
+  return { estimate, appointment: null, message, errors };
 }

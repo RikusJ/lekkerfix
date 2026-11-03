@@ -207,7 +207,7 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
                           Sent <span className="price">{formatDate(j.createdAt)}</span>
                         </p>
                       </div>
-                      <JobStatusBadge status={j.status} />
+                      <JobStatusBadge status={j.status} hasAppointment={j.hasAppointment} />
                     </li>
                   ))}
                 </ul>

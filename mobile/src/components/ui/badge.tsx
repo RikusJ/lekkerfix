@@ -6,13 +6,14 @@ import {
   CircleCheck,
   CircleX,
   Clock,
+  Handshake,
   Info,
   Siren,
   Store,
   type LucideIcon,
 } from "lucide-react-native";
-import { jobStatusLabels } from "@shared/jobs";
-import type { JobStatus } from "@shared/types";
+import { jobStage, stageLabels } from "@shared/jobs";
+import type { JobStage, JobStatus } from "@shared/types";
 import { colors, radii } from "@/lib/theme";
 import { Text } from "./text";
 
@@ -28,6 +29,7 @@ export type BadgeTone =
   | "dark"
   | "waiting"
   | "choose"
+  | "accepted"
   | "booked"
   | "done"
   | "cancelled"
@@ -53,6 +55,7 @@ const tones: Record<BadgeTone, Look> = {
   dark: { bg: colors.cocoa, text: colors.onDark },
   waiting,
   choose: peach,
+  accepted: { ...check, icon: Handshake },
   booked: { ...check, icon: CalendarCheck },
   done,
   cancelled: { bg: colors.stone, text: colors.inkSoft, icon: CircleX },
@@ -113,21 +116,25 @@ export function Badge({
   );
 }
 
-// How a customer's request stands, with its icon: "Waiting for the
-// business", "Choose a business" (an open request nobody has now: the one
-// chosen turned it down), "Confirmed", "Done", "Cancelled".
+// How a customer's request stands, with its icon, the same words as the
+// website: "Waiting for business", "Choose a business" (an open request
+// nobody has now: the one chosen turned it down or handed it back),
+// "Accepted" (no exact time yet), "Appointment confirmed", "Completed",
+// "Cancelled".
 export function JobStatusBadge({
   status,
+  hasAppointment = false,
   needsBusiness = false,
   testID,
   style,
 }: {
   status: JobStatus;
+  hasAppointment?: boolean;
   needsBusiness?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { tone, label } = jobStatusBadge(status, needsBusiness);
+  const { tone, label } = jobStatusBadge(status, needsBusiness, hasAppointment);
   return (
     <Badge tone={tone} icon={tone === "choose" ? Store : undefined} testID={testID} style={style}>
       {label}
@@ -135,8 +142,16 @@ export function JobStatusBadge({
   );
 }
 
-export function jobStatusBadge(status: JobStatus, needsBusiness = false): { tone: BadgeTone; label: string } {
+const stageTones: Record<JobStage, BadgeTone> = {
+  waiting: "waiting",
+  accepted: "accepted",
+  appointment: "booked",
+  completed: "done",
+  cancelled: "cancelled",
+};
+
+export function jobStatusBadge(status: JobStatus, needsBusiness = false, hasAppointment = false): { tone: BadgeTone; label: string } {
   if (status === "open" && needsBusiness) return { tone: "choose", label: "Choose a business" };
-  const tone: Record<JobStatus, BadgeTone> = { open: "waiting", booked: "booked", done: "done", cancelled: "cancelled" };
-  return { tone: tone[status], label: jobStatusLabels[status] };
+  const stage = jobStage({ status, appointment: hasAppointment || null });
+  return { tone: stageTones[stage], label: stageLabels[stage] };
 }

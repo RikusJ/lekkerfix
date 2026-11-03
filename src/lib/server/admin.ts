@@ -5,6 +5,7 @@ import type {
   AccountKind,
   BookedListing,
   BusinessStatus,
+  EstimatePart,
   JobStatus,
   JobSummary,
   OwnBusiness,
@@ -188,7 +189,14 @@ export async function listBusinesses({ status, q }: { status: BusinessFilter; q:
   };
 }
 
-export type BusinessJob = { id: string; number: number; title: string; status: JobStatus; createdAt: string };
+export type BusinessJob = {
+  id: string;
+  number: number;
+  title: string;
+  status: JobStatus;
+  hasAppointment: boolean;
+  createdAt: string;
+};
 
 export async function getBusinessDetail(id: string) {
   if (!isUuid(id)) return null;
@@ -204,7 +212,7 @@ export async function getBusinessDetail(id: string) {
     jobs().in("status", ["booked", "done"]),
     db
       .from("jobs")
-      .select("id, number, title, status, created_at")
+      .select("id, number, title, status, starts_at, created_at")
       .eq("business_id", id)
       .order("created_at", { ascending: false })
       .limit(10),
@@ -233,10 +241,19 @@ export async function getBusinessDetail(id: string) {
       rating: ratings.length ? Math.round((ratings.reduce((a, r) => a + r.rating, 0) / ratings.length) * 10) / 10 : null,
       complaints: total(complaints, "Couldn't count complaints"),
     },
-    jobs: rows<{ id: string; number: number; title: string; status: JobStatus; created_at: string }>(
+    jobs: rows<{ id: string; number: number; title: string; status: JobStatus; starts_at: string | null; created_at: string }>(
       latest,
       "Couldn't load requests",
-    ).map((j): BusinessJob => ({ id: j.id, number: j.number, title: j.title, status: j.status, createdAt: j.created_at })),
+    ).map(
+      (j): BusinessJob => ({
+        id: j.id,
+        number: j.number,
+        title: j.title,
+        status: j.status,
+        hasAppointment: j.starts_at !== null,
+        createdAt: j.created_at,
+      }),
+    ),
   };
 }
 
@@ -249,11 +266,12 @@ export type AdminJobRow = {
   title: string;
   area: string;
   status: JobStatus;
+  hasAppointment: boolean; // booked: the exact time is agreed
   business: string | null; // the name of the business it's with
   createdAt: string;
 };
 
-const JOB_LIST_COLUMNS = "id, number, category, title, location_label, status, business_id, created_at";
+const JOB_LIST_COLUMNS = "id, number, category, title, location_label, status, starts_at, business_id, created_at";
 
 type JobListRow = {
   id: string;
@@ -262,6 +280,7 @@ type JobListRow = {
   title: string;
   location_label: string;
   status: JobStatus;
+  starts_at: string | null;
   business_id: string | null;
   created_at: string;
 };
@@ -280,6 +299,7 @@ async function toJobRows(db: Db, list: JobListRow[]): Promise<AdminJobRow[]> {
     title: j.title,
     area: j.location_label,
     status: j.status,
+    hasAppointment: j.starts_at !== null,
     business: j.business_id ? (names.get(j.business_id) ?? null) : null,
     createdAt: j.created_at,
   }));
@@ -324,7 +344,7 @@ export async function listRequests({ status, q }: { status: JobFilter; q: string
 }
 
 const JOB_COLUMNS =
-  "id, number, category, title, problem, description, listing_id, listing_name, listing_price, listing_price_type, listing_duration, business_id, urgency, time_window, visit_frequency, visit_date, visit_hours, location_label, lat, lng, address, access_notes, customer_name, customer_phone, customer_email, status, booked_at, done_at, cancelled_at, starts_at, hours, move_starts_at, move_by, move_note, cancelled_by, cancel_reason, created_at";
+  "id, number, category, title, problem, description, listing_id, listing_name, listing_price, listing_price_type, listing_duration, business_id, urgency, time_window, visit_frequency, visit_date, visit_hours, location_label, lat, lng, address, access_notes, customer_name, customer_phone, customer_email, status, booked_at, done_at, cancelled_at, starts_at, hours, preferred_date, estimate_start, estimate_end, estimate_part, estimate_updated_at, completion_confirmed_at, move_starts_at, move_by, move_note, cancelled_by, cancel_reason, created_at";
 
 type JobRow = {
   id: string;
@@ -358,6 +378,12 @@ type JobRow = {
   cancelled_at: string | null;
   starts_at: string | null;
   hours: number | string | null;
+  preferred_date: string | null;
+  estimate_start: string | null;
+  estimate_end: string | null;
+  estimate_part: EstimatePart | null;
+  estimate_updated_at: string | null;
+  completion_confirmed_at: string | null;
   move_starts_at: string | null;
   move_by: Party | null;
   move_note: string;
@@ -452,8 +478,14 @@ export async function getRequestDetail(id: string): Promise<AdminJob | null> {
         ? { label: row.location_label, lat: row.lat, lng: row.lng }
         : { label: row.location_label },
     status: row.status,
+    preferredDate: row.preferred_date ?? row.visit_date,
+    estimate:
+      row.status !== "open" && row.estimate_start
+        ? { start: row.estimate_start, end: row.estimate_end, part: row.estimate_part ?? "any", updatedAt: row.estimate_updated_at }
+        : null,
+    completionConfirmedAt: row.status === "done" ? row.completion_confirmed_at : null,
     appointment:
-      row.status === "booked" || row.status === "done"
+      (row.status === "booked" || row.status === "done") && row.starts_at
         ? {
             startsAt: row.starts_at,
             hours: row.hours === null ? null : Number(row.hours),

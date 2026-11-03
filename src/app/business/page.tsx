@@ -65,12 +65,18 @@ export default async function BusinessOverviewPage({ searchParams }: Props) {
             <h2 id="counts-heading" className="heading-3">
               Your requests
             </h2>
-            <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+            <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
               <Count
                 href="/business/requests"
                 value={leads.open.length}
                 label="New requests"
                 detail="Waiting for your answer"
+              />
+              <Count
+                href="/business/requests?tab=accepted"
+                value={leads.booked.filter((l) => l.status === "booked" && !l.appointment).length}
+                label="Accepted"
+                detail="Agree a time, then set it"
               />
               <Count
                 href="/business/requests"
@@ -80,7 +86,7 @@ export default async function BusinessOverviewPage({ searchParams }: Props) {
               />
               <Count
                 href="/business/schedule"
-                value={leads.booked.filter((l) => l.status === "booked").length}
+                value={leads.booked.filter((l) => l.status === "booked" && l.appointment).length}
                 label="Appointments"
                 detail="Confirmed, in your schedule"
               />

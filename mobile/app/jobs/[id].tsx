@@ -13,8 +13,10 @@ import { AppState, View } from "react-native";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SearchX } from "lucide-react-native";
 import { getService } from "@shared/data";
+import { jobStage } from "@shared/jobs";
 import type { CustomerJob } from "@shared/types";
 import {
+  Accepted,
   Booked,
   Cancelled,
   ChooseAnother,
@@ -261,6 +263,7 @@ export default function JobScreen() {
 
   const service = getService(catalog, job.service);
   const business = job.business;
+  const stage = jobStage(job);
   const inAccount = accountRequests?.some((r) => r.id === job.id) ?? false;
   const keepState: KeepState = !session ? "guest" : customer && accountRequests ? (inAccount ? "yours" : "can-save") : null;
 
@@ -274,11 +277,18 @@ export default function JobScreen() {
         <Waiting job={job} business={business} service={service} onJob={onJob} onCancel={() => void cancel()} />
       ) : null}
       {job.status === "open" && !business ? <ChooseAnother job={job} service={service} onJob={onJob} onCancel={() => void cancel()} /> : null}
-      {(job.status === "booked" || job.status === "done") && business ? <Booked job={job} service={service} business={business} onJob={onJob} /> : null}
+      {stage === "accepted" && business ? <Accepted job={job} service={service} business={business} onJob={onJob} /> : null}
+      {(stage === "appointment" || stage === "completed") && business ? (
+        <Booked job={job} service={service} business={business} onJob={onJob} />
+      ) : null}
       {job.status === "cancelled" ? <Cancelled job={job} /> : null}
       {business ? <JobConversation job={job} business={business} onJob={onJob} /> : null}
-      {job.status === "done" && business ? <ReviewBox job={job} business={business} onJob={onJob} /> : null}
-      {business && job.status !== "open" ? <ComplaintBox job={job} business={business} onJob={onJob} /> : null}
+      {/* Reviews open once the customer confirms the job is done. */}
+      {job.status === "done" && job.completionConfirmedAt && business ? <ReviewBox job={job} business={business} onJob={onJob} /> : null}
+      {/* A completed job waiting for the customer has "Report a problem" up top instead. */}
+      {business && job.status !== "open" && !(job.status === "done" && !job.completionConfirmedAt) ? (
+        <ComplaintBox job={job} business={business} onJob={onJob} />
+      ) : null}
       <Summary job={job} service={service} />
       <KeepRequest
         job={job}

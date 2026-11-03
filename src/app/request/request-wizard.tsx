@@ -14,7 +14,6 @@ import {
   hoursText,
   isoDay,
   nextDays,
-  preferredDayText,
   timeWindows,
   urgencyForDay,
   visitHourOptions,
@@ -329,15 +328,17 @@ function Booking({
         ? { visit: { frequency: draft.frequency, date: draft.day, hours: draft.hours } }
         : emergency
           ? { urgency: "emergency", timeWindow: "" }
-          : { urgency: urgencyForDay(booking, draft.day, today || draft.day), timeWindow: draft.timeWindow };
-    // Only visits keep a date, so the day chosen goes in the details.
-    const dayLine = booking !== "visit" && !emergency && draft.day ? preferredDayText(draft.day, draft.timeWindow) : "";
+          : {
+              urgency: urgencyForDay(booking, draft.day, today || draft.day),
+              timeWindow: draft.timeWindow,
+              preferredDate: draft.day || undefined,
+            };
     return {
       service: draft.service,
       listing: listing?.id,
       pro: business.slug,
       problem: draft.problem,
-      description: [description, dayLine].filter(Boolean).join("\n\n"),
+      description,
       photos: draft.photos,
       ...when,
       location,
@@ -523,7 +524,7 @@ function Booking({
           <Notice tone="sand">
             {emergency
               ? `${business.name} sees it marked as urgent and calls you back.`
-              : `${business.name} confirms the exact time with you, usually within a few hours.`}{" "}
+              : `This is your preferred day, not an appointment yet. When ${business.name} accepts, they give an estimated day, then agree the exact time with you.`}{" "}
             {booking === "visit" && listing?.price && listing.priceType === "hourly"
               ? `About ${formatMoney(listing.price * draft.hours)} a visit. `
               : ""}

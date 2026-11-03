@@ -13,6 +13,7 @@ import {
   CalendarCheck,
   CalendarClock,
   CalendarPlus,
+  CalendarRange,
   Camera,
   Check,
   CircleCheck,
@@ -29,7 +30,16 @@ import {
 import { appointmentText, googleCalendarUrl } from "@shared/appointments";
 import { MAX_COMPLAINT_PHOTOS, complaintReasonLabel, complaintReasons } from "@shared/complaints";
 import { proNoun } from "@shared/data";
-import { formatDate, formatDateTime, frequencyLabel, urgencyLabel, whenText } from "@shared/jobs";
+import {
+  estimateText,
+  formatDate,
+  formatDateTime,
+  frequencyLabel,
+  jobStage,
+  preferredText,
+  urgencyLabel,
+  whenText,
+} from "@shared/jobs";
 import { distanceKm } from "@shared/places";
 import { listingPrice } from "@shared/prices";
 import type { ComplaintReason, CustomerJob, JobBusiness, Service } from "@shared/types";
@@ -93,7 +103,12 @@ export function JobHeader({ job, service, fresh }: { job: CustomerJob; service?:
       ) : null}
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          <JobStatusBadge status={job.status} needsBusiness={job.status === "open" && !job.business} testID="job-status" />
+          <JobStatusBadge
+            status={job.status}
+            hasAppointment={job.appointment !== null}
+            needsBusiness={job.status === "open" && !job.business}
+            testID="job-status"
+          />
           {job.urgency === "emergency" ? <Badge tone="emergency">Emergency</Badge> : extra ? <Badge tone="neutral">{extra}</Badge> : null}
         </View>
         <Text size="2xl" weight="bold" tracking="tight" accessibilityRole="header">
@@ -108,12 +123,12 @@ export function JobHeader({ job, service, fresh }: { job: CustomerJob; service?:
   );
 }
 
-// Sent, Time agreed, Done. Steps behind are ticked; the next one has an
-// orange outline, so a booked request doesn't look finished.
+// Sent, Accepted, Time agreed, Done. Steps behind are ticked; the next one
+// has an orange outline, so an accepted job doesn't look finished.
 function Tracker({ job }: { job: CustomerJob }) {
-  const stages = ["Sent", "Time agreed", "Done"];
-  const reached = { open: 1, booked: 2, done: 3, cancelled: 0 }[job.status];
-  const label = reached >= 3 ? "Done" : `Next: ${stages[reached]}`;
+  const stages = ["Sent", "Accepted", "Time agreed", "Done"];
+  const reached = { waiting: 1, accepted: 2, appointment: 3, completed: 4, cancelled: 0 }[jobStage(job)];
+  const label = reached >= stages.length ? "Done" : `Next: ${stages[reached]}`;
   return (
     <View style={{ flexDirection: "row" }} accessible accessibilityLabel={`Progress. ${label}`}>
       {stages.map((s, i) => {
@@ -192,7 +207,7 @@ function BusinessCard({ job, business, service }: { job: CustomerJob; business: 
 }
 
 // An open request with the business the customer chose: waiting for them
-// to accept it with a time. The customer can choose someone else instead,
+// to accept it. The customer can choose someone else instead,
 // or cancel.
 export function Waiting({
   job,
@@ -210,10 +225,11 @@ export function Waiting({
   const { pending, error, run } = useChange(onJob);
   const [switching, setSwitching] = useState(false);
   const first = firstName(business.contactName);
+  const wish = job.urgency === "emergency" ? null : preferredText(job);
   return (
     <View style={{ gap: 16 }} testID="job-waiting">
       <Notice tone="sand" icon={Clock} title={`Sent to ${business.name}`}>
-        {`Waiting for ${first} to accept it with a day and time. You'll see it here${job.email ? " and by email" : ""}. You can call, WhatsApp or message them in the meantime. This page updates by itself.`}
+        {`Waiting for ${first} to accept it. When they do, they give an estimated day, and then agree the exact time with you. You'll see it here${job.email ? " and by email" : ""}. You can call, WhatsApp or message them in the meantime. This page updates by itself.${wish ? `\n\nYou asked for: ${wish}. This is your preference, not an appointment.` : ""}`}
       </Notice>
 
       <BusinessCard job={job} business={business} service={service} />
@@ -302,14 +318,67 @@ export function ChooseAnother({ job, service, onJob, onCancel }: { job: Customer
   );
 }
 
+// Accepted: the business will do the job and gave an estimated day or
+// days. The exact time isn't agreed yet, so there's nothing for a calendar.
+export function Accepted({ job, service, business, onJob }: { job: CustomerJob; service?: Service; business: JobBusiness; onJob: OnJob }) {
+  const first = firstName(business.contactName);
+  const estimate = job.estimate ? estimateText(job.estimate) : null;
+  return (
+    <View style={{ gap: 16 }} testID="job-accepted">
+      <Card tone="leaf" style={{ gap: 12, padding: 20 }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ paddingTop: 2 }}>
+            <CalendarRange size={28} color={colors.success} />
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text size="xl" weight="bold" color="successInk" accessibilityRole="header">
+              {`${business.name} accepted your request`}
+            </Text>
+            {estimate ? (
+              <Text color="successInk">
+                Estimated: <Text weight="bold" color="successInk">{estimate}</Text>
+              </Text>
+            ) : null}
+            {job.estimate?.updatedAt ? <Text color="successInk">{`Updated ${formatDateTime(job.estimate.updatedAt)}`}</Text> : null}
+            <Text color="successInk">
+              {`${estimate ? "This is an estimate, not an appointment yet. " : ""}${first} will contact you on ${job.phone} to agree the exact time. You can also call, WhatsApp or message them below.`}
+            </Text>
+          </View>
+        </View>
+      </Card>
+
+      <BusinessCard job={job} business={business} service={service} />
+
+      <Card style={{ gap: 8 }}>
+        <Text size="lg" weight="bold">
+          What you agreed
+        </Text>
+        <Row label={job.listing ? job.listing.name : "Price"} value={job.listing ? listingPrice(job.listing) : "Agreed with you"} tabular />
+        {estimate ? <Row label="Estimated" value={estimate} /> : null}
+        <Text color="inkSoft">You pay {first} directly. LekkerFix doesn&apos;t take payments.</Text>
+      </Card>
+
+      <BookingChanges
+        other={business.name}
+        moving={false}
+        accepted
+        onMove={async () => {}}
+        onCancel={async (reason) => onJob(await api.cancelBooking(job.id, reason))}
+      />
+    </View>
+  );
+}
+
+// A confirmed appointment, or a job the business marked completed: the
+// customer confirms it's done, or reports a problem to the LekkerFix team.
 export function Booked({ job, service, business, onJob }: { job: CustomerJob; service?: Service; business: JobBusiness; onJob: OnJob }) {
   const first = firstName(business.contactName);
   const done = job.status === "done";
+  const confirmed = done && job.completionConfirmedAt !== null;
   const appointment = job.appointment;
   const startsAt = appointment?.startsAt ?? null;
   const when = startsAt ? appointmentText(startsAt, appointment?.hours) : null;
-  // Once the appointment has started, the customer can say it's finished.
-  const started = !startsAt || Date.parse(startsAt) <= Date.now();
+  const [reporting, setReporting] = useState(false);
   const { pending, error, run } = useChange(onJob);
   return (
     <View style={{ gap: 16 }} testID="job-booked">
@@ -320,14 +389,20 @@ export function Booked({ job, service, business, onJob }: { job: CustomerJob; se
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             <Text size="xl" weight="bold" color="successInk" accessibilityRole="header">
-              {done ? "This job is done" : when ? `Confirmed: ${when}` : `You're booked with ${business.name}`}
+              {confirmed
+                ? "This job is done"
+                : done
+                  ? `${business.name} marked this job as completed`
+                  : when
+                    ? `Appointment confirmed: ${when}`
+                    : `You're booked with ${business.name}`}
             </Text>
             <Text color="successInk">
-              {done
+              {confirmed
                 ? `How did ${first} do? Leave a review below to help others choose.`
-                : when
-                  ? `${business.name} is coming then. ${first} has your number (${job.phone}) and address.`
-                  : `${first} has your number and address, and will call you on ${job.phone} to confirm the time.`}
+                : done
+                  ? "Is everything done? Confirm it, or tell us if something isn't right."
+                  : `${business.name} is coming then. ${first} has your number (${job.phone}) and address.`}
             </Text>
           </View>
         </View>
@@ -354,7 +429,24 @@ export function Booked({ job, service, business, onJob }: { job: CustomerJob; se
             Add to calendar
           </Button>
         ) : null}
+        {done && !confirmed ? (
+          <View style={{ gap: 8 }}>
+            {error ? <Notice tone="error">{error}</Notice> : null}
+            <Button icon={Check} onPress={() => void run(() => api.confirmDone(job.id))} loading={pending} loadingText="Saving…" fullWidth testID="job-confirm-done">
+              Yes, it&apos;s done
+            </Button>
+            {!job.complaint && !reporting ? (
+              <Button variant="secondary" icon={Flag} onPress={() => setReporting(true)} fullWidth testID="job-report-problem">
+                Report a problem
+              </Button>
+            ) : null}
+          </View>
+        ) : null}
       </Card>
+
+      {done && !confirmed && (reporting || job.complaint) ? (
+        <ComplaintBox job={job} business={business} onJob={onJob} open={reporting} onOpenChange={setReporting} />
+      ) : null}
 
       {!done && appointment?.move ? (
         <MoveNotice
@@ -373,22 +465,9 @@ export function Booked({ job, service, business, onJob }: { job: CustomerJob; se
           What you agreed
         </Text>
         <Row label={job.listing ? job.listing.name : "Price"} value={job.listing ? listingPrice(job.listing) : "Agreed with you"} tabular />
-        {when ? <Row label="When" value={when} /> : null}
+        {when ? <Row label="Appointment" value={when} /> : null}
         <Text color="inkSoft">You pay {first} directly. LekkerFix doesn&apos;t take payments.</Text>
       </Card>
-
-      {!done && started ? (
-        <Card style={{ gap: 10 }} testID="job-finished">
-          <Text size="lg" weight="bold">
-            Is the job finished?
-          </Text>
-          <Text color="inkSoft">Let us know, and you can leave {first} a review.</Text>
-          {error ? <Notice tone="error">{error}</Notice> : null}
-          <Button icon={Check} onPress={() => void run(() => api.markDone(job.id))} loading={pending} loadingText="Saving…" testID="job-mark-done">
-            Yes, it&apos;s done
-          </Button>
-        </Card>
-      ) : null}
 
       {!done ? (
         <BookingChanges
@@ -516,8 +595,23 @@ export function ReviewBox({ job, business, onJob }: { job: CustomerJob; business
 
 // Tell the LekkerFix team the business didn't do what it should. One per
 // request; the team answers within 2 working days.
-export function ComplaintBox({ job, business, onJob }: { job: CustomerJob; business: JobBusiness; onJob: OnJob }) {
-  const [open, setOpen] = useState(false);
+// open and onOpenChange let "Report a problem" open it from elsewhere.
+export function ComplaintBox({
+  job,
+  business,
+  onJob,
+  open: shownOpen,
+  onOpenChange,
+}: {
+  job: CustomerJob;
+  business: JobBusiness;
+  onJob: OnJob;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = shownOpen ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const [reason, setReason] = useState<ComplaintReason | null>(null);
   const [details, setDetails] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
@@ -749,11 +843,11 @@ export function Cancelled({ job }: { job: CustomerJob }) {
       <Text size="xl" weight="bold" align="center" accessibilityRole="header">
         {job.cancelledBy === "business"
           ? `${name} cancelled the appointment`
-          : !job.appointment
-            ? "You cancelled this request"
-            : job.cancelledBy === "customer"
-              ? "You cancelled the appointment"
-              : "This appointment was cancelled"}
+          : job.cancelledBy === "customer" && job.cancelReason
+            ? "You cancelled this job"
+            : job.cancelledBy === "customer" || !job.cancelledBy
+              ? "You cancelled this request"
+              : "This request was cancelled"}
       </Text>
       {job.cancelReason ? <Text align="center">Reason: “{job.cancelReason}”</Text> : null}
       <Text color="inkSoft" align="center">
