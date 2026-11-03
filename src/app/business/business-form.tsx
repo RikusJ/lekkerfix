@@ -81,6 +81,21 @@ export function BusinessForm({
           }
           error={errors.baseLabel}
         />
+        <Field
+          label="Business address"
+          optional
+          hint="Only if customers can come to you, like a shop or workshop. It shows on your page with directions. Leave it empty if you work from home."
+          error={errors.address}
+        >
+          <input
+            name="address"
+            maxLength={200}
+            autoComplete="street-address"
+            placeholder="For example: 12 Main Road, Claremont"
+            defaultValue={values.address}
+            className="input"
+          />
+        </Field>
         <Field label="How far will you travel?" hint="You get requests inside this distance." error={errors.radiusKm}>
           <select name="radiusKm" defaultValue={String(radius)} className="input sm:max-w-xs">
             {radii.map((km) => (

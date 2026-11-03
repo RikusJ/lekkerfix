@@ -4,13 +4,14 @@
 // button each, reviews, about and where they work. Book now (the footer)
 // books them for anything.
 import { useCallback, useRef } from "react";
-import { Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
+import { Linking, Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { Briefcase, CalendarCheck, Languages, MapPin, Route, SearchX, UserRound } from "lucide-react-native";
+import { Briefcase, CalendarCheck, Languages, MapPin, Navigation, Route, SearchX, Store, UserRound } from "lucide-react-native";
 import { getBusiness, getService, pricesFor } from "@shared/data";
 import { placesWithin } from "@shared/places";
 import { businessPrice, listingPrice } from "@shared/prices";
 import { formatDate } from "@shared/jobs";
+import { directionsHref, fullAddress } from "@shared/urls";
 import type { Business, Review, Service } from "@shared/types";
 import { useResource } from "@/components/business/use-resource";
 import { PhotoCarousel } from "@/components/customer/business-photos";
@@ -199,6 +200,25 @@ export default function ProScreen() {
           {business.languages.length > 0 ? <IconLine icon={Languages}>Speaks {business.languages.join(", ")}</IconLine> : null}
         </Card>
       </View>
+
+      {business.address ? (
+        <View style={{ gap: 8 }} testID="pro-address">
+          <Heading size="xl">Address</Heading>
+          <Card style={{ gap: 12 }}>
+            <IconLine icon={Store} color="ink">
+              {fullAddress(business)}
+            </IconLine>
+            <Button
+              variant="secondary"
+              icon={Navigation}
+              onPress={() => void Linking.openURL(directionsHref(business))}
+              accessibilityHint="Opens Google Maps"
+            >
+              Get directions
+            </Button>
+          </Card>
+        </View>
+      ) : null}
 
       <View style={{ gap: 8 }} {...mark("areas")}>
         <Heading size="xl">Areas covered</Heading>

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ArrowRight, Briefcase, CalendarCheck, ChevronRight, Languages, MapPin, Route, Siren } from "lucide-react";
+import { ArrowRight, Briefcase, CalendarCheck, ChevronRight, Languages, MapPin, Navigation, Route, Siren, Store } from "lucide-react";
 import { getBusiness, getService, listingsOf, type Business, type Service } from "@/lib/data";
 import { formatDate } from "@/lib/jobs";
 import { site } from "@/lib/config";
@@ -11,7 +11,7 @@ import { placesWithin } from "@/lib/places";
 import { businessPrice, listingPrice } from "@/lib/prices";
 import { getCatalog } from "@/lib/server/catalog";
 import { publicReviews } from "@/lib/server/reviews";
-import { prosHref, requestHref } from "@/lib/urls";
+import { directionsHref, fullAddress, prosHref, requestHref } from "@/lib/urls";
 import { Avatar } from "@/components/avatar";
 import { RatingLine, Stars } from "@/components/rating";
 import { ServiceIcon } from "@/components/service-icon";
@@ -248,6 +248,35 @@ async function Pro({ params }: Pick<PageProps<"/pros/[slug]">, "params">) {
               </ul>
             </Card>
           </section>
+
+          {business.address && (
+            <section id="pro-address" aria-labelledby="address-title" className="scroll-mt-28">
+              <h2 id="address-title" className="heading-3">
+                Address
+              </h2>
+              <Card padding="lg" className="mt-3 flex flex-wrap items-center gap-4">
+                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
+                  <Store className="size-6" aria-hidden />
+                </span>
+                <div className="min-w-[12rem] flex-1">
+                  <p className="text-lg font-bold leading-snug [overflow-wrap:anywhere]" data-testid="profile-address">
+                    {fullAddress(business)}
+                  </p>
+                  <p className="text-body-sm text-ink-soft">You can visit {business.name} here.</p>
+                </div>
+                <a
+                  href={directionsHref(business)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={buttonClass({ variant: "secondary", className: "shrink-0 max-sm:w-full" })}
+                >
+                  <Navigation aria-hidden />
+                  Get directions
+                  <span className="sr-only"> (opens Google Maps)</span>
+                </a>
+              </Card>
+            </section>
+          )}
 
           <section id="pro-areas" aria-labelledby="areas-title" className="scroll-mt-28">
             <h2 id="areas-title" className="heading-3">

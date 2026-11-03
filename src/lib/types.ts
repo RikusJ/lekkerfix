@@ -61,6 +61,8 @@ export type Business = {
   services: string[]; // every category offered, main one first
   bio: string;
   base: string; // where they work from
+  // Street address customers can visit (a shop or workshop); "" for none.
+  address: string;
   lat: number | null;
   lng: number | null;
   radiusKm: number; // how far from base they travel
@@ -164,6 +166,7 @@ export type OwnBusiness = {
   service: string; // main category slug
   bio: string;
   base: string;
+  address: string;
   lat: number | null;
   lng: number | null;
   radiusKm: number;

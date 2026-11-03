@@ -37,7 +37,7 @@ You need Node.js 20 or newer and a free Supabase account.
 ### 1. Create the Supabase project
 
 1. Go to [supabase.com/dashboard](https://supabase.com/dashboard) and create a new project. Pick the region closest to your customers and save the database password somewhere safe.
-2. In the project, open **SQL Editor**, click **New query**, and run the six files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
+2. In the project, open **SQL Editor**, click **New query**, and run the seven files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
 
    ```powershell
    Get-Content supabase\migrations\20261012150000_initial_schema.sql -Raw | Set-Clipboard
@@ -73,7 +73,13 @@ You need Node.js 20 or newer and a free Supabase account.
    Get-Content supabase\migrations\20261027090000_choose_a_business.sql -Raw | Set-Clipboard
    ```
 
-   All six are safe to run again later. If you set up the project before a file existed, run just the newer ones, in order, **before** you deploy the code that needs them: the site reads the columns they add, so logging in and the app's signed-in screens fail until they have run.
+   Then the seventh, which lets a business add its street address (shown on its page with directions):
+
+   ```powershell
+   Get-Content supabase\migrations\20261103090000_business_address.sql -Raw | Set-Clipboard
+   ```
+
+   All seven are safe to run again later. If you set up the project before a file existed, run just the newer ones, in order, **before** you deploy the code that needs them: the site reads the columns they add, so logging in and the app's signed-in screens fail until they have run.
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `http://localhost:3000` (your real domain once the site is live) and add these under **Redirect URLs**: `http://localhost:3000/**` (and `https://www.lekkerfix.com/**` once live), plus `lekkerfix://auth-callback` and `exp://**` for the app (see "Sign in with Google" below).
 4. While you're testing, you can turn off **Confirm email** under **Authentication > Sign In / Providers > Email**, so a new account can log in straight away. Turn it back on before you launch, and set up your own email sender under **Authentication > Emails > SMTP Settings**, with `LekkerFix` as the **Sender name**: Supabase's built-in sender only sends a few emails an hour (and every customer and business sign-up sends one), and the sender name is what people see on their sign-up and password reset emails.
 

@@ -28,7 +28,7 @@ export const CATEGORY_COLUMNS = "slug, name, pro_noun, group_slug, icon, blurb, 
 
 // Public columns only: no phone, email, owner or admin notes.
 const BUSINESS_COLUMNS =
-  "id, slug, name, contact_name, category, bio, base_label, lat, lng, radius_km, years_experience, languages, licence, insured_for, emergency, color, id_checked, background_checked, licence_checked, insurance_checked, approved_at, created_at";
+  "id, slug, name, contact_name, category, bio, base_label, address, lat, lng, radius_km, years_experience, languages, licence, insured_for, emergency, color, id_checked, background_checked, licence_checked, insurance_checked, approved_at, created_at";
 
 type BusinessRow = {
   id: string;
@@ -38,6 +38,7 @@ type BusinessRow = {
   category: string;
   bio: string;
   base_label: string;
+  address: string;
   lat: number | null;
   lng: number | null;
   radius_km: number;
@@ -128,6 +129,7 @@ function toBusiness(row: BusinessRow, listings: Listing[], active: Set<string>, 
     services,
     bio: row.bio,
     base: row.base_label,
+    address: row.address,
     lat: row.lat,
     lng: row.lng,
     radiusKm: row.radius_km,

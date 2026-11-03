@@ -5,7 +5,7 @@ import { LISTING_COLUMNS, toListing, type ListingRow } from "./catalog";
 import { slugify } from "./form";
 
 export const OWN_BUSINESS_COLUMNS =
-  "id, owner_id, slug, name, contact_name, phone, email, category, bio, base_label, lat, lng, radius_km, years_experience, languages, licence, insured_for, emergency, color, status, id_checked, background_checked, licence_checked, insurance_checked, admin_note, approved_at, created_at";
+  "id, owner_id, slug, name, contact_name, phone, email, category, bio, base_label, address, lat, lng, radius_km, years_experience, languages, licence, insured_for, emergency, color, status, id_checked, background_checked, licence_checked, insurance_checked, admin_note, approved_at, created_at";
 
 export type OwnBusinessRow = {
   id: string;
@@ -18,6 +18,7 @@ export type OwnBusinessRow = {
   category: string;
   bio: string;
   base_label: string;
+  address: string;
   lat: number | null;
   lng: number | null;
   radius_km: number;
@@ -49,6 +50,7 @@ export function toOwnBusiness(row: OwnBusinessRow): OwnBusiness {
     service: row.category,
     bio: row.bio,
     base: row.base_label,
+    address: row.address,
     lat: row.lat,
     lng: row.lng,
     radiusKm: row.radius_km,
@@ -99,6 +101,7 @@ export type BusinessFields = {
   category: string;
   bio: string;
   base_label: string;
+  address: string;
   lat: number | null;
   lng: number | null;
   radius_km: number;

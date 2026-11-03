@@ -50,6 +50,21 @@ export function SignupForm({ services }: { services: Service[] }) {
           }
           error={errors.baseLabel}
         />
+        <Field
+          label="Business address"
+          optional
+          hint="Only if customers can come to you, like a shop or workshop. It shows on your page with directions. Leave it empty if you work from home."
+          error={errors.address}
+        >
+          <input
+            name="address"
+            maxLength={200}
+            autoComplete="street-address"
+            placeholder="For example: 12 Main Road, Claremont"
+            defaultValue={values.address}
+            className="input"
+          />
+        </Field>
         <Field label="How far will you travel?" error={errors.radiusKm}>
           <select name="radiusKm" defaultValue={values.radiusKm ?? "20"} className="input">
             {radiusOptions.map((km) => (

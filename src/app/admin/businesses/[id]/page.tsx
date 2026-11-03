@@ -127,6 +127,7 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
                   </Notice>
                 )}
               </Detail>
+              <Detail label="Address">{b.address || <span className="text-ink-soft">None (customers see the suburb only)</span>}</Detail>
               <Detail label="Travels">Up to {b.radiusKm} km</Detail>
               <Detail label="Experience">
                 {b.yearsExperience !== null ? `${b.yearsExperience} ${b.yearsExperience === 1 ? "year" : "years"}` : <Missing />}

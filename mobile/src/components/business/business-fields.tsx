@@ -25,6 +25,7 @@ export type BusinessValues = {
   service: string;
   bio: string;
   base: LocationValue;
+  address: string;
   radiusKm: number;
   yearsExperience: string;
   languages: string;
@@ -44,6 +45,7 @@ export function emptyBusinessValues(account?: Pick<Account, "name" | "email">): 
     service: "",
     bio: "",
     base: { label: "" },
+    address: "",
     radiusKm: 20,
     yearsExperience: "",
     languages: "",
@@ -66,6 +68,7 @@ export function businessValues(business: OwnBusiness): BusinessValues {
       lat: business.lat ?? undefined,
       lng: business.lng ?? undefined,
     },
+    address: business.address ?? "",
     radiusKm: business.radiusKm,
     yearsExperience: business.yearsExperience === null ? "" : String(business.yearsExperience),
     languages: business.languages.join(", "),
@@ -97,6 +100,7 @@ export function toBusinessInput(values: BusinessValues): BusinessInput {
     baseLabel: base.label,
     baseLat: base.lat ?? null,
     baseLng: base.lng ?? null,
+    address: values.address.trim(),
     radiusKm: values.radiusKm,
     yearsExperience: years ? Math.min(80, Math.max(0, Math.round(Number(years)))) : null,
     languages: values.languages
@@ -183,6 +187,7 @@ export const businessFieldOrder = [
   "service",
   "baseLabel",
   "baseLat",
+  "address",
   "radiusKm",
   "emergency",
   "phone",
@@ -312,6 +317,21 @@ export function AreaFields({ withEmergency = true, ...props }: FieldsProps & { w
           onChange={set("base")}
           error={errors.baseLabel ?? errors.baseLat}
           testID="base"
+        />
+      </Spot>
+      <Spot focus={focus} name="address">
+        <TextField
+          ref={focus?.input("address")}
+          label="Business address"
+          optional
+          hint="Only if customers can come to you, like a shop or workshop. It shows on your page with directions. Leave it empty if you work from home."
+          placeholder="For example: 12 Main Road, Claremont"
+          value={values.address}
+          onChangeText={set("address")}
+          error={errors.address}
+          maxLength={200}
+          autoComplete="street-address"
+          testID="address"
         />
       </Spot>
       <Spot focus={focus} name="radiusKm">

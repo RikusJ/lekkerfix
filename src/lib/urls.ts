@@ -121,3 +121,14 @@ export function readLocation(params: URLSearchParams): LocationValue | undefined
   if (lat !== undefined && lng !== undefined) return { label, lat, lng };
   return locationFromText(label);
 }
+
+// A business's address with its suburb added when the address doesn't name
+// it, so "24 Main Road" reads (and is found) as "24 Main Road, Claremont".
+export function fullAddress({ address, base }: { address: string; base: string }) {
+  return base && !normalize(address).includes(normalize(base)) ? `${address}, ${base}` : address;
+}
+
+// Directions in Google Maps to a business's address.
+export function directionsHref(business: { address: string; base: string }) {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(fullAddress(business))}`;
+}
