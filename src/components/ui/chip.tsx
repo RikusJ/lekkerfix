@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 
 // Choices such as Morning or Afternoon, and filters: rounded rectangles (so
 // they never look like the pill buttons), 48px tall. One selected style
-// everywhere: a 2px orange edge, a peach fill and a check mark.
+// everywhere: a 2px green edge, a pale green fill and a check mark.
 
 export function chipClass(selected: boolean, className = "") {
   return [

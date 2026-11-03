@@ -7,42 +7,43 @@ export const colors = {
   black: "#000000",
   transparent: "transparent",
 
-  // Brand (--color-brand-*)
-  brand50: "#fff1e6", // peach-soft: pressed wash, the Customer choice row
-  brand100: "#fde8d7", // peach: icon discs, the selected chip, the active tab pill
-  brand200: "#ffc9a8", // a peach edge, for brand badges and tinted boxes
-  brand500: "#f26b1d", // spark: the logo and decorative icons only, never text
-  brand600: "#b43c0b", // ember: primary buttons (white on it 5.85:1)
-  brand700: "#923110", // ember-deep: orange text and links (7.32:1 on canvas), pressed
-  brand800: "#7a2a0e", // ember-press: primary pressed (white on it 9.70:1)
-  peach: "#fde8d7", // the same as brand100
-  sand: "#f4f2ef", // soft grey bands, chips and notes (inkSoft on it 8.6:1)
-  stone: "#efe7dd", // the Cancelled badge (inkSoft on it 7.33:1)
-  cocoa: "#2b1d14", // dark panels and the Business disc
-  apricot: "#ffb48a", // icons on cocoa (9.43:1)
+  // Brand: Workbench fynbos green (--color-brand-*), approved 2026-11-03.
+  brand50: "#eef6f1", // green wash: pressed wash, the Customer choice row
+  brand100: "#e2f0e9", // pale green: icon discs, the selected chip, the active tab pill
+  brand200: "#bfdccd", // a green edge, for brand badges and tinted boxes
+  brand500: "#2f8a68", // the logo and decorative icons only, never text (4.2:1)
+  brand600: "#1d6b50", // primary buttons (white on it 6.42:1)
+  brand700: "#155440", // green text and links (8.85:1 on canvas), pressed
+  brand800: "#0f4232", // primary pressed (white on it 11.4:1)
+  peach: "#e2f0e9", // old name, the same as brand100
+  sand: "#f3f5f2", // chalk: soft bands, chips and notes (inkSoft on it 6.58:1)
+  stone: "#e7eae6", // the Cancelled badge (inkSoft on it 5.95:1)
+  cocoa: "#1f2a30", // slate: dark panels and the Business disc
+  apricot: "#d9b25a", // light brass: icons on slate (7.31:1)
+  brass: "#9c701a", // seals on checks and star ratings: icons only (4.42:1)
 
   // Text, lines and backgrounds
-  ink: "#2b2019", // body text and headings: 13:1 or more on every light surface
-  inkSoft: "#574639", // secondary text and hints: 7.5:1 or more
-  line: "#e7e2dc", // hairlines: card edges and dividers (decoration only)
-  lineStrong: "#8c7b6e", // edges of things you tap: inputs, chips, secondary buttons (3.78:1 on canvas)
-  canvas: "#ffffff", // white: every screen's background, like Fresha
-  placeholder: "#6f5f53", // 6.11:1 on the white inputs; always "For example: ..."
-  focusRing: "#2b2019", // 3dp ring around whatever has keyboard focus
-  pressed: "rgba(43, 32, 25, 0.06)", // a light ink tint for pressed rows
-  backdrop: "rgba(43, 32, 25, 0.4)",
+  ink: "#1f2a30", // body text and headings: 14.7:1 on canvas
+  inkSoft: "#4d595f", // secondary text and hints: 7.22:1 (6.58:1 on sand)
+  line: "#d5dad6", // hairlines: card edges and dividers (decoration only)
+  lineStrong: "#6f7b76", // edges of things you tap: inputs, chips, secondary buttons (4.4:1 on canvas)
+  canvas: "#ffffff", // white: every screen's background
+  placeholder: "#5f6b70", // 5.49:1 on the white inputs; always "For example: ..."
+  focusRing: "#1f2a30", // 3dp ring around whatever has keyboard focus
+  pressed: "rgba(31, 42, 48, 0.06)", // a light ink tint for pressed rows
+  backdrop: "rgba(31, 42, 48, 0.4)",
 
   // Text on dark surfaces (cocoa, brand700)
-  onDark: "#fff7ee",
-  onDarkSoft: "#e0cdb8",
+  onDark: "#ffffff",
+  onDarkSoft: "#c9d2d6",
 
   // Status. Never shown by colour alone: always with an icon and words.
   success: "#166534", // leaf: white on it 7.13:1, icons on successTint 6.32:1
   successTint: "#e9f4ec",
   successInk: "#14532d", // text on successTint 8.08:1
-  danger: "#b91c1c", // alarm: emergency and errors, white on it 6.47:1
-  dangerTint: "#fdecea",
-  dangerInk: "#7f1d1d", // text on dangerTint 8.76:1
+  danger: "#b3261e", // alarm: emergency and errors, white on it 6.54:1
+  dangerTint: "#fbe9e7",
+  dangerInk: "#7a1a14", // text on dangerTint 9.02:1
 
   // Tailwind's palette, as used on the website before the redesign. New
   // code uses the tokens above.
@@ -80,9 +81,10 @@ export type ColorName = keyof typeof colors;
 
 // Businesses' avatar colours: every Tailwind class in AVATAR_COLORS
 // (src/lib/server/businesses.ts), one shade darker (the -700 hex), so the
-// white initials on them pass 4.5:1.
+// white initials on them pass 4.5:1. The default (orange-500, from the old
+// look) shows as slate, like the website.
 export const avatarColors: Record<string, string> = {
-  "bg-orange-500": "#ca3500",
+  "bg-orange-500": "#1f2a30",
   "bg-sky-600": "#0069a8",
   "bg-emerald-600": "#007a55",
   "bg-violet-600": "#7008e7",
@@ -127,10 +129,10 @@ export const mainTarget = 56;
 export const radii = {
   sm: 4,
   md: 6,
-  badge: 10, // badges
-  input: 14, // inputs, chips, notices
-  card: 20, // cards, tiles, choice rows
-  panel: 28, // big panels, the Ask card
+  badge: 4, // badges
+  input: 6, // inputs, chips, notices
+  card: 8, // cards, tiles, choice rows
+  panel: 12, // big panels, the Ask card
   full: 9999, // every button, pills
   // The website's Tailwind names, kept for the screens that use them.
   lg: 10,
@@ -139,23 +141,47 @@ export const radii = {
   "3xl": 28,
 } as const;
 
+// Archivo, bundled in assets/fonts and loaded in app/_layout.tsx (the
+// website loads the same family). One family name per file, so weights are
+// picked by name, never with fontWeight. Titles use the semi-expanded width,
+// like the website's headings.
+export const fonts = {
+  regular: "Archivo-Regular",
+  semibold: "Archivo-SemiBold",
+  bold: "Archivo-Bold",
+  extrabold: "Archivo-ExtraBold",
+  titleBold: "ArchivoSemiExpanded-Bold",
+  title: "ArchivoSemiExpanded-ExtraBold",
+} as const;
+
+// The files behind each name, for useFonts in app/_layout.tsx.
+export const fontFiles = {
+  [fonts.regular]: require("../../assets/fonts/Archivo-Regular.ttf"),
+  [fonts.semibold]: require("../../assets/fonts/Archivo-SemiBold.ttf"),
+  [fonts.bold]: require("../../assets/fonts/Archivo-Bold.ttf"),
+  [fonts.extrabold]: require("../../assets/fonts/Archivo-ExtraBold.ttf"),
+  [fonts.titleBold]: require("../../assets/fonts/ArchivoSemiExpanded-Bold.ttf"),
+  [fonts.title]: require("../../assets/fonts/ArchivoSemiExpanded-ExtraBold.ttf"),
+};
+
 // The type scale in sp at the phone's default text size (it grows with the
-// phone's font size setting).
+// phone's font size setting). Each step carries the regular face, so text
+// inputs that use a step directly get Archivo too.
 export const type = {
-  xs: { fontSize: 15, lineHeight: 20 }, // tab labels, counters: the smallest anything meaningful gets
-  sm: { fontSize: 16, lineHeight: 22 }, // badges, small print
-  base: { fontSize: 17, lineHeight: 26 }, // body text, hints, labels
-  lg: { fontSize: 18, lineHeight: 24 }, // input text, buttons, row and card titles
-  xl: { fontSize: 20, lineHeight: 26 }, // header titles
-  "2xl": { fontSize: 23, lineHeight: 30 }, // section titles
-  "3xl": { fontSize: 30, lineHeight: 36 }, // screen titles
-  "4xl": { fontSize: 36, lineHeight: 42 },
+  xs: { fontSize: 15, lineHeight: 20, fontFamily: fonts.regular }, // tab labels, counters: the smallest anything meaningful gets
+  sm: { fontSize: 16, lineHeight: 22, fontFamily: fonts.regular }, // badges, small print
+  base: { fontSize: 17, lineHeight: 26, fontFamily: fonts.regular }, // body text, hints, labels
+  lg: { fontSize: 18, lineHeight: 24, fontFamily: fonts.regular }, // input text, buttons, row and card titles
+  xl: { fontSize: 20, lineHeight: 26, fontFamily: fonts.regular }, // header titles
+  "2xl": { fontSize: 23, lineHeight: 30, fontFamily: fonts.regular }, // section titles
+  "3xl": { fontSize: 30, lineHeight: 36, fontFamily: fonts.regular }, // screen titles
+  "4xl": { fontSize: 36, lineHeight: 42, fontFamily: fonts.regular },
 } as const;
 
 export type TextSize = keyof typeof type;
 
-// On Android 7 and 8, 500 and 600 fall back to 400 and 700: show hierarchy
-// with size and colour, not the medium/semibold difference.
+// The weight names screens use. fontFor turns one into an Archivo face;
+// medium has no file of its own and uses semibold.
 export const weights = {
   normal: "400",
   medium: "500",
@@ -165,17 +191,27 @@ export const weights = {
 
 export type TextWeight = keyof typeof weights;
 
+const titleSizes: TextSize[] = ["2xl", "3xl", "4xl"];
+
+// The Archivo face for a weight at a size: bold titles (2xl and up) use the
+// semi-expanded width.
+export function fontFor(weight: TextWeight, size: TextSize = "base") {
+  if (weight === "bold") return titleSizes.includes(size) ? fonts.title : fonts.bold;
+  if (weight === "medium" || weight === "semibold") return fonts.semibold;
+  return fonts.regular;
+}
+
 // Slightly tight tracking (-0.005em), for headings.
 export function tight(size: TextSize) {
   return -0.005 * type[size].fontSize;
 }
 
-// Soft warm-brown shadows. Old Android draws elevation in grey, so
-// whatever has a shadow also has a 1px `line` edge.
+// Cool slate shadows, used sparingly. Old Android draws elevation in grey,
+// so whatever has a shadow also has a 1px `line` edge.
 export const shadows = {
-  card: { shadowColor: "#4a2c14", shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
-  panel: { shadowColor: "#4a2c14", shadowOpacity: 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
-  raised: { shadowColor: "#4a2c14", shadowOpacity: 0.14, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
+  card: { shadowColor: "#1f2a30", shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  panel: { shadowColor: "#1f2a30", shadowOpacity: 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  raised: { shadowColor: "#1f2a30", shadowOpacity: 0.14, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
 } as const;
 
 // A soft shadow for things that float (the panel shadow).
@@ -185,4 +221,4 @@ export const shadow = shadows.panel;
 // column and side-by-side buttons stack (see useLargeText in the UI kit).
 export const largeTextScale = 1.3;
 
-export const theme = { colors, space, radii, type, weights, gutter, touchTarget, mainTarget, shadow, shadows };
+export const theme = { colors, space, radii, type, fonts, weights, gutter, touchTarget, mainTarget, shadow, shadows };

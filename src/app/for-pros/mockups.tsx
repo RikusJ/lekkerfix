@@ -109,7 +109,7 @@ const services = [
 export function ProfilePhoneMock() {
   return (
     <PhoneFrame flush>
-      <div className="h-24 bg-[linear-gradient(135deg,#f26b1d,#b43c0b)]" />
+      <div className="h-24 bg-[linear-gradient(135deg,#2f8a68,#155440)]" />
       <div className="px-4 pb-4">
         <span className="-mt-6 grid size-12 place-items-center rounded-2xl border-2 border-white bg-sky-600 text-sm font-black text-white">
           SP

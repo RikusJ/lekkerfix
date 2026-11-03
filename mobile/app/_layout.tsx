@@ -9,16 +9,23 @@ import { ErrorView, HeaderBack, HeaderHome, Screen } from "@/components/ui";
 import { AuthProvider } from "@/lib/auth";
 import { CatalogProvider } from "@/lib/catalog";
 import { envProblems } from "@/lib/env";
-import { colors, type as typeScale } from "@/lib/theme";
+import { useEffect } from "react";
+import { useFonts } from "expo-font";
+import * as SplashScreen from "expo-splash-screen";
+import { colors, fontFiles, fonts, type as typeScale } from "@/lib/theme";
 
 const problems = envProblems();
+
+// Keep the splash screen up until Archivo has loaded, so no screen flashes
+// in the system font first.
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // A link that opens a screen straight away (like /jobs/[id]) still has the
 // tabs under it, so Back leads into the app.
 export const unstable_settings = { anchor: "(tabs)" };
 
-// The navigators' colours: white screens, white bars, warm hairlines, and
-// ember wherever they draw the brand colour.
+// The navigators' colours: white screens, white bars, cool hairlines, and
+// fynbos green wherever they draw the brand colour.
 const navigationTheme: Theme = {
   ...DefaultTheme,
   colors: {
@@ -37,7 +44,7 @@ const navigationTheme: Theme = {
 const headerOptions = {
   headerStyle: { backgroundColor: colors.canvas },
   headerTintColor: colors.ink,
-  headerTitleStyle: { fontSize: typeScale.xl.fontSize, fontWeight: "700" as const, color: colors.ink },
+  headerTitleStyle: { fontSize: typeScale.xl.fontSize, fontFamily: fonts.bold, color: colors.ink },
   headerShadowVisible: true,
   headerBackButtonDisplayMode: "minimal" as const,
   headerLeft: ({ canGoBack }: { canGoBack?: boolean }) => (canGoBack ? <HeaderBack onPress={() => router.back()} /> : null),
@@ -51,6 +58,14 @@ const withHome = {
 };
 
 export default function RootLayout() {
+  // If a font can't load, the app carries on in the system font.
+  const [fontsLoaded, fontError] = useFonts(fontFiles);
+  const fontsSettled = fontsLoaded || Boolean(fontError);
+  useEffect(() => {
+    if (fontsSettled) SplashScreen.hideAsync().catch(() => {});
+  }, [fontsSettled]);
+  if (!fontsSettled) return null;
+
   if (problems.length) {
     return (
       <SafeAreaProvider>

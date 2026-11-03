@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree } from "next/font/google";
+import { Archivo } from "next/font/google";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { PublicChrome } from "@/components/public-chrome";
@@ -8,10 +8,13 @@ import { getCatalog } from "@/lib/server/catalog";
 import { site } from "@/lib/config";
 import "./globals.css";
 
-// One family for everything, headings included (variable, 300 to 900).
-const figtree = Figtree({
-  variable: "--font-figtree",
+// One family for everything (variable weight). The width axis is loaded too:
+// headings use Archivo's semi-expanded width (see the heading utilities in
+// globals.css).
+const archivo = Archivo({
+  variable: "--font-archivo",
   subsets: ["latin"],
+  axes: ["wdth"],
   display: "swap",
 });
 
@@ -30,7 +33,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const catalog = await getCatalog();
   return (
-    <html lang="en-ZA" className={`${figtree.variable} h-full`}>
+    <html lang="en-ZA" className={`${archivo.variable} h-full`}>
       <body className="flex min-h-full flex-col font-sans">
         <CatalogProvider catalog={catalog}>
           {/* The business and admin areas swap these for their own slim header. */}

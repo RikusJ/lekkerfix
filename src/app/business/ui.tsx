@@ -104,7 +104,7 @@ export function ConfirmAction({
 export type Choice<T extends string> = { value: T; label: string; hint: string };
 
 // Radio buttons drawn as cards, each with a line of explanation. The chosen
-// card gets the kit's one selected style (orange edge, peach fill) as well
+// card gets the kit's one selected style (green edge, pale green fill) as well
 // as its filled radio dot.
 export function ChoiceCards<T extends string>({
   legend,

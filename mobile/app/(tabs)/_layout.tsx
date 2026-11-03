@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Logo, Text } from "@/components/ui";
 import { isCustomer, useAuth } from "@/lib/auth";
 import { customerHref } from "@/lib/routes";
-import { colors, radii, type as typeScale } from "@/lib/theme";
+import { colors, fonts, radii, type as typeScale } from "@/lib/theme";
 
 // The labels grow with the phone's text size up to 130%, then stop, so
 // four of them still fit side by side.
@@ -122,18 +122,18 @@ export default function TabsLayout() {
         screenOptions={{
           headerStyle: { backgroundColor: colors.canvas },
           headerTintColor: colors.ink,
-          headerTitleStyle: { ...typeScale.xl, fontWeight: "700", color: colors.ink },
+          headerTitleStyle: { ...typeScale.xl, fontFamily: fonts.bold, color: colors.ink },
           headerShadowVisible: true,
           tabBarLabelPosition: "below-icon",
           tabBarLabel: TabLabel,
           tabBarIconStyle: PILL,
-          // Counts (tabBarBadge on a tab): ember with white figures, at the
+          // Counts (tabBarBadge on a tab): green with white figures, at the
           // pill's top right, a fixed size so the number stays inside it.
           tabBarBadgeStyle: {
             backgroundColor: colors.brand600,
             color: colors.white,
             fontSize: 15,
-            fontWeight: "700",
+            fontFamily: fonts.bold,
             lineHeight: 22,
             height: 22,
             minWidth: 22,

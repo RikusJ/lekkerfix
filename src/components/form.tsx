@@ -11,7 +11,7 @@ import type { ButtonSize, ButtonVariant } from "./ui/button-styles";
 
 // The form's button. Never greyed out: while the form is sending it shows a
 // spinner and ignores more presses. tone is the old name for the look:
-// dark and brand are both the primary (orange) button now.
+// dark and brand are both the primary (green) button now.
 export function SubmitButton({
   children,
   pendingText,

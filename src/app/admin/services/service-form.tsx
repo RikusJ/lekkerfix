@@ -23,7 +23,7 @@ function slugPreview(value: string) {
     .replace(/-+$/g, "");
 }
 
-// The kit's one selected look (2px orange edge, peach fill), for choices
+// The kit's one selected look (2px green edge, pale green fill), for choices
 // that are radio buttons.
 const choice =
   "cursor-pointer rounded-input border-[1.5px] border-control bg-white transition hover:border-ink hover:bg-brand-50 has-checked:border-2 has-checked:border-brand-600 has-checked:bg-brand-100 has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-ink";

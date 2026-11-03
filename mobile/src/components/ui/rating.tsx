@@ -14,8 +14,8 @@ export function Stars({ value, size = 20 }: { value: number; size?: number }) {
           key={n}
           size={size}
           strokeWidth={2}
-          color={n <= full ? colors.amber700 : colors.lineStrong}
-          fill={n <= full ? "#f59e0b" : "none"}
+          color={n <= full ? colors.brass : colors.lineStrong}
+          fill={n <= full ? colors.brass : "none"}
         />
       ))}
     </View>
@@ -32,7 +32,7 @@ export function RatingLine({ rating }: { rating: Rating | null }) {
       accessibilityLabel={`Rated ${rating.average.toFixed(1)} out of 5, from ${reviews}`}
       style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
     >
-      <Star size={20} strokeWidth={2} color={colors.amber700} fill="#f59e0b" />
+      <Star size={20} strokeWidth={2} color={colors.brass} fill={colors.brass} />
       <Text weight="bold">{rating.average.toFixed(1)}</Text>
       <Text color="inkSoft">({reviews})</Text>
     </View>

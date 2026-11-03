@@ -3,7 +3,7 @@ import { ChevronRight, House, Wrench } from "lucide-react";
 import { Notice } from "./notice";
 
 // The two ways to sign up. They look the same everywhere, on the website
-// and in the app: the customer with a house on an orange disc, the business
+// and in the app: the customer with a house on a green disc, the business
 // with a wrench on a cocoa disc.
 
 export const signupPaths = {

@@ -63,10 +63,10 @@ Keep these four ideas separate in code, copy and docs: the customer's **preferre
 |---|---|---|
 | Tokens | `src/app/globals.css` (`@theme`, heading utilities) | `mobile/src/lib/theme.ts` |
 | UI kit | `src/components/ui/` | `mobile/src/components/ui/` |
-| Font | Figtree (`next/font`, `src/app/layout.tsx`) | Roboto (system font) |
+| Font | Archivo (`next/font`, `src/app/layout.tsx`) | Archivo (`assets/fonts`, loaded in `app/_layout.tsx`) |
 | Icons | `lucide-react` | `lucide-react-native` |
 
-The beige, brown and orange look, the fonts and the component styling are the **current implementation, not a requirement**. The owner wants a modern, professional identity. Don't defend the current look in proposals or treat it as the preferred direction. Until a new identity is approved, small changes use the current tokens so things stay consistent. The two token files hold the same values: change both together. Light mode only; no dark mode without approval.
+**Approved identity: "Workbench"** (chosen by the owner on 2026-11-03). Slate and white, fynbos green for actions, brass for the seals on checks and for stars, Archivo with semi-expanded headings, small corners, mostly flat. Prices, ratings and checks line up so customers can compare. The previews and the audit behind it are in the "LekkerFix design directions" artifact (https://claude.ai/artifact/6SWkXWnD9SDqnzdLae4qFR). The rollout is in steps: tokens and fonts on both platforms, then the UI kits, then the key screens, then everything else. Until it's finished, some components still have the old shapes (pill buttons, large corners); move them to Workbench, don't copy them. The two token files hold the same values: change both together. Light mode only; no dark mode without approval.
 
 ### Standards every design must meet
 

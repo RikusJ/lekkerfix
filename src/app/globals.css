@@ -1,43 +1,52 @@
 @import "tailwindcss";
 
-/* Figtree comes from next/font in layout.tsx. */
+/* Archivo comes from next/font in layout.tsx (variable: weight and width). */
 @theme inline {
-  --font-sans: var(--font-figtree), "Segoe UI", Roboto, Arial, sans-serif;
+  --font-sans: var(--font-archivo), "Segoe UI", Roboto, Arial, sans-serif;
 }
 
-/* The LekkerFix colours (contrast ratios are in the redesign spec). The old
-   names keep working with the new values, so every page picks them up. */
+/* The LekkerFix colours: "Workbench" (approved 2026-11-03). Slate and white,
+   fynbos green for actions, brass for the seals on checks. The old token
+   names keep working with the new values, so every page picks them up.
+   Ratios are WCAG contrast against white unless another surface is named. */
 @theme {
-  /* Orange. 500 is for the logo and icons only, never behind or as text. */
-  --color-brand-50: #fff1e6; /* peach-soft: hover wash, customer choice row */
-  --color-brand-100: #fde8d7; /* peach: icon discs, selected chip fill */
-  --color-brand-200: #f9d2b4; /* text selection, soft rings */
-  --color-brand-500: #f26b1d; /* spark: logo square, decorative icons */
-  --color-brand-600: #b43c0b; /* ember: primary button fill, big orange headings */
-  --color-brand-700: #923110; /* ember-deep: orange text and links, primary hover */
-  --color-brand-800: #7a2a0e; /* ember-press: primary pressed */
-  --color-peach: #fde8d7;
-  --color-peach-soft: #fff1e6;
-  --color-apricot: #ffb48a; /* icon on cocoa */
+  /* Fynbos green, the action colour. 500 is for the logo and icons only. */
+  --color-brand-50: #eef6f1; /* green wash: hover, the customer choice row */
+  --color-brand-100: #e2f0e9; /* icon discs, selected chip fill (brand-700 on it 7.5:1) */
+  --color-brand-200: #bfdccd; /* text selection, soft rings */
+  --color-brand-500: #2f8a68; /* logo mark, decorative icons (4.2:1, never text) */
+  --color-brand-600: #1d6b50; /* primary button fill (white on it 6.4:1) */
+  --color-brand-700: #155440; /* green text and links (8.9:1), primary hover */
+  --color-brand-800: #0f4232; /* primary pressed (white on it 11.4:1) */
+  --color-peach: #e2f0e9; /* old name for brand-100 */
+  --color-peach-soft: #eef6f1; /* old name for brand-50 */
+  --color-apricot: #d9b25a; /* light brass: icons on slate (7.3:1) */
+
+  /* Brass: the seal on every check LekkerFix has made, and star ratings.
+     Icons only (4.4:1); text next to it stays ink. */
+  --color-brass: #9c701a;
+  --color-brass-light: #d9b25a;
 
   /* Surfaces */
-  --color-canvas: #ffffff; /* the page: white, like Fresha */
-  --color-sand: #f4f2ef; /* soft grey bands, photo placeholders, the footer */
-  --color-oat: #efe7dd; /* the "Cancelled" badge */
-  --color-cocoa: #2b1d14; /* footer, the business icon disc */
+  --color-canvas: #ffffff; /* the page */
+  --color-sand: #f3f5f2; /* chalk: soft bands, panels, photo placeholders, the footer */
+  --color-chalk: #f3f5f2;
+  --color-oat: #e7eae6; /* the "Cancelled" badge (ink-soft on it 6.0:1) */
+  --color-cocoa: #1f2a30; /* slate: dark header bands, the business icon disc */
+  --color-slate: #1f2a30;
 
   /* Text */
-  --color-ink: #2b2019; /* body text, headings, focus ring */
-  --color-ink-soft: #574639; /* secondary text, hints */
-  --color-muted: #6f5f53; /* placeholders only */
-  --color-on-dark: #fff7ee; /* text on cocoa and brand-700 */
-  --color-on-dark-soft: #e0cdb8; /* secondary text on cocoa */
+  --color-ink: #1f2a30; /* body text, headings, focus ring (14.7:1) */
+  --color-ink-soft: #4d595f; /* secondary text, hints (7.2:1, 6.6:1 on chalk) */
+  --color-muted: #5f6b70; /* placeholders only (5.5:1) */
+  --color-on-dark: #ffffff; /* text on slate and brand-700 */
+  --color-on-dark-soft: #c9d2d6; /* secondary text on slate (9.6:1) */
 
   /* Lines */
-  --color-line: #e7e2dc; /* card edges and dividers, decoration only */
-  --color-hairline: #e7e2dc;
-  --color-control: #8c7b6e; /* edges of inputs, chips, secondary buttons, tappable cards */
-  --color-line-strong: #8c7b6e;
+  --color-line: #d5dad6; /* card edges and dividers, decoration only */
+  --color-hairline: #d5dad6;
+  --color-control: #6f7b76; /* edges of inputs, chips, secondary buttons, tappable cards (4.4:1) */
+  --color-line-strong: #6f7b76;
 
   /* Status. leaf/alarm are the spec's names; success/danger match the app. */
   --color-leaf: #166534;
@@ -46,12 +55,12 @@
   --color-success: #166534;
   --color-success-tint: #e9f4ec;
   --color-success-ink: #14532d;
-  --color-alarm: #b91c1c;
-  --color-alarm-tint: #fdecea;
-  --color-alarm-ink: #7f1d1d;
-  --color-danger: #b91c1c;
-  --color-danger-tint: #fdecea;
-  --color-danger-ink: #7f1d1d;
+  --color-alarm: #b3261e; /* emergency and errors (6.5:1) */
+  --color-alarm-tint: #fbe9e7;
+  --color-alarm-ink: #7a1a14; /* text on alarm-tint (9.0:1) */
+  --color-danger: #b3261e;
+  --color-danger-tint: #fbe9e7;
+  --color-danger-ink: #7a1a14;
 
   /* Type: running text 18px, dashboards and hints 17px, nothing under 16px. */
   --text-body: 1.125rem;
@@ -63,17 +72,17 @@
   --text-badge: 1rem;
   --text-badge--line-height: 1.375rem;
 
-  /* Shape */
-  --radius-badge: 10px;
-  --radius-input: 14px;
-  --radius-card: 20px;
-  --radius-panel: 28px;
+  /* Shape: precise, small corners. */
+  --radius-badge: 4px;
+  --radius-input: 6px;
+  --radius-card: 8px;
+  --radius-panel: 12px;
 
-  /* Warm brown shadows, never grey */
-  --shadow-card: 0 1px 2px rgb(74 44 20 / 0.06), 0 2px 8px rgb(74 44 20 / 0.06);
-  --shadow-panel: 0 2px 4px rgb(74 44 20 / 0.06), 0 12px 32px rgb(74 44 20 / 0.1);
-  --shadow-hero: 0 4px 8px rgb(74 44 20 / 0.06), 0 24px 56px rgb(74 44 20 / 0.14);
-  --shadow-primary: 0 1px 0 rgb(0 0 0 / 0.08), 0 4px 12px rgb(180 60 11 / 0.22);
+  /* Cool slate shadows, used sparingly: Workbench is mostly flat. */
+  --shadow-card: 0 1px 2px rgb(31 42 48 / 0.06), 0 2px 6px rgb(31 42 48 / 0.05);
+  --shadow-panel: 0 2px 4px rgb(31 42 48 / 0.06), 0 12px 28px rgb(31 42 48 / 0.1);
+  --shadow-hero: 0 4px 8px rgb(31 42 48 / 0.08), 0 24px 56px rgb(31 42 48 / 0.18);
+  --shadow-primary: 0 1px 0 rgb(0 0 0 / 0.08);
 }
 
 @layer base {
@@ -172,7 +181,7 @@
   select.input {
     appearance: none;
     padding-right: 3rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23574639' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234D595F' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-position: right 1rem center;
     background-repeat: no-repeat;
     background-size: 1.25rem;
@@ -240,12 +249,14 @@
   }
 }
 
-/* Headings: Figtree 800 (700 for heading-3), smaller on phones. Tracking
-   tightens only at 40px and up. */
+/* Headings: Archivo at its semi-expanded width (112.5%), weight 750 (700
+   for heading-3 and tiles), smaller on phones. Tracking tightens only at
+   40px and up. */
 @utility heading-display {
   font-size: 2.375rem;
   line-height: 2.625rem;
-  font-weight: 800;
+  font-weight: 750;
+  font-stretch: 112.5%;
   text-wrap: balance;
   @media (width >= 48rem) {
     font-size: 3.625rem;
@@ -256,7 +267,8 @@
 @utility heading-1 {
   font-size: 2.125rem;
   line-height: 2.375rem;
-  font-weight: 800;
+  font-weight: 750;
+  font-stretch: 112.5%;
   text-wrap: balance;
   @media (width >= 48rem) {
     font-size: 3rem;
@@ -267,7 +279,8 @@
 @utility heading-2 {
   font-size: 1.9375rem;
   line-height: 2.25rem;
-  font-weight: 800;
+  font-weight: 750;
+  font-stretch: 112.5%;
   text-wrap: balance;
   @media (width >= 48rem) {
     font-size: 2.625rem;
@@ -278,7 +291,8 @@
 @utility heading-panel {
   font-size: 1.625rem;
   line-height: 1.9375rem;
-  font-weight: 800;
+  font-weight: 750;
+  font-stretch: 112.5%;
   text-wrap: balance;
   @media (width >= 48rem) {
     font-size: 2rem;
@@ -289,6 +303,7 @@
   font-size: 1.25rem;
   line-height: 1.625rem;
   font-weight: 700;
+  font-stretch: 112.5%;
   text-wrap: balance;
   @media (width >= 48rem) {
     font-size: 1.375rem;
@@ -322,7 +337,7 @@
   white-space: nowrap;
 }
 
-/* On cocoa and brand-700 surfaces the focus ring turns cream. */
+/* On slate (cocoa) and brand-700 surfaces the focus ring turns white. */
 @utility focus-on-dark {
   --focus-ring: var(--color-on-dark);
 }

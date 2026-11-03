@@ -1018,7 +1018,7 @@ function ReviewBox({ job, business }: { job: CustomerJob; business: JobBusiness 
             >
               <input type="radio" name="rating" value={n} checked={rating === n} onChange={() => setRating(n)} className="sr-only" />
               <Star
-                className={`size-10 ${n <= rating ? "fill-amber-500 text-amber-600" : "fill-none text-control"}`}
+                className={`size-10 ${n <= rating ? "fill-brass text-brass" : "fill-none text-control"}`}
                 strokeWidth={1.75}
                 aria-hidden
               />

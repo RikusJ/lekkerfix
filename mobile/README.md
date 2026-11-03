@@ -106,7 +106,8 @@ iOS is a target but isn't set up yet. Before the first iOS build: add `ios.bundl
 - **Backup is off** (`android.allowBackup: false`), so the saved login, request links and contact details aren't copied to Google Drive and restored on another phone.
 - **Privacy policy:** the website's `/privacy` page, linked from For pros, sign-up, the request form's last step and Account. Give its full address (`https://your-site/privacy`) in the Play Console, for the store listing and the Data safety form.
 - **Keyboard:** Android apps now draw edge to edge, so Android no longer shrinks the screen for the keyboard. `<Screen>` adds space for it itself, on Android as on iOS. After changing it, check the request form, the accept form, messages and sign-up on a real phone.
-- **Icon and splash screen:** made from the website's logo, a white wrench on brand orange. The sources are in `assets/source/*.svg`.
+- **Icon and splash screen:** made from the website's logo, a white wrench on the old brand orange (to be redrawn for the Workbench look). The sources are in `assets/source/*.svg`.
+- **Fonts:** Archivo (regular, semibold, bold, extra bold, and semi-expanded bold and extra bold for titles) is bundled in `assets/fonts/` (SIL Open Font License, `OFL.txt`) and loaded with `expo-font` in `app/_layout.tsx`, which keeps the splash screen up until it's ready. This works in Expo Go. Pick a face through the `Text` component's `weight` (see `fontFor` in `src/lib/theme.ts`), not `fontWeight`.
 
 ## Code map
 

@@ -173,7 +173,7 @@ function Hero() {
   return (
     <section
       aria-labelledby="home-title"
-      className="relative overflow-hidden bg-[radial-gradient(700px_420px_at_18%_78%,rgb(255_180_138/0.45),transparent_70%),radial-gradient(820px_520px_at_82%_22%,rgb(253_232_215/0.95),transparent_70%),radial-gradient(600px_400px_at_50%_100%,rgb(249_210_180/0.5),transparent_70%)] pb-16 pt-10 md:pb-24 md:pt-20"
+      className="relative overflow-hidden bg-sand pb-16 pt-10 md:pb-24 md:pt-20"
     >
       <Suspense fallback={null}>
         <HomeNotice />
