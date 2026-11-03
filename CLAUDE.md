@@ -1,0 +1,109 @@
+@AGENTS.md
+
+# LekkerFix
+
+LekkerFix connects people with local service businesses for anything a home needs: plumbers, electricians, cleaners, domestic workers, gardeners, pool, security, movers and more. Customers search, compare businesses by price, photos and reviews, and request a job from the one they choose. Businesses are approved by the LekkerFix team, list their own services and prices, and accept or turn down requests.
+
+Design for both audiences:
+- **Customers**, including older people and people who aren't confident with technology.
+- **Service businesses**, which are busy and mostly work from a phone.
+
+Planned launch areas: **Windhoek (Namibia)** and **the Western Cape (South Africa)**, not every Western Cape town at once. The code today is set up for Cape Town only (see "Markets" below), so never treat Cape Town as the only supported location.
+
+The repo is `RikusJ/fixora` (the product's first name); the product is written "LekkerFix". `README.md` and `mobile/README.md` hold the product flow, setup and code maps: read the relevant one before working on an area.
+
+## Architecture
+
+- **Website** (repo root): Next.js 16 App Router with Cache Components, React 19, TypeScript, Tailwind CSS 4, lucide-react, Supabase (Postgres and Auth) via `@supabase/ssr`. Pages in `src/app/`, server-only data code in `src/lib/server/`, the JSON API for the app in `src/app/api/v1/` (contract: `src/lib/api/contract.ts`), database changes as numbered SQL files in `supabase/migrations/` (the owner runs them by hand in the Supabase SQL Editor, so say so when a change adds one).
+- **App** (`mobile/`): Expo SDK 58, React Native 0.88, Expo Router, TypeScript, lucide-react-native. It has no database of its own: it calls the website's `/api/v1` and signs in with the same Supabase project. Everything must run in Expo Go. Android and iOS are both targets; today's build setup and docs are Android-only.
+- **Shared code:** the app imports the pure modules in `src/lib/` (search, places, prices, jobs, appointments, config, types, the API contract...) as `@shared/*`. A change there changes both platforms, so check it against both. Those files must not import packages or server code (`mobile/README.md`, "Code shared with the website").
+- **Before working in `mobile/`, read `mobile/AGENTS.md` and follow it.**
+
+## Commands that exist
+
+| Where | Command | What it does |
+|---|---|---|
+| root | `npm run dev` / `build` / `start` | Next.js. Needs `.env.local` (see README); without Supabase settings pages show a setup notice. |
+| root | `npm run lint` | ESLint (ignores `mobile/`). |
+| root | `npx next typegen`, then `npx tsc --noEmit` | Typecheck (no script for it). On a fresh clone `typegen` must run first, or `tsc` fails on the generated `PageProps` types; `npm run dev`/`build` also generate them. |
+| root | `npm run create-admin` | Makes an admin account from `.env.local`. |
+| `mobile/` | `npm run start` / `android` / `web` | Expo dev server, Android, or the app in a browser. |
+| `mobile/` | `npm run typecheck` | `tsc --noEmit` for the app. |
+
+There are **no automated tests, no visual test setup and no CI**. Don't claim a check ran unless you ran it.
+
+## Product rules
+
+Confirmed decisions:
+- **No quotes.** No quote step, quote marketplace or customer quote-approval flow. "Something else" stays: a customer can describe work a business doesn't list, and the two agree the price directly. (`quote` still exists in code as a booking type and as the "No set price" price type; leave those names alone.)
+- **Customer journey:** search, results, business profile, request a job (service or "Something else", preferred day and time of day, details, address, photos). `/request` without a business goes back to search.
+- **The business accepts or turns down every request.** Turning down gives a reason; the customer then chooses another business.
+- **Customer accounts are optional.** Requesting without an account (a private link to the request) must keep working. Accounts are customer or business, chosen at sign-up.
+- **Maps:** don't add a map to search results without asking first.
+- **Payments:** customers pay businesses directly. Prices are shown and saved with a request, but nothing is paid in the app. This is the current model, not a permanent limit.
+
+### Booking: what's built vs what's intended
+
+Keep these four ideas separate in code, copy and docs: the customer's **preferred** day/time, the job being **accepted**, an **estimated** day/time window, and a **confirmed appointment**.
+
+- **Built today:** the customer's preferred day is kept as a date only for visit services; for other services it becomes a rough urgency plus a "Best day: ..." line in the description. When the business accepts, it must enter an exact day and start time, and the job shows as "Confirmed" straight away. Afterwards either side can ask to move the time (the other side must agree) or cancel with a reason. There are day-before reminders, a business schedule and calendar files.
+- **Intended (not built):** accepting means the business agrees to do the work, not that a time is fixed. LekkerFix shows a rough estimated date or time window, the business can update it after accepting, and the exact appointment is arranged through LekkerFix messages or by phone.
+- Moving from built to intended is a product change that needs the owner's go-ahead. Don't build calendars, availability management or automatic appointment confirmation.
+
+### Markets
+
+`src/lib/config.ts` holds one market: Cape Town, rand (`R`), `en-ZA`, and a Cape Town map box for address suggestions. `src/lib/places.ts` lists about 110 Cape Town metro suburbs. WhatsApp links only work for South African numbers (`src/lib/phone.ts`). Times assume UTC+2 (true for both countries). Windhoek and per-market currency, phone and place settings aren't built. When touching this code, don't add new Cape Town-only assumptions: keep market-specific values in config.
+
+## Design
+
+### The current look is not the final look
+
+| | Website | App |
+|---|---|---|
+| Tokens | `src/app/globals.css` (`@theme`, heading utilities) | `mobile/src/lib/theme.ts` |
+| UI kit | `src/components/ui/` | `mobile/src/components/ui/` |
+| Font | Figtree (`next/font`, `src/app/layout.tsx`) | Roboto (system font) |
+| Icons | `lucide-react` | `lucide-react-native` |
+
+The beige, brown and orange look, the fonts and the component styling are the **current implementation, not a requirement**. The owner wants a modern, professional identity. Don't defend the current look in proposals or treat it as the preferred direction. Until a new identity is approved, small changes use the current tokens so things stay consistent. The two token files hold the same values: change both together. Light mode only; no dark mode without approval.
+
+### Standards every design must meet
+
+- Text never below 16px (web) or 16sp (app); website body text about 18px. (The app's tab labels are 15sp today: fix when the app is restyled.)
+- WCAG 2.2 AA. Never show meaning by colour alone: status has an icon and words.
+- Touch targets at least 48px where practical; one obvious main action per view.
+- Visible focus, logical keyboard order, reduced-motion support.
+- Every field has a label and an error that says how to fix it. Every screen handles loading, empty, success and error.
+- Text scales with browser zoom and the phone's font size without breaking.
+- Plain, short, friendly copy. The same words, flow and tokens on web and app where a screen mirrors a page, with each platform's own patterns (hover and keyboard on web; touch, safe areas and the keyboard in the app).
+
+### How to do design work
+
+- **Use the `frontend-design:frontend-design` skill** for any meaningful UI/UX design or implementation: a new page or screen, a redesign, a new component, or changes to layout, type, colour or motion. Small fixes don't need it. If the skill isn't available, say so.
+- **Reuse before building.** Check the UI kit and the components for that area (`src/components/`, `mobile/src/components/{ui,customer,business}`) first. Extend what exists; add a kit part only when nothing fits, with an API like its neighbours'. Don't change how a kit part behaves without checking every use.
+- **Avoid generic AI design:** repetitive card grids, needless gradients, blobs, glassmorphism, emoji icons, filler stats, generic marketing copy. Get distinctiveness from type, spacing, real business photos and data, a local voice, and careful states.
+- Put design values in tokens, not in screens. New fonts, colours, icon sets or UI libraries only as part of an approved direction (in the app they must also run in Expo Go).
+
+### Major redesigns need the owner's approval first
+
+A major redesign is a new visual identity, new colours or fonts, a page or screen redesign, header/menu/navigation changes, or anything that changes the look across many screens. The process:
+
+1. Load the `frontend-design:frontend-design` skill.
+2. Inspect the current website and app, and pick the important screens and journeys.
+3. Develop 2 or 3 genuinely different visual directions, not variations of the current look, and explain the thinking behind each.
+4. Make previews on real LekkerFix screens with realistic content, at phone and desktop size where relevant.
+5. Present the options and **wait for explicit approval**. Don't choose the direction yourself or start building before then.
+6. After approval: update tokens on both platforms, then the UI kits, then the important screens, then roll out everywhere.
+
+When unsure whether a change is major, ask.
+
+### Check design work by looking at it
+
+Design work isn't done until it has been seen. Where a browser is available, run the site (`npm run dev`) or the app in a browser (`npm run web` in `mobile/`), and screenshot at phone width (about 390px) and desktop width (about 1440px). Check real states (empty, loading, error, long text, signed in and out, customer and business), keyboard focus, zoom and large text. The app in a browser is only a quick look: say what still needs checking on Android and iOS. Share the screenshots, and say plainly what was and wasn't checked.
+
+## Before calling work done
+
+- Root: `npm run lint`, then `npx next typegen` and `npx tsc --noEmit`. App: `npm run typecheck` in `mobile/` plus the checks in `mobile/AGENTS.md`.
+- A change to `src/lib/` shared code: typecheck both.
+- A new migration: say it must be run in Supabase before deploying.
+- Update `README.md` / `mobile/README.md` when behaviour, setup or commands change.
