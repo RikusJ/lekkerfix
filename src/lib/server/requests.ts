@@ -88,6 +88,7 @@ export async function createRequest(input: RequestInput, customerId: string | nu
   let urgency: Urgency | null = null;
   let timeWindow = "";
   let visit: NewJob["visit"] = null;
+  let preferredDate: string | null = null;
   if (service.booking === "visit") {
     const v = input.visit;
     const frequency = v?.frequency;
@@ -99,6 +100,7 @@ export async function createRequest(input: RequestInput, customerId: string | nu
     if (date < localDay()) return invalid("Pick a date from today onwards.");
     if (date > localDay(365)) return invalid("Pick a date within the next year.");
     visit = { frequency: frequency as VisitFrequency, date, hours };
+    preferredDate = date;
   } else {
     const choices = service.booking === "quote" ? timeframeOptions : urgencyOptions;
     const wanted = input.urgency;
@@ -107,6 +109,14 @@ export async function createRequest(input: RequestInput, customerId: string | nu
     urgency = wanted;
     const window = clean(input.timeWindow, 60);
     timeWindow = urgency === "emergency" ? "" : timeWindows.includes(window) ? window : timeWindows[1];
+    // The day they'd like, when they chose one (not for emergencies). A
+    // wish for the business to see, not an appointment.
+    const day = clean(input.preferredDate, 10);
+    if (day && urgency !== "emergency") {
+      if (!isDay(day) || day < localDay()) return invalid("Pick a day from today onwards.");
+      if (day > localDay(365)) return invalid("Pick a day within the next year.");
+      preferredDate = day;
+    }
   }
 
   const label = clean(input.location?.label, 200);
@@ -156,6 +166,7 @@ export async function createRequest(input: RequestInput, customerId: string | nu
       urgency,
       timeWindow,
       visit,
+      preferredDate,
       location,
       address,
       accessNotes: clean(input.accessNotes, 400),

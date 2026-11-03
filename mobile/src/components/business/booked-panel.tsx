@@ -1,16 +1,21 @@
-// A request booked with this business: the customer's details, with Call,
-// WhatsApp and the address in maps, and "Mark as done". The website's
-// Booked panel in src/app/business/requests/[id]/page.tsx.
+// A request this business accepted: the customer's details, with Call,
+// WhatsApp and the address in maps. Accepted without a time yet: the
+// estimate, "Set the appointment", "Change the estimate" and "Hand it back".
+// With an appointment: calendar, move, cancel and "Mark as completed". The
+// website's Booked panel in src/app/business/requests/[id]/page.tsx.
 import { useState, type ReactNode } from "react";
 import { Linking, Platform, View } from "react-native";
 import { CalendarPlus, CircleCheck, MapPin, MessageCircle, Navigation, Phone } from "lucide-react-native";
 import { appointmentText, directionsUrl, googleCalendarUrl, wazeUrl } from "@shared/appointments";
+import { estimateText, formatDateTime } from "@shared/jobs";
 import { listingPrice } from "@shared/prices";
 import type { Lead } from "@shared/types";
 import { BookingChanges, MoveNotice } from "@/components/appointments/booking-changes";
 import { Badge, Button, Card, Heading, Notice, Text, confirm, showMessage, useLargeText } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { colors } from "@/lib/theme";
+import { AcceptedActions } from "./accepted-actions";
+import { leadState } from "./lead-card";
 
 // "082 123 4567" -> "27821234567" for a wa.me link; other formats get none.
 function whatsappNumber(phone: string) {
@@ -53,15 +58,21 @@ export function BookedPanel({
   lead,
   contact,
   onLead,
+  onHandedBack,
 }: {
   lead: Lead;
   contact: NonNullable<Lead["contact"]>;
   onLead: (lead: Lead) => void;
+  // After handing it back, when it no longer shows.
+  onHandedBack: () => void;
 }) {
   const large = useLargeText();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const done = lead.status === "done";
+  // Accepted, but the exact time isn't agreed yet.
+  const accepted = lead.status === "booked" && !lead.appointment;
+  const state = leadState(lead);
   const tel = contact.phone.replace(/[^\d+]/g, "");
   const whatsapp = whatsappNumber(contact.phone);
   const address = [contact.address, lead.location.label].filter(Boolean).join(", ");
@@ -72,9 +83,9 @@ export function BookedPanel({
 
   async function markDone() {
     const sure = await confirm({
-      title: "Mark this job as done?",
-      message: "Do this once the work is finished. It moves to Done in your bookings.",
-      confirmText: "Mark as done",
+      title: "Is the job finished?",
+      message: `${first.charAt(0).toUpperCase() + first.slice(1)} is asked to confirm it's done, and can then leave a review.`,
+      confirmText: "Yes, mark it completed",
       cancelText: "Not yet",
     });
     if (!sure) return;
@@ -93,18 +104,34 @@ export function BookedPanel({
   return (
     <Card panel style={{ gap: 16 }} testID="booked">
       <View style={{ gap: 8 }}>
-        {done ? <Badge tone="done">Done</Badge> : <Badge tone="booked">Booked with you</Badge>}
+        <Badge tone={state.tone} icon={state.icon}>
+          {state.label}
+        </Badge>
         <Heading size="xl">
-          {done ? "Customer details" : startsAt ? `Confirmed: ${appointmentText(startsAt, appointment?.hours)}` : "Customer details"}
+          {done
+            ? "You marked this job as completed"
+            : startsAt
+              ? `Appointment confirmed: ${appointmentText(startsAt, appointment?.hours)}`
+              : `Agree the exact time with ${first}`}
         </Heading>
+        {accepted && lead.estimate ? (
+          <Text>
+            Your estimate: <Text weight="bold">{estimateText(lead.estimate)}</Text>
+          </Text>
+        ) : null}
+        {accepted && lead.estimate?.updatedAt ? <Text color="inkSoft">{`Updated ${formatDateTime(lead.estimate.updatedAt)}`}</Text> : null}
         <Text color="inkSoft">
           {done
-            ? "You marked this job as done. Thanks for using LekkerFix."
-            : startsAt
-              ? `You accepted ${first}'s request for this time. Only you can see these details.`
-              : "Contact them to confirm the time. Only you can see these details."}
+            ? lead.completionConfirmedAt
+              ? `${first} confirmed the job is done. Thanks for using LekkerFix.`
+              : `Waiting for ${first} to confirm it's done. They can also tell the LekkerFix team if something isn't right.`
+            : accepted
+              ? `You accepted ${first}'s request. Call, WhatsApp or message ${first} to agree the day and start time, then set the appointment. Only you can see these details.`
+              : `Only you can see ${first}'s details.`}
         </Text>
       </View>
+
+      {accepted ? <AcceptedActions lead={lead} customer={first} onLead={onLead} onHandedBack={onHandedBack} /> : null}
 
       {!done && appointment?.move ? (
         <MoveNotice
@@ -218,12 +245,12 @@ export function BookedPanel({
 
       {lead.listing ? <Row label="Service">{`${lead.listing.name}, ${listingPrice(lead.listing)}`}</Row> : null}
 
-      {!done ? (
+      {!done && !accepted ? (
         <View style={{ gap: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.line }}>
-          <Text color="inkSoft">Finished the work? Mark it as done so it moves out of your bookings.</Text>
+          <Text color="inkSoft">Finished the work? Mark it as completed. {first} is then asked to confirm.</Text>
           {error ? <Notice tone="error">{error}</Notice> : null}
           <Button variant="secondary" icon={CircleCheck} onPress={markDone} loading={saving} loadingText="Saving…" fullWidth testID="mark-done">
-            Mark as done
+            Mark as completed
           </Button>
           <BookingChanges
             other={first}

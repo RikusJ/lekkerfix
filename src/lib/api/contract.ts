@@ -52,8 +52,12 @@ export type BusinessPageResponse = { reviews: Review[] };
 // --- Customer requests (no account needed; the id is the private link) -----------
 
 // A request goes to the one business the customer chose (pro, or the
-// business of the listing). That business accepts it with a day and time,
-// which books it, or turns it down; the customer then chooses another.
+// business of the listing). That business accepts it with an estimate
+// (job.estimate; status booked, job.appointment null) or turns it down; the
+// customer then chooses another. The two agree the exact time by message or
+// phone and the business enters it: only then is there a job.appointment.
+// The business marks it completed (status done); the customer confirms
+// that (job.completionConfirmedAt), which opens the review.
 // There are no quotes: prices come from the business's listings, and the
 // two agree the rest directly (phone, WhatsApp or messages).
 //
@@ -70,6 +74,9 @@ export type RequestInput = {
   photos: string[]; // data:image/jpeg;base64,... each under 400,000 characters, at most 6
   urgency?: string; // callout and quote services
   timeWindow?: string; // callout and quote services, not for emergencies
+  // The customer's preferred day, YYYY-MM-DD (callout and quote services;
+  // visits send visit.date). A wish, not an appointment. Optional.
+  preferredDate?: string;
   visit?: { frequency: string; date: string; hours: number }; // visit services; date is YYYY-MM-DD
   location: { label: string; lat?: number; lng?: number };
   address: string;
@@ -90,17 +97,19 @@ export type CreatedRequest = { id: string };
 //   Sends an open request to another business (job.business is null after
 //   one turned it down). 400 when that business doesn't offer the service
 //   or turned this request down; 409 when the request is no longer open.
-// POST /api/v1/requests/:id/cancel -> CustomerJob (409 once booked: use cancel-booking)
+// POST /api/v1/requests/:id/cancel -> CustomerJob (409 once accepted: use cancel-booking)
 // POST /api/v1/requests/:id/messages MessageInput -> CustomerJob (409 with no business, or once cancelled)
-//   Once booked (job.appointment):
-// POST /api/v1/requests/:id/move MoveInput -> CustomerJob (asks the business for a new time; 409 when not booked)
+// POST /api/v1/requests/:id/cancel-booking CancelBookingInput -> CustomerJob
+//   Cancels an accepted job or a confirmed appointment (409 otherwise).
+//   Once there is an appointment (job.appointment):
+// POST /api/v1/requests/:id/move MoveInput -> CustomerJob (asks the business for a new time; 409 without an appointment)
 // POST /api/v1/requests/:id/move/answer MoveAnswerInput -> CustomerJob
 //   Answers the business's new time, or takes back the customer's own ask
 //   (409 when there is no new time waiting, or it has changed).
-// POST /api/v1/requests/:id/cancel-booking CancelBookingInput -> CustomerJob (409 when not booked)
-// POST /api/v1/requests/:id/done -> CustomerJob (the customer says it's finished; 409 before its time)
-//   Afterwards:
-// POST /api/v1/requests/:id/review ReviewInput -> CustomerJob (409 until done; again to change it)
+//   Once the business marked it completed (status done):
+// POST /api/v1/requests/:id/done -> CustomerJob (the customer confirms it's done; 409 before the business marked it, or once confirmed)
+// POST /api/v1/requests/:id/review ReviewInput -> CustomerJob (409 until confirmed done; again to change it)
+//   A problem instead: the complaint below.
 // POST /api/v1/requests/:id/complaint ComplaintInput -> CustomerJob
 //   To the LekkerFix team, about the business. One per request (409 after
 //   that, or with no business).
@@ -256,23 +265,53 @@ export type PhotoInput = {
 };
 
 // GET /api/v1/business/leads -> LeadsResponse (empty lists until approved)
-//   open: waiting for this business to accept or turn down; booked: booked
-//   and done; closed: cancelled.
+//   open: waiting for this business to accept or turn down; booked:
+//   accepted (lead.appointment null), appointments, and done; closed:
+//   cancelled.
 // GET /api/v1/business/leads/:id -> LeadResponse (with lead.messages)
-// POST /api/v1/business/leads/:id/accept AcceptInput -> LeadResponse (books it; 409 when no longer waiting)
+// POST /api/v1/business/leads/:id/accept AcceptInput -> LeadResponse (accepts it with an estimate; 409 when no longer waiting)
 // POST /api/v1/business/leads/:id/decline DeclineInput -> Ok
 //   The customer is told and chooses another business; it no longer shows here.
 // POST /api/v1/business/leads/:id/messages MessageInput -> LeadResponse (409 once cancelled)
-// POST /api/v1/business/leads/:id/done -> LeadResponse (only once booked)
-// POST /api/v1/business/leads/:id/move MoveInput -> LeadResponse (only once booked)
-// POST /api/v1/business/leads/:id/move/answer MoveAnswerInput -> LeadResponse (only once booked)
-// POST /api/v1/business/leads/:id/cancel CancelBookingInput -> LeadResponse (only once booked)
+//   Accepted, no appointment yet:
+// POST /api/v1/business/leads/:id/estimate EstimateInput -> LeadResponse (409 once there is an appointment)
+// POST /api/v1/business/leads/:id/appointment AppointmentInput -> LeadResponse
+//   The time agreed with the customer: it becomes a confirmed appointment.
+// POST /api/v1/business/leads/:id/hand-back HandBackInput -> Ok
+//   The business can't do it after all; the customer chooses another
+//   business and it no longer shows here (409 once there is an appointment).
+//   With an appointment:
+// POST /api/v1/business/leads/:id/done -> LeadResponse (marks it completed; the customer then confirms)
+// POST /api/v1/business/leads/:id/move MoveInput -> LeadResponse
+// POST /api/v1/business/leads/:id/move/answer MoveAnswerInput -> LeadResponse
+// POST /api/v1/business/leads/:id/cancel CancelBookingInput -> LeadResponse
 export type LeadsResponse = { open: Lead[]; booked: Lead[]; closed: Lead[] };
 export type LeadResponse = { lead: Lead };
-export type AcceptInput = {
-  date: string; // the day they'll come, YYYY-MM-DD in the launch city
-  time: string; // the time they'll start, HH:MM
-  hours?: number | null; // roughly how long: 1, 2, 3, 4, 6 or 8
+// An estimate of when the business can do the work. Not an appointment.
+export type EstimateInput = {
+  start: string; // first day, YYYY-MM-DD in the launch city, today or later
+  end?: string | null; // last day for a range of days, after `start`
+  part: string; // "morning", "afternoon", "evening" or "any"
   message?: string; // to the customer, up to 2000 characters
+};
+// Accepting takes an estimate. App builds from before estimates send
+// date + time instead: the job is then accepted with that day as the
+// estimate and the time as its appointment.
+export type AcceptInput = Partial<EstimateInput> & {
+  date?: string;
+  time?: string;
+  hours?: number | null; // with date + time: roughly how long, 1, 2, 3, 4, 6 or 8
+  message?: string;
+};
+// The appointment agreed with the customer, in the launch city's time.
+export type AppointmentInput = {
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM, 24-hour
+  hours?: number | null; // roughly how long: 1, 2, 3, 4, 6 or 8
+  message?: string;
+};
+export type HandBackInput = {
+  reason: string; // "dates", "area", "work" or "other" (src/lib/jobs.ts handBackReasons)
+  details?: string; // needed for "other", up to 250 characters
 };
 export type DeclineInput = { reason?: string }; // up to 300 characters, shown to the customer

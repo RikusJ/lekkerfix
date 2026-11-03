@@ -89,7 +89,7 @@ function Lead({ id }: { id: string }) {
             customer={customer}
             onLead={(next) => {
               setLead(next);
-              // Booked: the top of the screen now shows the appointment.
+              // Accepted: the top of the screen now shows the estimate.
               scrollRef.current?.scrollTo({ y: 0, animated: true });
             }}
             onDeclined={() => {
@@ -101,7 +101,20 @@ function Lead({ id }: { id: string }) {
         </>
       ) : (
         <>
-          {lead.status === "cancelled" || !lead.contact ? <Closed lead={lead} /> : <BookedPanel lead={lead} contact={lead.contact} onLead={setLead} />}
+          {lead.status === "cancelled" || !lead.contact ? <Closed lead={lead} /> : (
+            <BookedPanel
+              lead={lead}
+              contact={lead.contact}
+              onLead={(next) => {
+                setLead(next);
+                scrollRef.current?.scrollTo({ y: 0, animated: true });
+              }}
+              onHandedBack={() => {
+                showMessage("Job handed back", `${capitalise(customer)} is told why, and can choose another business.`);
+                router.back();
+              }}
+            />
+          )}
           {details}
         </>
       )}
@@ -180,7 +193,7 @@ function Closed({ lead }: { lead: LeadData }) {
       {lead.cancelledBy ? (
         <>
           <Heading size="xl">
-            {lead.cancelledBy === "business" ? "You cancelled this appointment" : `${lead.customerFirstName || "The customer"} cancelled this appointment`}
+            {lead.cancelledBy === "business" ? "You cancelled this appointment" : `${lead.customerFirstName || "The customer"} cancelled this job`}
           </Heading>
           {lead.cancelReason ? <Text>Reason: “{lead.cancelReason}”</Text> : null}
         </>

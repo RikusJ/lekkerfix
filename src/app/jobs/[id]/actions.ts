@@ -10,7 +10,7 @@ import {
   claimJobs,
   customerAnswerMove,
   customerCancelBooking,
-  customerMarkDone,
+  customerConfirmDone,
   customerMove,
   customerSendMessage,
   jobCustomerId,
@@ -59,8 +59,9 @@ export async function sendMessageAction(jobId: string, body: string): Promise<Re
   return run(() => customerSendMessage(jobId, message.body), "There's no business to write to on this request any more.");
 }
 
-export async function markDoneAction(jobId: string) {
-  return run(() => customerMarkDone(jobId), "This job can't be marked as done yet.");
+// The customer confirms the job the business marked completed is done.
+export async function confirmDoneAction(jobId: string) {
+  return run(() => customerConfirmDone(jobId), "This job can only be confirmed once the business has marked it completed.");
 }
 
 export async function reviewAction(jobId: string, rating: number, body: string): Promise<Result> {
@@ -72,7 +73,7 @@ export async function reviewAction(jobId: string, rating: number, body: string):
     // The business's rating changes on its cards.
     if (saved) updateTag(CATALOG_TAG);
     return saved;
-  }, "You can review the business once the job is done.");
+  }, "You can review the business once you have confirmed the job is done.");
 }
 
 export async function complaintAction(
@@ -130,5 +131,5 @@ export async function answerNewTimeAction(jobId: string, accept: boolean, starts
 export async function cancelBookingAction(jobId: string, reason: string): Promise<Result> {
   const why = reason.trim().slice(0, 300);
   if (why.length < 3) return { error: "Say in a few words why you're cancelling.", fields: { reason: "Say in a few words why you're cancelling." } };
-  return run(() => customerCancelBooking(jobId, why), "This appointment can't be cancelled any more.");
+  return run(() => customerCancelBooking(jobId, why), "This job can't be cancelled any more.");
 }

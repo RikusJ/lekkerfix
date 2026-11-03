@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { CalendarCheck, CircleCheck, CircleX, Clock, Store } from "lucide-react";
-import { jobStatusLabels } from "@/lib/jobs";
-import type { JobStatus } from "@/lib/types";
+import { CalendarCheck, CircleCheck, CircleX, Clock, Handshake, Store } from "lucide-react";
+import { jobStage, stageLabels } from "@/lib/jobs";
+import type { JobStage, JobStatus } from "@/lib/types";
 
 // Labels you can't tap: no border, small corners, 16px with an icon. Status
 // is never shown by colour alone, so give every status badge an icon.
@@ -39,14 +39,27 @@ export function Badge({
   );
 }
 
-// A request's status in words, the same everywhere. An open request that
-// isn't with a business (it turned it down) asks the customer to choose one.
+// A request's stage in words, the same everywhere: Waiting for business,
+// Accepted, Appointment confirmed, Completed or Cancelled. A booked request
+// is "Accepted" until the exact time is agreed (hasAppointment). An open
+// request that isn't with a business (it turned it down or handed it back)
+// asks the customer to choose one.
+const stageLook: Record<JobStage, { tone: BadgeTone; icon: ReactNode }> = {
+  waiting: { tone: "sand", icon: <Clock aria-hidden /> },
+  accepted: { tone: "leaf", icon: <Handshake aria-hidden /> },
+  appointment: { tone: "leaf", icon: <CalendarCheck aria-hidden /> },
+  completed: { tone: "outline", icon: <CircleCheck aria-hidden /> },
+  cancelled: { tone: "oat", icon: <CircleX aria-hidden /> },
+};
+
 export function JobStatusBadge({
   status,
+  hasAppointment = false,
   needsBusiness = false,
   className,
 }: {
   status: JobStatus;
+  hasAppointment?: boolean;
   needsBusiness?: boolean;
   className?: string;
 }) {
@@ -57,15 +70,10 @@ export function JobStatusBadge({
       </Badge>
     );
   }
-  const look = {
-    open: { tone: "sand", icon: <Clock aria-hidden /> },
-    booked: { tone: "leaf", icon: <CalendarCheck aria-hidden /> },
-    done: { tone: "outline", icon: <CircleCheck aria-hidden /> },
-    cancelled: { tone: "oat", icon: <CircleX aria-hidden /> },
-  } as const;
+  const stage = jobStage({ status, appointment: hasAppointment || null });
   return (
-    <Badge tone={look[status].tone} icon={look[status].icon} className={className}>
-      {jobStatusLabels[status]}
+    <Badge tone={stageLook[stage].tone} icon={stageLook[stage].icon} className={className}>
+      {stageLabels[stage]}
     </Badge>
   );
 }

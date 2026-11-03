@@ -1,7 +1,7 @@
 // Wording and options shared by the request form, the customer's request
 // page and the business dashboard. Requests themselves live in Supabase
 // (src/lib/server/jobs.ts).
-import type { BookingType, JobSummary, Service, Urgency, VisitFrequency } from "./types";
+import type { BookingType, Estimate, EstimatePart, JobStage, JobStatus, JobSummary, Service, Urgency, VisitFrequency } from "./types";
 
 export type UrgencyOption = { value: Urgency; label: string; detail: string };
 
@@ -134,17 +134,20 @@ function daysBetween(from: string, to: string) {
   return Math.round((at(to) - at(from)) / 86_400_000);
 }
 
-// A day chosen for a call-out or a quote, as the request's urgency (only
-// visits keep an exact date). The day itself goes in the details, so the
-// business still sees it (preferredDayText).
+// A day chosen for a call-out or a quote, as the request's rough urgency.
+// The day itself is kept too, as the request's preferred date.
 export function urgencyForDay(booking: BookingType, day: string, today: string): Urgency {
   const ahead = daysBetween(today, day);
   if (booking === "quote") return ahead <= 7 ? "week" : ahead <= 31 ? "month" : "flexible";
   return ahead <= 0 ? "today" : ahead <= 7 ? "week" : "flexible";
 }
 
-export function preferredDayText(day: string, timeWindow: string) {
-  return `Best day: ${formatDay(day)}${timeWindow ? `, ${timeWindow.split(" (")[0].toLowerCase()}` : ""}.`;
+// The customer's preferred day and time of day, "Thu 16 Oct, morning", or
+// null when they didn't pick a day.
+export function preferredText(job: Pick<JobSummary, "preferredDate" | "timeWindow" | "urgency">) {
+  if (!job.preferredDate) return null;
+  const part = job.urgency === "emergency" || !job.timeWindow ? "" : `, ${job.timeWindow.split(" (")[0].toLowerCase()}`;
+  return `${formatDay(job.preferredDate)}${part}`;
 }
 
 export function urgencyLabel(urgency: Urgency | null | undefined) {
@@ -152,7 +155,7 @@ export function urgencyLabel(urgency: Urgency | null | undefined) {
 }
 
 // One line saying when the job happens, worded for its booking type.
-export function whenText(job: Pick<JobSummary, "visit" | "urgency" | "timeWindow" | "listing">, booking: BookingType) {
+export function whenText(job: Pick<JobSummary, "visit" | "urgency" | "timeWindow" | "listing" | "preferredDate">, booking: BookingType) {
   if (job.visit) {
     const { frequency, date, hours } = job.visit;
     const day = date ? formatDay(date) : "date to agree";
@@ -164,13 +167,95 @@ export function whenText(job: Pick<JobSummary, "visit" | "urgency" | "timeWindow
   }
   const label = urgencyLabel(job.urgency) ?? "Flexible";
   if (job.urgency === "emergency" || !job.timeWindow) return label;
+  // Requests from before preferred dates were kept only have the urgency.
+  const preferred = preferredText(job);
+  if (preferred) return preferred;
   const part = job.timeWindow.split(" (")[0].toLowerCase();
   return booking === "quote" && !job.listing ? `${label}, site visits in the ${part}` : `${label}, ${part}`;
 }
 
+// --- Stages ------------------------------------------------------------------
+
+// Where a request is, from its status and whether an exact appointment has
+// been agreed. Accepting is not an appointment: an accepted job only has an
+// estimate until the business enters the time agreed with the customer.
+export function jobStage(job: { status: JobStatus; appointment?: unknown; startsAt?: string | null }): JobStage {
+  switch (job.status) {
+    case "open":
+      return "waiting";
+    case "booked":
+      return job.appointment || job.startsAt ? "appointment" : "accepted";
+    case "done":
+      return "completed";
+    default:
+      return "cancelled";
+  }
+}
+
+export const stageLabels: Record<JobStage, string> = {
+  waiting: "Waiting for business",
+  accepted: "Accepted",
+  appointment: "Appointment confirmed",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
+// The admin's filter by status (an accepted job and a confirmed appointment
+// are both "booked").
 export const jobStatusLabels = {
-  open: "Waiting for the business",
-  booked: "Confirmed",
-  done: "Done",
+  open: "Waiting for business",
+  booked: "Accepted or appointment",
+  done: "Completed",
   cancelled: "Cancelled",
 } as const;
+
+// --- Estimates ----------------------------------------------------------------
+
+export const estimatePartOptions: { value: EstimatePart; label: string; hours: string }[] = [
+  { value: "morning", label: "Morning", hours: "08:00 to 12:00" },
+  { value: "afternoon", label: "Afternoon", hours: "12:00 to 17:00" },
+  { value: "evening", label: "Evening", hours: "17:00 to 20:00" },
+  { value: "any", label: "Any time", hours: "" },
+];
+
+export function isEstimatePart(value: unknown): value is EstimatePart {
+  return estimatePartOptions.some((o) => o.value === value);
+}
+
+// The time of day a customer asked for ("Morning (08:00 to 12:00)") as an
+// estimate's part, for filling in the accept form.
+export function estimatePartFor(timeWindow: string): EstimatePart {
+  const word = timeWindow.split(" (")[0].toLowerCase();
+  return isEstimatePart(word) ? word : "any";
+}
+
+// "Thu 16 Oct, morning" or "Tue 14 to Thu 16 Oct, any time".
+export function estimateText(estimate: Pick<Estimate, "start" | "end" | "part">) {
+  const part = estimatePartOptions.find((o) => o.value === estimate.part)?.label.toLowerCase() ?? "any time";
+  if (!estimate.end || estimate.end === estimate.start) return `${formatDay(estimate.start)}, ${part}`;
+  const [weekday, day, month] = formatDay(estimate.start).split(" ");
+  const first = estimate.start.slice(0, 7) === estimate.end.slice(0, 7) ? `${weekday} ${day}` : `${weekday} ${day} ${month}`;
+  return `${first} to ${formatDay(estimate.end)}, ${part}`;
+}
+
+// Why a business hands an accepted job back, before an appointment is
+// agreed. The customer sees the words (with the details for "other").
+export const handBackReasons = [
+  { value: "dates", label: "Unavailable on the requested dates" },
+  { value: "area", label: "Outside my service area" },
+  { value: "work", label: "Unable to complete the work" },
+  { value: "other", label: "Other" },
+] as const;
+
+export type HandBackReason = (typeof handBackReasons)[number]["value"];
+
+// The reason as the customer reads it, or what is missing.
+export function handBackText(reason: unknown, details: unknown): { text: string } | { error: string } {
+  const found = handBackReasons.find((r) => r.value === reason);
+  const more = typeof details === "string" ? details.trim().slice(0, 250) : "";
+  if (!found) return { error: "Choose why you can't do this job." };
+  if (found.value === "other") {
+    return more.length >= 3 ? { text: more } : { error: "Say in a few words why you can't do this job." };
+  }
+  return { text: more ? `${found.label}. ${more}` : found.label };
+}

@@ -14,8 +14,8 @@ import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "exp
 import { ClipboardList, ClipboardPaste, Link2, Plus } from "lucide-react-native";
 import { appointmentText } from "@shared/appointments";
 import { getService } from "@shared/data";
-import { formatDate } from "@shared/jobs";
-import type { CustomerJob, JobStatus, RequestListItem } from "@shared/types";
+import { estimateText, formatDate } from "@shared/jobs";
+import type { CustomerJob, Estimate, JobStatus, RequestListItem } from "@shared/types";
 import { firstName } from "@/components/customer/parts";
 import {
   Badge,
@@ -55,12 +55,24 @@ type Row = {
   createdAt: string;
   status?: JobStatus;
   business?: string | null; // the business it's with
-  startsAt?: string | null;
+  startsAt?: string | null; // the confirmed appointment
+  estimate?: Estimate | null; // the business's estimate while accepted
+  awaitingConfirm?: boolean; // marked completed, not confirmed yet
   missing?: boolean;
 };
 
 function fromAccount(r: RequestListItem): Row {
-  return { id: r.id, title: r.title, service: r.service, createdAt: r.createdAt, status: r.status, business: r.business, startsAt: r.startsAt };
+  return {
+    id: r.id,
+    title: r.title,
+    service: r.service,
+    createdAt: r.createdAt,
+    status: r.status,
+    business: r.business,
+    startsAt: r.startsAt,
+    estimate: r.estimate ?? null,
+    awaitingConfirm: r.status === "done" && !r.completionConfirmedAt,
+  };
 }
 
 function fromPhone(r: MyRequest, live?: Live): Row {
@@ -74,6 +86,8 @@ function fromPhone(r: MyRequest, live?: Live): Row {
     status: job.status,
     business: job.business?.name ?? null,
     startsAt: job.status === "booked" ? (job.appointment?.startsAt ?? null) : null,
+    estimate: job.status === "booked" ? job.estimate : null,
+    awaitingConfirm: job.status === "done" && !job.completionConfirmedAt,
   };
 }
 
@@ -272,7 +286,8 @@ function RequestRow({ row }: { row: Row }) {
   const catalog = useCatalog();
   const service = getService(catalog, row.service);
   const needsBusiness = row.status === "open" && row.business === null;
-  const status = row.status ? jobStatusBadge(row.status, needsBusiness).label : row.missing ? "Not found" : "";
+  const hasAppointment = Boolean(row.startsAt);
+  const status = row.status ? jobStatusBadge(row.status, needsBusiness, hasAppointment).label : row.missing ? "Not found" : "";
   const meta = `Sent ${formatDate(row.createdAt)} · ${service?.name ?? "Home service"}`;
   return (
     <Card onPress={() => router.push(jobHref(row.id))} accessibilityLabel={[row.title, status, meta].filter(Boolean).join(". ")} testID={`request-${row.id}`}>
@@ -283,13 +298,19 @@ function RequestRow({ row }: { row: Row }) {
             {row.title}
           </Text>
           {row.status ? (
-            <JobStatusBadge status={row.status} needsBusiness={needsBusiness} />
+            <JobStatusBadge status={row.status} hasAppointment={hasAppointment} needsBusiness={needsBusiness} />
           ) : row.missing ? (
             <Badge tone="danger">Not found</Badge>
           ) : null}
           {row.missing ? <Text color="inkSoft">We can&apos;t find this request any more.</Text> : null}
           {row.business ? <Text>{row.status === "open" ? `Sent to ${row.business}` : `With ${row.business}`}</Text> : null}
           {row.status === "booked" && row.startsAt ? <Text weight="bold">{appointmentText(row.startsAt)}</Text> : null}
+          {row.status === "booked" && !row.startsAt && row.estimate ? <Text>{`Estimated: ${estimateText(row.estimate)}`}</Text> : null}
+          {row.awaitingConfirm ? (
+            <Text weight="bold" color="brand700">
+              Marked completed. Please confirm or report a problem.
+            </Text>
+          ) : null}
           <Text color="inkSoft">{meta}</Text>
         </View>
       </View>

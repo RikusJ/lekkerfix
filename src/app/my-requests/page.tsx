@@ -6,7 +6,7 @@ import { DashboardHeading, DashboardLoading } from "@/components/dashboard-shell
 import { ButtonLink, CardLink, EmptyState, JobStatusBadge, Notice } from "@/components/ui";
 import { appointmentText } from "@/lib/appointments";
 import { getService } from "@/lib/data";
-import { formatDate } from "@/lib/jobs";
+import { estimateText, formatDate } from "@/lib/jobs";
 import { requireCustomer } from "@/lib/server/auth";
 import { getCatalog } from "@/lib/server/catalog";
 import { customerRequests } from "@/lib/server/jobs";
@@ -116,11 +116,24 @@ function RequestCard({ request, catalog }: { request: RequestListItem; catalog: 
       </span>
       {/* "[Booked] with Mokoena Plumbing" reads as one phrase and wraps like text. */}
       <span className="mt-3 block font-semibold leading-8 [overflow-wrap:anywhere]">
-        <JobStatusBadge status={request.status} needsBusiness={needsBusiness} className="mr-2 align-middle" />
+        <JobStatusBadge
+          status={request.status}
+          hasAppointment={request.startsAt !== null}
+          needsBusiness={needsBusiness}
+          className="mr-2 align-middle"
+        />
         {request.business && request.status !== "cancelled" && <>{request.status === "open" ? "· sent to" : "with"} {request.business}</>}
       </span>
       {request.status === "booked" && request.startsAt && (
         <span className="mt-1 block font-bold">{appointmentText(request.startsAt)}</span>
+      )}
+      {request.status === "booked" && !request.startsAt && request.estimate && (
+        <span className="mt-1 block">
+          Estimated: <span className="font-bold">{estimateText(request.estimate)}</span>
+        </span>
+      )}
+      {request.status === "done" && !request.completionConfirmedAt && (
+        <span className="mt-1 block font-bold text-brand-700">Marked completed. Please confirm or report a problem.</span>
       )}
     </CardLink>
   );

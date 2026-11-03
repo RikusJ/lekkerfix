@@ -178,9 +178,9 @@ export default function ForProsPage() {
         }
         intro="When a customer chooses you, you get their name, number, address and what's wrong."
         points={[
-          "Call or WhatsApp them, then accept with a day and time",
+          "Accept with an estimated day, then agree the exact time by message or phone",
           "Or turn it down with a reason, and they choose someone else",
-          "Your schedule shows every job you're booked for. Mark jobs done when you finish",
+          "Your schedule shows every appointment. Mark jobs completed when you finish",
         ]}
         art={<RequestPhoneMock />}
         flip

@@ -1,4 +1,4 @@
-// The requests in tabs (New, Booked, Closed), like the website's
+// The requests in tabs (New, Accepted, Appointments, Closed), like the website's
 // src/app/business/requests/lead-tabs.tsx: equal segments, each with its
 // count and its name, that fit a 360dp phone without scrolling sideways.
 // With large text they wrap onto more rows.

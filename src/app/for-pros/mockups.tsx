@@ -93,7 +93,7 @@ export function RequestPhoneMock() {
         </span>
       </div>
       <span className="mt-2 flex items-center justify-center gap-1.5 rounded-full bg-brand-600 py-2.5 text-xs font-bold text-white">
-        <Check className="size-3.5" /> Accept · today 14:00
+        <Check className="size-3.5" /> Accept · est. Thu, morning
       </span>
     </PhoneFrame>
   );

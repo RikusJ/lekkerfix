@@ -229,17 +229,40 @@ export type Visit = { frequency: VisitFrequency; date: string; hours: number };
 
 // open: sent to the business the customer chose, waiting for it to accept
 // (or, with no business, for the customer to choose one); booked: accepted
-// with a day and time; done; cancelled.
+// by the business, with an estimate, and an appointment once one is agreed
+// (starts_at); done: the business marked it completed; cancelled.
 export type JobStatus = "open" | "booked" | "done" | "cancelled";
+
+// Where a request is, as people see it (jobStage in ./jobs):
+// - waiting: sent, waiting for the business (status open);
+// - accepted: the business will do it, with an estimated day or days, but no
+//   exact time is agreed yet (booked, no starts_at);
+// - appointment: the exact time is agreed and entered (booked + starts_at);
+// - completed: the business marked it completed (done); the customer then
+//   confirms it, or reports a problem;
+// - cancelled.
+export type JobStage = "waiting" | "accepted" | "appointment" | "completed" | "cancelled";
+
+// The rough time of day of an estimate.
+export type EstimatePart = "morning" | "afternoon" | "evening" | "any";
+
+// The business's estimate for an accepted job: a first day, an optional
+// last day, and a rough time of day. Never an appointment.
+export type Estimate = {
+  start: string; // YYYY-MM-DD
+  end: string | null; // YYYY-MM-DD, for a range of days
+  part: EstimatePart;
+  updatedAt: string | null; // when the business last changed it, null if never
+};
 
 // The two sides of a booking.
 export type Party = "customer" | "business";
 
-// A booked job's confirmed time. startsAt is null only for jobs booked
-// before bookings carried a time. `move` is a new time one side has asked
+// A confirmed appointment: the exact time the customer and the business
+// agreed, entered by the business. `move` is a new time one side has asked
 // for, waiting for the other side to accept or turn it down.
 export type Appointment = {
-  startsAt: string | null;
+  startsAt: string;
   hours: number | null;
   move: { startsAt: string; by: Party; note: string } | null;
 };
@@ -267,8 +290,16 @@ export type JobSummary = {
   visit: Visit | null;
   location: LocationValue; // suburb or area, never the street address
   status: JobStatus;
-  // Booked and done jobs only.
+  // The customer's preferred day (YYYY-MM-DD), when they gave one. With
+  // timeWindow, their preferred time of day. A wish, not an appointment.
+  preferredDate: string | null;
+  // Set when the business accepts; null before, and on requests accepted
+  // before estimates existed.
+  estimate: Estimate | null;
+  // Booked and done jobs whose exact time was agreed only.
   appointment: Appointment | null;
+  // Done jobs: when the customer confirmed the business's "completed".
+  completionConfirmedAt: string | null;
   // Cancelled jobs: who cancelled, and the reason given for a booked one.
   cancelledBy: Party | null;
   cancelReason: string;
@@ -338,7 +369,9 @@ export type RequestListItem = {
   status: JobStatus;
   createdAt: string;
   business: string | null; // the name of the business it's with
-  startsAt: string | null; // the booked appointment's time
+  startsAt: string | null; // the confirmed appointment's time
+  estimate: Estimate | null; // the business's estimate while accepted
+  completionConfirmedAt: string | null;
 };
 
 // How a request's page offers to save it to an account:

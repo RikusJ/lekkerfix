@@ -75,14 +75,18 @@ export function MoveNotice({
   );
 }
 
+// An accepted job without an appointment (accepted) can only be cancelled:
+// the time is agreed by message or phone first.
 export function BookingChanges({
   other,
   moving,
+  accepted = false,
   onMove,
   onCancel,
 }: {
   other: string; // the other side's name
   moving: boolean; // this side already asked for a new time
+  accepted?: boolean;
   onMove: (input: MoveInput) => Promise<void>;
   onCancel: (reason: string) => Promise<void>;
 }) {
@@ -164,8 +168,12 @@ export function BookingChanges({
   if (open === "cancel") {
     return (
       <Card tone="sand" style={{ gap: 16 }} testID="cancel-form">
-        <Heading size="lg">Cancel this appointment?</Heading>
-        <Text>{other} is told straight away. Asking for a new time is often easier for both of you.</Text>
+        <Heading size="lg">{accepted ? "Cancel this job?" : "Cancel this appointment?"}</Heading>
+        <Text>
+          {accepted
+            ? `${other} is told straight away. If the estimated day doesn't suit you, a message or a call to agree another day is often easier.`
+            : `${other} is told straight away. Asking for a new time is often easier for both of you.`}
+        </Text>
         <TextField
           label={`Why? ${other} sees this`}
           value={reason}
@@ -183,7 +191,7 @@ export function BookingChanges({
           Yes, cancel it
         </Button>
         <Button variant="ghost" onPress={close} fullWidth>
-          Keep the appointment
+          {accepted ? "Keep the job" : "Keep the appointment"}
         </Button>
       </Card>
     );
@@ -192,11 +200,13 @@ export function BookingChanges({
   return (
     <View style={{ gap: 8 }}>
       {sent ? <Notice tone="success">We&apos;ve asked {other}. The time changes once they accept it.</Notice> : null}
-      <Button variant="secondary" icon={CalendarClock} onPress={() => setOpen("move")} fullWidth testID="ask-new-time">
-        {moving ? "Ask for a different time" : "Ask for a new time"}
-      </Button>
+      {!accepted ? (
+        <Button variant="secondary" icon={CalendarClock} onPress={() => setOpen("move")} fullWidth testID="ask-new-time">
+          {moving ? "Ask for a different time" : "Ask for a new time"}
+        </Button>
+      ) : null}
       <Button variant="ghost" icon={CircleX} onPress={() => setOpen("cancel")} fullWidth testID="cancel-booking">
-        Cancel appointment
+        {accepted ? "Cancel this job" : "Cancel appointment"}
       </Button>
     </View>
   );

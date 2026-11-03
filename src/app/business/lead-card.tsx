@@ -1,16 +1,36 @@
 import type { ReactNode } from "react";
-import { CalendarCheck, CalendarClock, CircleCheck, CircleX, Clock, Hourglass, MapPin, MessageCircle, Siren, UserRound } from "lucide-react";
+import {
+  CalendarCheck,
+  CalendarClock,
+  CalendarRange,
+  CircleCheck,
+  CircleX,
+  Clock,
+  Handshake,
+  Hourglass,
+  MapPin,
+  MessageCircle,
+  Siren,
+  UserRound,
+} from "lucide-react";
 import { ServiceIcon } from "@/components/service-icon";
 import { Badge, CardLink, type BadgeTone } from "@/components/ui";
 import { appointmentText } from "@/lib/appointments";
-import { formatDateTime, whenText } from "@/lib/jobs";
+import { estimateText, formatDateTime, whenText } from "@/lib/jobs";
 import { listingPrice } from "@/lib/prices";
 import type { Lead, Service } from "@/lib/types";
 
 // How a request stands for this business, as a badge with an icon and words.
 export function leadState(lead: Lead): { label: string; tone: BadgeTone; icon: ReactNode } | null {
-  if (lead.status === "done") return { label: "Done", tone: "outline", icon: <CircleCheck aria-hidden /> };
-  if (lead.status === "booked") return { label: "Booked with you", tone: "leaf", icon: <CalendarCheck aria-hidden /> };
+  if (lead.status === "done") {
+    return lead.completionConfirmedAt
+      ? { label: "Completed", tone: "outline", icon: <CircleCheck aria-hidden /> }
+      : { label: "Completed, waiting for the customer", tone: "outline", icon: <CircleCheck aria-hidden /> };
+  }
+  if (lead.status === "booked" && lead.appointment) {
+    return { label: "Appointment confirmed", tone: "leaf", icon: <CalendarCheck aria-hidden /> };
+  }
+  if (lead.status === "booked") return { label: "Accepted, set a time", tone: "leaf", icon: <Handshake aria-hidden /> };
   if (lead.status === "cancelled") {
     return {
       label: lead.cancelledBy === "business" ? "You cancelled" : "Customer cancelled",
@@ -90,6 +110,14 @@ export function LeadCard({ lead, service }: { lead: Lead; service?: Service }) {
               <span className="sr-only">Appointment: </span>
               {appointmentText(lead.appointment.startsAt, lead.appointment.hours)}
               {lead.appointment.move && " (new time asked)"}
+            </span>
+          </li>
+        ) : lead.status === "booked" && lead.estimate ? (
+          <li className="flex items-start gap-2 font-semibold text-ink">
+            <CalendarRange className="mt-0.5 size-5 shrink-0" aria-hidden />
+            <span className="min-w-0">
+              <span className="sr-only">Your estimate: </span>
+              Estimated {estimateText(lead.estimate)}
             </span>
           </li>
         ) : (

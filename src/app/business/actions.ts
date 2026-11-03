@@ -8,9 +8,19 @@ import { readAcceptInput, readListingFields } from "@/lib/server/business-dashbo
 import { insertBusiness, updateBusiness } from "@/lib/server/businesses";
 import { CATALOG_TAG, getCatalog } from "@/lib/server/catalog";
 import { text, typedValues, type FormState } from "@/lib/server/form";
-import { readCancelReason, readMoveAnswer, readMoveInput } from "@/lib/server/appointment-form";
+import {
+  readAppointmentInput,
+  readCancelReason,
+  readEstimateInput,
+  readHandBack,
+  readMoveAnswer,
+  readMoveInput,
+} from "@/lib/server/appointment-form";
 import {
   acceptLead,
+  handBack,
+  setAppointment,
+  updateEstimate,
   businessAnswerMove,
   businessCancelBooking,
   businessMove,
@@ -151,23 +161,70 @@ export async function deleteListing(form: FormData) {
 // The helpers in src/lib/server/jobs.ts check that the request was sent to
 // this business, and that the business is approved.
 
-// Accepts a request with the day and time the business will come: the
-// appointment is then booked, and the customer is told.
+// Accepts a request with an estimate of when the business can do it. Not an
+// appointment: the two agree the exact time afterwards, and the business
+// enters it (setRequestAppointment). The customer is told.
 export async function acceptRequest(_: FormState, form: FormData): Promise<FormState> {
   const leadId = text(form, "leadId", 40);
   const { business } = await ownBusiness(isUuid(leadId) ? `/business/requests/${leadId}` : "/business/requests");
   if (!business) return { error: NO_BUSINESS };
   if (!isUuid(leadId)) return { error: "We can't find this request." };
 
-  const { input, errors } = readAcceptInput(form);
+  const { estimate, appointment, message, errors } = readAcceptInput(form);
   const values = typedValues(form);
-  if (Object.keys(errors).length) return { error: CHECK_FIELDS, fields: errors, values };
+  if (!estimate || Object.keys(errors).length) return { error: CHECK_FIELDS, fields: errors, values };
 
-  if (!(await acceptLead(business, leadId, input.startsAt, input.hours, input.message))) {
+  if (!(await acceptLead(business, leadId, estimate, message, appointment))) {
     return { error: "This request isn't waiting for you any more. Reload the page to see the latest.", values };
   }
   refresh();
-  return { ok: "Accepted. The customer is told the day and time.", values };
+  return { ok: "Accepted. The customer has your estimate. Now agree the exact time with them.", values };
+}
+
+// Changes the estimate of an accepted job, before an appointment is set.
+export async function changeEstimate(_: FormState, form: FormData): Promise<FormState> {
+  const leadId = text(form, "leadId", 40);
+  const { business } = await ownBusiness(isUuid(leadId) ? `/business/requests/${leadId}` : "/business/requests");
+  if (!business) return { error: NO_BUSINESS };
+  if (!isUuid(leadId)) return { error: "We can't find this request." };
+  const { estimate, message, errors } = readEstimateInput(form);
+  const values = typedValues(form);
+  if (!estimate) return { error: CHECK_FIELDS, fields: errors, values };
+  if (!(await updateEstimate(business, leadId, estimate, message))) {
+    return { error: "The estimate can't change any more. Reload the page to see the latest.", values };
+  }
+  refresh();
+  return { ok: "Estimate saved. The customer has been told.", values };
+}
+
+// Enters the appointment agreed with the customer for an accepted job.
+export async function setRequestAppointment(_: FormState, form: FormData): Promise<FormState> {
+  const leadId = text(form, "leadId", 40);
+  const { business } = await ownBusiness(isUuid(leadId) ? `/business/requests/${leadId}` : "/business/requests");
+  if (!business) return { error: NO_BUSINESS };
+  if (!isUuid(leadId)) return { error: "We can't find this request." };
+  const { startsAt, hours, message, errors } = readAppointmentInput(form);
+  const values = typedValues(form);
+  if (!startsAt || Object.keys(errors).length) return { error: CHECK_FIELDS, fields: errors, values };
+  if (!(await setAppointment(business, leadId, startsAt, hours, message))) {
+    return { error: "This job already has an appointment, or isn't yours any more. Reload the page to see the latest.", values };
+  }
+  refresh();
+  return { ok: "Appointment confirmed. The customer has been told.", values };
+}
+
+// Hands back an accepted job the business can no longer do, with a reason.
+export async function handBackRequest(_: FormState, form: FormData): Promise<FormState> {
+  const leadId = text(form, "leadId", 40);
+  const { business } = await ownBusiness("/business/requests");
+  if (business?.status !== "approved" || !isUuid(leadId)) return { error: "We can't find this request." };
+  const { reason, errors } = readHandBack(form);
+  const values = typedValues(form);
+  if (!reason) return { error: CHECK_FIELDS, fields: errors, values };
+  if (!(await handBack(business, leadId, reason))) {
+    return { error: "Only an accepted job without an appointment can be handed back. Reload the page to see the latest.", values };
+  }
+  redirect("/business/requests?done=handed-back");
 }
 
 // Turns down a request, with a reason the customer sees. They then choose

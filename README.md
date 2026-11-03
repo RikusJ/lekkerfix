@@ -14,22 +14,30 @@ This repository holds the website (Next.js, at the root) and the Android and iOS
 2. **An admin reviews it** at `/admin/businesses`, ticks the checks they've confirmed (ID, background, licence, insurance) and approves it. Only confirmed checks are shown to customers.
 3. **The business adds its services, prices and photos** at `/business/services` and `/business/photos`: a fixed price, a starting price, an hourly rate or no set price, plus a logo, a cover photo and up to 12 photos of its work. Approved businesses appear in search, on the home page and on their profile at `/pros/[slug]`, with their photos and star rating.
 4. **A customer requests a job from a business**: they search for what they need, where and when (the home page), see the businesses that do it there with their photos and prices (`/pros`), open one (`/pros/[slug]`) and press Book on one of its services. The request (`/request`) has three steps: the service (one of the business's listed services, or "Something else" to describe work it doesn't list, with the price agreed directly), the preferred day and time of day (or "As soon as possible" for services that take emergency call-outs), then the details to confirm (the problem, photos, the address and how to reach them). `/request` without a business sends them to `/pros`. Customers don't need an account: their request gets a private link (`/jobs/[id]`). Customers who want one can sign up at `/signup/customer` (with an email or with Google): their requests are then saved to it, so they see them on any device, and their details are filled in next time.
-5. **The business accepts or turns it down** from `/business/requests`. It sees the customer's name, number and address straight away, so it can call or WhatsApp them first, then accept or say why it can't (the customer then chooses another, and this business can't be chosen for that request again). Today, accepting means entering an exact day and start time, and the job then shows as confirmed: see [Booking: built today and intended](#booking-built-today-and-intended). The two can send messages on the request from the start. The customer pays the business directly; online payments aren't built yet.
-6. **Afterwards** the customer marks the job done and leaves a star review, which shows on the business's profile. If the business didn't do what it should, the customer logs a complaint; the LekkerFix team sees it at `/admin/complaints` and answers within 2 working days.
+5. **The business accepts or turns it down** from `/business/requests`. It sees the customer's name, number and address straight away, so it can call or WhatsApp them first, then accept or say why it can't (the customer then chooses another, and this business can't be chosen for that request again). Accepting means the business will do the work: it gives an estimated day or days, not an appointment. The two then agree the exact time by message or phone, and the business enters it as the appointment: see [Booking: how it works](#booking-how-it-works). The two can send messages on the request from the start. The customer pays the business directly; online payments aren't built yet.
+6. **Afterwards** the business marks the job completed, and the customer confirms it (then leaves a star review, which shows on the business's profile) or reports a problem. If the business didn't do what it should, the customer logs a complaint; the LekkerFix team sees it at `/admin/complaints` and answers within 2 working days.
 
-## Booking: built today and intended
+## Booking: how it works
 
-Four things are kept apart: the customer's **preferred** day and time, the job being **accepted**, an **estimated** day or time window, and a **confirmed appointment**.
+Four things are kept apart: the customer's **preferred** day and time, the job being **accepted**, the business's **estimated** day or days, and a **confirmed appointment**. Code: `src/lib/server/jobs.ts` (the changes), `src/lib/jobs.ts` (stages, estimates, hand-back reasons, shared with the app), `src/lib/server/notify.ts` (emails), the request pages (`src/app/jobs/[id]`, `src/app/business/requests`) and their app screens.
 
-**Built today** (`src/app/request/request-wizard.tsx`, `mobile/src/components/customer/request-wizard.tsx`, `src/lib/server/requests.ts`, `src/lib/server/jobs.ts`):
+| Stage | Shown as | In the database |
+| --- | --- | --- |
+| Sent, waiting | Waiting for business | `status = 'open'` |
+| Accepted | Accepted | `status = 'booked'`, `starts_at` empty, `estimate_*` set, `booked_at` = when it was accepted |
+| Appointment | Appointment confirmed | `status = 'booked'`, `starts_at` set |
+| Completed | Completed | `status = 'done'`; `completion_confirmed_at` once the customer confirms |
+| Cancelled | Cancelled | `status = 'cancelled'` |
 
-- **Preferred day and time.** For visit services (cleaning, gardening, pool and so on) the customer picks how often, a first date and how long, and that date is saved. For other services the customer picks a day and a time of day; the day is saved as a rough timing ("Today", "This week"...) plus a line like "Best day: Thu 16 Oct, morning." in the description.
-- **Price.** The chosen listing's name, price, price type (fixed, from, hourly or no set price) and duration are copied onto the request. Nothing is paid or approved in the app. "Something else" has no price; it's agreed directly.
-- **Waiting.** The request is `open` ("Waiting for the business") and goes to the one business chosen. The customer can cancel it, or choose another business while waiting.
-- **Accepting is confirming.** The business accepts with an exact day, start time and (optionally) length, which can differ from the customer's preferred day. The request becomes `booked` and shows as "Confirmed" straight away. Turning down needs a reason.
-- **After that**, either side can ask to move the time (the other side accepts or declines it) or cancel with a reason. Both get emails, a reminder the day before, and calendar files; the business has a schedule (`/business/schedule`). The customer marks the job done, then can review or complain.
+- **Preferred day and time.** Every request keeps the customer's preferred day in `preferred_date` (visit services also keep `visit_date`, how often and how long). Other services also keep a rough urgency ("This week"...) and the time of day. Emergencies have no day. It's a wish, not an appointment.
+- **Price.** The chosen listing's name, price, price type and duration are copied onto the request. Nothing is paid or approved in the app. "Something else" has no price; it's agreed directly.
+- **Waiting.** The request goes to the one business chosen. The customer can cancel it, or choose another business while waiting. The business turns it down with a reason, or accepts it.
+- **Accepting** needs an estimate: a first day (filled in from the customer's preferred day), an optional last day, and morning, afternoon, evening or any time. The customer is emailed the estimate. Until an appointment is set the business can change the estimate (the customer is told each time; `estimate_updated_at` records when) or **hand the job back** with a reason (unavailable on the requested dates, outside its service area, unable to do the work, or other with a few words). Handing back returns the request to the customer to choose another business, like turning it down. The customer can cancel an accepted job with a reason, but can't switch business while it's accepted. Accepted jobs have no calendar files and no reminders.
+- **Appointment.** Customer and business agree the exact time with LekkerFix messages or by phone, then the business enters the day, start time and roughly how long. The customer is told. From then on, either side can ask to move the time (the other side accepts or declines) or cancel with a reason; both get calendar files and a reminder the day before; it shows in the business's schedule (`/business/schedule`).
+- **Completing.** Only the business marks a job completed, and only once it has an appointment. The customer then confirms it's done (and can review it) or reports a problem, which goes to the LekkerFix team as a complaint. An estimate or appointment passing never completes a job.
+- **Older requests** (from before migration 8): booked ones with a time stay confirmed appointments; booked ones without a time show as Accepted, with no estimate, until the business sets the appointment. Jobs already done count as confirmed, so their reviews stay.
 
-**Intended, not built yet:** accepting should mean the business agrees to take the work on, not that a time is fixed. LekkerFix would then show an estimated date or time window, the business could update it after accepting, and the exact appointment would be arranged through LekkerFix messages or by phone. No calendar, availability management or automatic confirmation is planned. This needs product and database changes and hasn't been started.
+The app's older builds keep working: accepting with a day and time (the old way) sets the estimate to that day and the appointment at once.
 
 ## Pages
 
@@ -39,11 +47,11 @@ Four things are kept apart: the customer's **preferred** day and time, the job b
 | Everyone | Find a pro: any service, near any suburb or address | `/pros` |
 | Everyone | Business profile: photos, services and prices, reviews, checks, areas covered | `/pros/[slug]` |
 | Customers | Search what, where and when, compare businesses, then request a job: service (or "Something else"), preferred day and time, confirm | `/`, `/pros`, `/pros/[slug]`, `/request` |
-| Customers | Your request: call, WhatsApp or message the business, choose another, mark it done, review, complain, save to my account | `/jobs/[id]` |
+| Customers | Your request: call, WhatsApp or message the business, choose another, see the estimate and appointment, confirm it's done, review, report a problem, save to my account | `/jobs/[id]` |
 | Customers | Optional account: sign up, my requests, my details | `/signup/customer`, `/my-requests`, `/account` |
 | Everyone | Sign up as a customer or a business (email or Google), log in, reset password | `/signup`, `/login`, `/forgot-password`, `/welcome` |
 | Businesses | Sign up | `/signup/business` |
-| Businesses | Requests (accept, turn down, messages), schedule, services and prices, photos, business profile | `/business` |
+| Businesses | Requests (accept with an estimate, turn down, set the appointment, hand back, mark completed, messages), schedule, services and prices, photos, business profile | `/business` |
 | Customers and businesses | Delete their account (also in the app) | `/account/delete` |
 | Everyone | Privacy policy (also linked in the app and for Google Play) | `/privacy` |
 | Admin | Approve and check businesses, edit service categories, see requests and accounts, answer complaints, hide reviews | `/admin` |
@@ -55,7 +63,7 @@ You need Node.js 20 or newer and a free Supabase account.
 ### 1. Create the Supabase project
 
 1. Go to [supabase.com/dashboard](https://supabase.com/dashboard) and create a new project. Pick the region closest to your customers and save the database password somewhere safe.
-2. In the project, open **SQL Editor**, click **New query**, and run the seven files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
+2. In the project, open **SQL Editor**, click **New query**, and run the eight files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
 
    ```powershell
    Get-Content supabase\migrations\20261012150000_initial_schema.sql -Raw | Set-Clipboard
@@ -97,7 +105,13 @@ You need Node.js 20 or newer and a free Supabase account.
    Get-Content supabase\migrations\20261103090000_business_address.sql -Raw | Set-Clipboard
    ```
 
-   All seven are safe to run again later. If you set up the project before a file existed, run just the newer ones, in order, **before** you deploy the code that needs them: the site reads the columns they add, so logging in and the app's signed-in screens fail until they have run.
+   Then the eighth, which separates an accepted job (with an estimate) from a confirmed appointment, keeps every request's preferred day, and lets the customer confirm a completed job:
+
+   ```powershell
+   Get-Content supabase\migrations\20261104090000_job_estimates.sql -Raw | Set-Clipboard
+   ```
+
+   All eight are safe to run again later. If you set up the project before a file existed, run just the newer ones, in order, **before** you deploy the code that needs them: the site reads the columns they add, so logging in and the app's signed-in screens fail until they have run.
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `http://localhost:3000` (your real domain once the site is live) and add these under **Redirect URLs**: `http://localhost:3000/**` (and `https://www.lekkerfix.com/**` once live), plus `lekkerfix://auth-callback` and `exp://**` for the app (see "Sign in with Google" below).
 4. While you're testing, you can turn off **Confirm email** under **Authentication > Sign In / Providers > Email**, so a new account can log in straight away. Turn it back on before you launch, and set up your own email sender under **Authentication > Emails > SMTP Settings**, with `LekkerFix` as the **Sender name**: Supabase's built-in sender only sends a few emails an hour (and every customer and business sign-up sends one), and the sender name is what people see on their sign-up and password reset emails.
 
