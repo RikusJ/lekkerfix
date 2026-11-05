@@ -7,7 +7,7 @@ import { Button } from "./button";
 import { Text } from "./text";
 
 // Nothing to show yet, with what to do about it: a white panel with a
-// pale green tile, a title, a line or two and usually a Button.
+// pale blue tile, a title, a line or two and usually a Button.
 export function EmptyState({
   icon: Icon = Inbox,
   title,

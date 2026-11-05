@@ -8,7 +8,7 @@ import { Text } from "./text";
 // form's button, "Request accepted", "Waiting for approval"); warning is
 // amber. leaf, peach, sand and alarm are the design's names for the
 // reassurance notes: leaf "You don't need an account to ask for help.",
-// peach (blue since Workbench) "Requests you made on this phone will be
+// peach (blue) "Requests you made on this phone will be
 // saved to your account.", sand "Requests you send are saved on this
 // phone.", alarm for emergencies.
 export type NoticeTone = "info" | "success" | "warning" | "error" | "leaf" | "peach" | "sand" | "alarm";

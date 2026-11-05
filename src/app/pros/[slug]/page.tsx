@@ -126,7 +126,7 @@ async function Pro({ params }: Pick<PageProps<"/pros/[slug]">, "params">) {
       <header className="mt-2 flex items-start gap-4">
         <Avatar name={business.name} color={business.color} logo={business.logo} size="size-16 text-xl max-sm:hidden" />
         <div className="min-w-0 space-y-2">
-          <h1 className="heading-1 [overflow-wrap:anywhere]">{business.name}</h1>
+          <h1 className="heading-1 text-heading [overflow-wrap:anywhere]">{business.name}</h1>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-soft">
             {business.rating ? (
               <span className="inline-flex items-center gap-1.5">
@@ -173,7 +173,7 @@ async function Pro({ params }: Pick<PageProps<"/pros/[slug]">, "params">) {
             )}
           </section>
 
-          <nav aria-label="On this page" className="z-10 border-b border-line bg-white lg:sticky lg:top-20">
+          <nav aria-label="On this page" className="z-10 border-b border-line bg-canvas lg:sticky lg:top-20">
             <ul className="flex gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {[
                 ["#pro-services", "Services"],
@@ -185,7 +185,7 @@ async function Pro({ params }: Pick<PageProps<"/pros/[slug]">, "params">) {
                   <a
                     href={href}
                     className={`inline-flex min-h-13 items-center text-lg ${
-                      i === 0 ? "font-bold text-ink shadow-[inset_0_-3px_0_var(--color-ink)]" : "text-ink-soft hover:text-ink"
+                      i === 0 ? "font-bold text-heading shadow-[inset_0_-3px_0_var(--color-brand-600)]" : "text-ink-soft hover:text-heading"
                     }`}
                   >
                     {label}
@@ -208,11 +208,11 @@ async function Pro({ params }: Pick<PageProps<"/pros/[slug]">, "params">) {
                 <div key={s.slug} className="mt-5">
                   {offered.length > 1 && (
                     <h3 className="mb-2 flex items-center gap-2 text-lg font-bold">
-                      <ServiceIcon icon={s.icon} className="size-5 text-brand-600" aria-hidden />
+                      <ServiceIcon icon={s.icon} className="size-5 text-brand-700" aria-hidden />
                       {s.name}
                     </h3>
                   )}
-                  <ul className="border-t-2 border-ink">
+                  <ul className="rounded-card border border-line bg-white px-4 shadow-card sm:px-5 [&>li:last-child]:border-b-0">
                     {own.map((l) => (
                       <PriceRow
                         key={l.id}
@@ -329,14 +329,14 @@ async function Pro({ params }: Pick<PageProps<"/pros/[slug]">, "params">) {
           </section>
 
           {/* Keeps the main action in reach while scrolling on a phone. */}
-          <div className="focus-on-dark sticky bottom-0 z-20 -mx-4 flex items-center justify-between gap-3 bg-cocoa px-4 py-3 text-on-dark sm:-mx-6 sm:px-6 lg:hidden">
+          <div className="focus-on-dark sticky bottom-0 z-20 -mx-4 flex items-center justify-between gap-3 bg-navy px-4 py-3 text-on-dark sm:-mx-6 sm:px-6 lg:hidden">
             <div className="min-w-0">
               <p className="price font-bold leading-tight">{fromText(business)}</p>
               <p className="text-badge text-on-dark-soft">
                 {listings.length} {listings.length === 1 ? "service" : "services"} listed
               </p>
             </div>
-            <BookLink booking={{ service: service.slug, pro: business.slug }} className="shrink-0" data-testid="profile-cta-bar">
+            <BookLink booking={{ service: service.slug, pro: business.slug }} variant="sun" className="shrink-0" data-testid="profile-cta-bar">
               Request
             </BookLink>
           </div>
@@ -362,12 +362,12 @@ function Gallery({ business }: { business: Business }) {
   return (
     <section aria-label={`Photos from ${business.name}`} className="mt-6">
       {/* eslint-disable @next/next/no-img-element -- photos come from /photos/<id>, already sized */}
-      <div className={`grid gap-1 overflow-hidden rounded-card sm:h-[22rem] lg:h-[26rem] ${side.length ? "sm:grid-cols-[3fr_2fr]" : ""}`}>
+      <div className={`grid gap-1.5 overflow-hidden rounded-panel sm:h-[22rem] lg:h-[28rem] ${side.length ? "sm:grid-cols-[3fr_2fr]" : ""}`}>
         <a href={first} target="_blank" rel="noreferrer" className="block min-h-0">
           <img src={first} alt={`Photo 1 from ${business.name}`} className="aspect-[16/9] w-full object-cover sm:aspect-auto sm:h-full" />
         </a>
         {side.length > 0 && (
-          <ul className={`grid min-h-0 gap-1 max-sm:grid-cols-2 ${side.length > 1 ? "sm:grid-rows-2" : ""}`}>
+          <ul className={`grid min-h-0 gap-1.5 max-sm:grid-cols-2 ${side.length > 1 ? "sm:grid-rows-2" : ""}`}>
             {side.map((src, i) => (
               <li key={src} className="min-h-0">
                 <a href={src} target="_blank" rel="noreferrer" className="block h-full">
@@ -412,7 +412,7 @@ function Reviews({ business, reviews }: { business: Business; reviews: Review[] 
       {reviews.length ? (
         <ul className="mt-4 space-y-3">
           {reviews.map((r, i) => (
-            <li key={i} className="rounded-card border border-line bg-white p-4 sm:p-5">
+            <li key={i} className="rounded-card border border-line bg-white p-4 shadow-card sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Stars value={r.rating} />
                 <span className="text-body-sm text-ink-soft">
@@ -439,8 +439,8 @@ function fromText(business: Business) {
   return from.type === "hourly" ? `${formatMoney(from.amount)} an hour` : `From ${formatMoney(from.amount)}`;
 }
 
-// A line of the price list: the name, a dotted leader and the price, the
-// details under it and the Request button beside them.
+// A line of the price list: the name and the price on one line, the
+// details under them and the Request button at the end.
 function PriceRow({
   name,
   price,
@@ -455,17 +455,19 @@ function PriceRow({
   action: ReactNode;
 }) {
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 border-b border-line py-4" data-testid="profile-service">
-      <p className="flex min-w-0 items-baseline gap-2 text-lg font-bold leading-snug">
-        <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
-        <span className="min-w-5 flex-1 translate-y-[-0.3em] border-b-2 border-dotted border-control" aria-hidden />
-      </p>
-      <p className="price text-right text-lg font-extrabold leading-snug">{price}</p>
-      <div className="max-w-[34em] text-body-sm text-ink-soft">
+    // Phones: the name and details over the price and the button. Wider:
+    // the price and button in a column on the right.
+    <li
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 border-b border-line py-4 [grid-template-areas:'name_name'_'detail_detail'_'price_action'] sm:[grid-template-areas:'name_price'_'detail_action']"
+      data-testid="profile-service"
+    >
+      <p className="min-w-0 text-lg font-bold leading-snug text-heading [grid-area:name] [overflow-wrap:anywhere]">{name}</p>
+      <p className="price text-lg font-extrabold leading-snug text-heading [grid-area:price] max-sm:self-center sm:text-right">{price}</p>
+      <div className="max-w-[34em] text-body-sm text-ink-soft [grid-area:detail]">
         {detail && <p>{detail}</p>}
         {time && <p>Time: {time}</p>}
       </div>
-      <div className="self-end justify-self-end">{action}</div>
+      <div className="self-end justify-self-end [grid-area:action]">{action}</div>
     </li>
   );
 }
@@ -473,14 +475,14 @@ function PriceRow({
 function BookingCard({ business, service, firstName }: { business: Business; service: Service; firstName: string }) {
   const from = business.priceFrom;
   return (
-    <section aria-labelledby="request-card-title" className="rounded-card border border-line border-t-[6px] border-t-brand-600 bg-white p-6">
+    <section aria-labelledby="request-card-title" className="rounded-panel border border-line border-t-4 border-t-brand-600 bg-white p-6 shadow-panel">
       <h2 id="request-card-title" className="heading-3 [overflow-wrap:anywhere]">
         Send {firstName} a request
       </h2>
       <RatingLine rating={business.rating} className="mt-1" />
       <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-line pt-4">
         <span className="text-ink-soft">{from ? "Prices from" : "Price"}</span>
-        <span className="price text-right text-2xl font-extrabold leading-tight">
+        <span className="price text-right text-2xl font-extrabold leading-tight text-heading">
           {from ? formatMoney(from.amount) : "Agreed with you"}
           {from?.type === "hourly" && <span className="block text-base font-medium text-ink-soft">an hour</span>}
         </span>

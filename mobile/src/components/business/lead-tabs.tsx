@@ -23,7 +23,7 @@ export function LeadTabs({ tabs, active, onChange }: { tabs: LeadTab[]; active: 
 }
 
 // One tab: the count big, the name under it. The picked one has the kit's
-// selected look (pale green, a 2dp green edge) and a bar under its name, so it
+// selected look (pale blue, a 2dp blue edge) and a bar under its name, so it
 // doesn't rely on colour.
 function Segment({ tab, selected, onPress }: { tab: LeadTab; selected: boolean; onPress: () => void }) {
   const { focused, focusProps } = useFocusRing();

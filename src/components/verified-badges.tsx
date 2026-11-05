@@ -16,7 +16,7 @@ export function businessChecks({ checks, licence, insuredFor }: Checked, compact
   return items;
 }
 
-// The checks as badges, each with the brass seal.
+// The checks as badges, each with the blue seal.
 export function VerifiedBadges({ business, compact = false }: { business: Checked; compact?: boolean }) {
   const items = businessChecks(business, compact);
   if (!items.length) return null;
@@ -34,7 +34,7 @@ export function VerifiedBadges({ business, compact = false }: { business: Checke
   );
 }
 
-// The checks as a list of lines with the brass seal, like a ledger: on a
+// The checks as a list of lines with the blue seal, like a ledger: on a
 // business's page and in the home page's example.
 export function CheckLedger({ business, className = "" }: { business: Checked; className?: string }) {
   const items = businessChecks(business);
@@ -43,7 +43,7 @@ export function CheckLedger({ business, className = "" }: { business: Checked; c
     <ul className={`divide-y divide-line rounded-card border border-line bg-white ${className}`}>
       {items.map(({ icon: Icon, label }) => (
         <li key={label} className="flex items-center gap-3 px-4 py-3">
-          <Icon className="size-6 shrink-0 text-brass" strokeWidth={2.25} aria-hidden />
+          <Icon className="size-6 shrink-0 text-seal" strokeWidth={2.25} aria-hidden />
           <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{label}</span>
         </li>
       ))}

@@ -16,7 +16,7 @@ import { colors, fontFiles, fonts, type as typeScale } from "@/lib/theme";
 
 const problems = envProblems();
 
-// Keep the splash screen up until Archivo has loaded, so no screen flashes
+// Keep the splash screen up until Plus Jakarta Sans has loaded, so no screen flashes
 // in the system font first.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -25,7 +25,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 export const unstable_settings = { anchor: "(tabs)" };
 
 // The navigators' colours: white screens, white bars, cool hairlines, and
-// fynbos green wherever they draw the brand colour.
+// action blue wherever they draw the brand colour.
 const navigationTheme: Theme = {
   ...DefaultTheme,
   colors: {
@@ -38,7 +38,7 @@ const navigationTheme: Theme = {
   },
 };
 
-// Shared look for every screen's header (Workbench): a slate bar with a
+// Shared look for every screen's header (Premium Marketplace): a navy bar with a
 // white bold 20sp title and "Back" in words, like the website's header. A screen sets its own title with
 // <Stack.Screen options={{ title }} />.
 const headerOptions = {

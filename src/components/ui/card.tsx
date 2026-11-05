@@ -2,10 +2,10 @@ import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
-// Static cards have a 1px hairline edge and a soft shadow, and never a
-// chevron. Anything you can tap has a 2px control edge plus a chevron or a
-// text cue ("See prices ›"). Tinted cards (sand, peach, leaf) have no edge.
-// Corners: 8px, 12px for a panel.
+// White cards on the pale page: a 1px hairline edge and a soft navy shadow.
+// Static cards never have a chevron. Anything you can tap also has a chevron
+// or a text cue ("See prices ›"), and its edge turns blue on hover. Tinted
+// cards (sand, peach, leaf) have no edge. Corners: 14px, 16px for a panel.
 
 type Tone = "white" | "sand" | "peach" | "leaf";
 type Padding = "none" | "sm" | "md" | "lg";
@@ -39,7 +39,7 @@ export function cardClass({
 // stretches over it: put tappableCardClass on the card and cardLinkClass
 // (plus data-card-link) on the link. The focus ring goes round the card.
 export const tappableCardClass =
-  "relative rounded-card border-2 border-control bg-white transition hover:border-ink hover:shadow-panel has-[[data-card-link]:focus-visible]:outline-3 has-[[data-card-link]:focus-visible]:outline-offset-3 has-[[data-card-link]:focus-visible]:outline-ink";
+  "relative rounded-card border border-line bg-white shadow-card transition hover:border-brand-600 hover:shadow-panel has-[[data-card-link]:focus-visible]:outline-3 has-[[data-card-link]:focus-visible]:outline-offset-3 has-[[data-card-link]:focus-visible]:outline-ink";
 export const cardLinkClass = "after:absolute after:inset-0 after:rounded-card focus-visible:outline-none";
 
 export function Card({
@@ -81,7 +81,7 @@ export function CardLink({
   className?: string;
   children: ReactNode;
 } & Omit<ComponentProps<typeof Link>, "href" | "className" | "children">) {
-  const frame = `group flex rounded-card border-2 border-control bg-white text-ink transition hover:border-ink hover:shadow-panel ${paddings[padding]}`;
+  const frame = `group flex rounded-card border border-line bg-white text-ink shadow-card transition hover:border-brand-600 hover:shadow-panel ${paddings[padding]}`;
   if (cue) {
     return (
       <Link href={href} className={`${frame} flex-col gap-1.5 ${className}`} {...props}>
@@ -96,7 +96,7 @@ export function CardLink({
   return (
     <Link href={href} className={`${frame} items-center gap-4 ${className}`} {...props}>
       <div className="min-w-0 flex-1">{children}</div>
-      <ChevronRight className="size-6 shrink-0 text-ink" strokeWidth={2.5} aria-hidden />
+      <ChevronRight className="size-6 shrink-0 text-brand-700" strokeWidth={2.5} aria-hidden />
     </Link>
   );
 }

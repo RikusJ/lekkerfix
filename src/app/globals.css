@@ -1,79 +1,95 @@
 @import "tailwindcss";
 
-/* Archivo comes from next/font in layout.tsx (variable: weight and width). */
+/* Plus Jakarta Sans comes from next/font in layout.tsx (variable weight). */
 @theme inline {
-  --font-sans: var(--font-archivo), "Segoe UI", Roboto, Arial, sans-serif;
+  --font-sans: var(--font-jakarta), "Segoe UI", Roboto, Arial, sans-serif;
 }
 
-/* The LekkerFix colours: "Workbench" (approved 2026-11-03). Slate and white,
-   fynbos green for actions, brass for the seals on checks. The old token
-   names keep working with the new values, so every page picks them up.
+/* The LekkerFix colours: "Premium Marketplace" (Concept A, approved by the
+   owner on 2026-11-05). Deep navy for trust and structure, one blue for
+   every action, yellow only on navy and for stars. The old token names keep
+   working with the new values, so every page picks them up.
    Ratios are WCAG contrast against white unless another surface is named. */
 @theme {
-  /* Fynbos green, the action colour. 500 is for the logo and icons only. */
-  --color-brand-50: #eef6f1; /* green wash: hover, the customer choice row */
-  --color-brand-100: #e2f0e9; /* icon discs, selected chip fill (brand-700 on it 7.5:1) */
-  --color-brand-200: #bfdccd; /* text selection, soft rings */
-  --color-brand-500: #2f8a68; /* logo mark, decorative icons (4.2:1, never text) */
-  --color-brand-600: #1d6b50; /* primary button fill (white on it 6.4:1) */
-  --color-brand-700: #155440; /* green text and links (8.9:1), primary hover */
-  --color-brand-800: #0f4232; /* primary pressed (white on it 11.4:1) */
-  --color-peach: #e2f0e9; /* old name for brand-100 */
-  --color-peach-soft: #eef6f1; /* old name for brand-50 */
-  --color-apricot: #d9b25a; /* light brass: icons on slate (7.3:1) */
+  /* Action blue. 500 is for decoration only. */
+  --color-brand-50: #eff6ff; /* blue wash: hover, selected rows, the customer choice row */
+  --color-brand-100: #dbeafe; /* light blue: icon discs, selected chip fill (brand-800 on it 7.2:1) */
+  --color-brand-200: #bfdbfe; /* text selection, soft rings */
+  --color-brand-500: #3b82f6; /* decorative icons only (3.7:1, never text) */
+  --color-brand-600: #2563eb; /* primary button fill (white on it 5.2:1) */
+  --color-brand-700: #1d4ed8; /* blue text and links (6.7:1), primary hover */
+  --color-brand-800: #1e40af; /* primary pressed (white on it 8.7:1) */
+  --color-peach: #dbeafe; /* old name for brand-100 */
+  --color-peach-soft: #eff6ff; /* old name for brand-50 */
 
-  /* Brass: the seal on every check LekkerFix has made, and star ratings.
-     Icons only (4.4:1); text next to it stays ink. */
-  --color-brass: #9c701a;
-  --color-brass-light: #d9b25a;
+  /* Yellow: the one warm colour. On navy only (10.6:1 there): the mark's
+     wrench, the hero's trust icons, the yellow button. Never text on white. */
+  --color-sun: #facc15;
+  --color-sun-hover: #fde047;
+  --color-apricot: #facc15; /* old name: icons on navy */
+
+  /* Checks the LekkerFix team made: a blue seal on a pale blue badge.
+     "brass" is the old name for the seal colour. */
+  --color-seal: #1d4ed8; /* icons (6.7:1) */
+  --color-seal-tint: #eff6ff;
+  --color-seal-ink: #1e3a8a; /* text on seal-tint (9.5:1) */
+  --color-brass: #1d4ed8;
+  --color-brass-light: #facc15;
+
+  /* Stars: a yellow star with a dark gold edge, so the shape reads on white
+     (edge 4.9:1). The number next to it carries the rating. */
+  --color-star: #facc15;
+  --color-star-edge: #a16207;
 
   /* Surfaces */
-  --color-canvas: #ffffff; /* the page */
-  --color-sand: #f3f5f2; /* chalk: soft bands, panels, photo placeholders, the footer */
-  --color-chalk: #f3f5f2;
-  --color-oat: #e7eae6; /* the "Cancelled" badge (ink-soft on it 6.0:1) */
-  --color-cocoa: #1f2a30; /* slate: dark header bands, the business icon disc */
-  --color-slate: #1f2a30;
+  --color-canvas: #f8fafc; /* the page; cards and panels on it are white */
+  --color-sand: #eef2f7; /* soft bands, panels, photo placeholders */
+  --color-chalk: #eef2f7;
+  --color-oat: #e2e8f0; /* the "Cancelled" badge (ink-soft on it 6.2:1) */
+  --color-navy: #0b1f44; /* hero, dark bands, the footer, the mark */
+  --color-navy-soft: #13306a; /* raised things on navy: the hover of a dark row */
+  --color-cocoa: #0b1f44; /* old name for navy */
+  --color-slate: #0b1f44;
 
   /* Text */
-  --color-ink: #1f2a30; /* body text, headings, focus ring (14.7:1) */
-  --color-ink-soft: #4d595f; /* secondary text, hints (7.2:1, 6.6:1 on chalk) */
-  --color-muted: #5f6b70; /* placeholders only (5.5:1) */
-  --color-on-dark: #ffffff; /* text on slate and brand-700 */
-  --color-on-dark-soft: #c9d2d6; /* secondary text on slate (9.6:1) */
+  --color-ink: #0f172a; /* body text (17.9:1, 17.1:1 on the page) */
+  --color-heading: #0b1f44; /* headings, prices and names (16.2:1) */
+  --color-ink-soft: #475569; /* secondary text, hints (7.6:1, 6.7:1 on sand) */
+  --color-muted: #64748b; /* placeholders only (4.8:1, 4.6:1 on the page) */
+  --color-on-dark: #ffffff; /* text on navy and brand-600 */
+  --color-on-dark-soft: #cbd5e1; /* secondary text on navy (10.9:1) */
 
   /* Lines */
-  --color-line: #d5dad6; /* card edges and dividers, decoration only */
-  --color-hairline: #d5dad6;
-  --color-control: #6f7b76; /* edges of inputs, chips, secondary buttons, tappable cards (4.4:1) */
-  --color-line-strong: #6f7b76;
+  --color-line: #e2e8f0; /* card edges and dividers, decoration only */
+  --color-hairline: #e2e8f0;
+  --color-control: #64748b; /* edges of inputs and things you tap (4.8:1) */
+  --color-line-strong: #64748b;
 
   /* Status. leaf/alarm are the spec's names; success/danger match the app. */
-  --color-leaf: #166534;
-  --color-leaf-tint: #e9f4ec;
+  --color-leaf: #15803d;
+  --color-leaf-tint: #dcfce7;
   --color-leaf-ink: #14532d;
-  --color-success: #166534;
-  --color-success-tint: #e9f4ec;
+  --color-success: #15803d;
+  --color-success-tint: #dcfce7;
   --color-success-ink: #14532d;
-  --color-alarm: #b3261e; /* emergency and errors (6.5:1) */
-  --color-alarm-tint: #fbe9e7;
-  --color-alarm-ink: #7a1a14; /* text on alarm-tint (9.0:1) */
-  --color-danger: #b3261e;
-  --color-danger-tint: #fbe9e7;
-  --color-danger-ink: #7a1a14;
-  --color-alarm-on-dark: #f4a9a3; /* emergency on slate (7.7:1) */
-  /* Waiting on someone: amber words on a pale amber ("Waiting for business",
-     "Waiting for your answer"). 6.7:1. */
-  --color-wait: #6e4e00;
-  --color-wait-tint: #fbf0d2;
-  /* Information and "Accepted": harbour blue on a pale blue. 7.3:1 on the
-     tint, 8.5:1 on white. */
-  --color-info: #1f4f7a;
-  --color-info-tint: #e5eef6;
+  --color-alarm: #b91c1c; /* emergency and errors (6.5:1) */
+  --color-alarm-tint: #fef2f2;
+  --color-alarm-ink: #7f1d1d; /* text on alarm-tint (9.2:1) */
+  --color-danger: #b91c1c;
+  --color-danger-tint: #fef2f2;
+  --color-danger-ink: #7f1d1d;
+  --color-alarm-on-dark: #fca5a5; /* emergency on navy (8.6:1) */
+  /* Waiting on someone: amber words on a pale yellow ("Waiting for business",
+     "Waiting for your answer"). 8.1:1. */
+  --color-wait: #713f12;
+  --color-wait-tint: #fef9c3;
+  /* Information and "Accepted": deep blue on light blue. 8.5:1 on the tint. */
+  --color-info: #1e3a8a;
+  --color-info-tint: #dbeafe;
 
   /* Type: running text 18px, dashboards and hints 17px, nothing under 16px. */
   --text-body: 1.125rem;
-  --text-body--line-height: 1.8125rem;
+  --text-body--line-height: 1.75rem;
   --text-body-sm: 1.0625rem;
   --text-body-sm--line-height: 1.5625rem;
   --text-label: 1.0625rem;
@@ -81,18 +97,20 @@
   --text-badge: 1rem;
   --text-badge--line-height: 1.375rem;
 
-  /* Shape: precise, small corners. Buttons, inputs and chips use input;
-     only avatars of people and the round marks of radio choices are round. */
-  --radius-badge: 4px;
-  --radius-input: 6px;
-  --radius-card: 8px;
-  --radius-panel: 12px;
+  /* Shape: soft but not round. Buttons, inputs and chips use input; cards
+     card; the hero photo and big panels panel. Only people's avatars,
+     radio marks and filter chips are fully round. */
+  --radius-badge: 6px;
+  --radius-input: 10px;
+  --radius-card: 14px;
+  --radius-panel: 16px;
 
-  /* Cool slate shadows, used sparingly: Workbench is mostly flat. */
-  --shadow-card: 0 1px 2px rgb(31 42 48 / 0.06), 0 2px 6px rgb(31 42 48 / 0.05);
-  --shadow-panel: 0 2px 4px rgb(31 42 48 / 0.06), 0 12px 28px rgb(31 42 48 / 0.1);
-  --shadow-hero: 0 4px 8px rgb(31 42 48 / 0.08), 0 24px 56px rgb(31 42 48 / 0.18);
-  --shadow-primary: 0 1px 0 rgb(0 0 0 / 0.08);
+  /* Navy-tinted shadows, used sparingly: on raised cards, menus and the
+     hero's floating card. */
+  --shadow-card: 0 1px 2px rgb(11 31 68 / 0.05), 0 4px 12px rgb(11 31 68 / 0.05);
+  --shadow-panel: 0 2px 4px rgb(11 31 68 / 0.06), 0 18px 36px -12px rgb(11 31 68 / 0.22);
+  --shadow-hero: 0 24px 48px -20px rgb(11 31 68 / 0.55);
+  --shadow-primary: 0 1px 0 rgb(0 0 0 / 0.06);
 }
 
 @layer base {
@@ -259,53 +277,51 @@
   }
 }
 
-/* Headings: Archivo at its semi-expanded width (112.5%), weight 750 (700
-   for heading-3 and tiles), smaller on phones. Tracking tightens only at
-   40px and up. */
+/* Headings: Plus Jakarta Sans at 800 (700 for heading-3), tightly tracked
+   at large sizes, smaller on phones. */
 @utility heading-display {
-  font-size: 2.375rem;
-  line-height: 2.625rem;
-  font-weight: 750;
-  font-stretch: 112.5%;
+  font-size: 2.5rem;
+  line-height: 2.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   text-wrap: balance;
   @media (width >= 48rem) {
-    font-size: 3.625rem;
-    line-height: 3.875rem;
-    letter-spacing: -0.01em;
+    font-size: 3.75rem;
+    line-height: 3.9375rem;
+    letter-spacing: -0.022em;
   }
 }
 @utility heading-1 {
   font-size: 2.125rem;
-  line-height: 2.375rem;
-  font-weight: 750;
-  font-stretch: 112.5%;
+  line-height: 2.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   text-wrap: balance;
   @media (width >= 48rem) {
     font-size: 3rem;
-    line-height: 3.3125rem;
-    letter-spacing: -0.01em;
+    line-height: 3.375rem;
+    letter-spacing: -0.02em;
   }
 }
 @utility heading-2 {
-  font-size: 1.9375rem;
+  font-size: 1.875rem;
   line-height: 2.25rem;
-  font-weight: 750;
-  font-stretch: 112.5%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   text-wrap: balance;
   @media (width >= 48rem) {
-    font-size: 2.625rem;
-    line-height: 2.9375rem;
-    letter-spacing: -0.01em;
+    font-size: 2.25rem;
+    line-height: 2.625rem;
   }
 }
 @utility heading-panel {
   font-size: 1.625rem;
-  line-height: 1.9375rem;
-  font-weight: 750;
-  font-stretch: 112.5%;
+  line-height: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
   text-wrap: balance;
   @media (width >= 48rem) {
-    font-size: 2rem;
+    font-size: 1.875rem;
     line-height: 2.3125rem;
   }
 }
@@ -313,7 +329,7 @@
   font-size: 1.25rem;
   line-height: 1.625rem;
   font-weight: 700;
-  font-stretch: 112.5%;
+  letter-spacing: -0.01em;
   text-wrap: balance;
   @media (width >= 48rem) {
     font-size: 1.375rem;
@@ -347,7 +363,7 @@
   white-space: nowrap;
 }
 
-/* On slate (cocoa) and brand-700 surfaces the focus ring turns white.
+/* On navy (cocoa) and brand-600/700 surfaces the focus ring turns white.
    focus-on-light turns it back to ink for a white box inside a dark
    surface, such as the header's search or the menu under it. */
 @utility focus-on-dark {

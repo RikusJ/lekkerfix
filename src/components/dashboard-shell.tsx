@@ -36,11 +36,11 @@ export function DashboardShell({
       className={`min-h-[70vh] ${dashboard ? "text-body-sm" : ""}`}
     >
       {dashboard && (
-        <header className="sticky top-0 z-30 bg-cocoa text-on-dark focus-on-dark">
+        <header className="sticky top-0 z-30 bg-navy text-on-dark focus-on-dark">
           <a href="#content" className="skip-link">
             Skip to content
           </a>
-          <div className="mx-auto flex min-h-16 w-full max-w-[1200px] items-center gap-3 px-4 sm:px-6 lg:px-10">
+          <div className="mx-auto flex min-h-16 w-full max-w-[1312px] items-center gap-3 px-4 sm:px-6 lg:px-10">
             <Logo light compact />
             <span className="h-7 w-px shrink-0 bg-on-dark-soft/40" aria-hidden />
             {/* Wraps rather than being cut short beside the Account button on
@@ -51,7 +51,7 @@ export function DashboardShell({
         </header>
       )}
       <div
-        className={`mx-auto grid w-full max-w-[1200px] gap-6 px-4 py-5 sm:px-6 sm:py-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10 lg:px-10 lg:py-10 ${tabBar ? "max-lg:pb-28" : ""}`}
+        className={`mx-auto grid w-full max-w-[1312px] gap-6 px-4 py-5 sm:px-6 sm:py-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10 lg:px-10 lg:py-10 ${tabBar ? "max-lg:pb-28" : ""}`}
       >
         <aside className={`min-w-0 lg:sticky lg:top-24 lg:self-start ${tabBar ? "max-lg:hidden" : ""}`}>
           {!dashboard && <p className="mb-3 text-lg font-bold">{title}</p>}

@@ -1,53 +1,62 @@
-// Colours, spacing, corners and type matching the website (Tailwind 4, see
-// src/app/globals.css, which sets the same hex values). The ratios are
-// WCAG contrast against the surface each colour sits on.
+// Colours, spacing, corners and type matching the website (Premium
+// Marketplace; Tailwind 4 in src/app/globals.css sets the same hex values).
+// The ratios are WCAG contrast against the surface each colour sits on.
 
 export const colors = {
   white: "#ffffff",
   black: "#000000",
   transparent: "transparent",
 
-  // Brand: Workbench fynbos green (--color-brand-*), approved 2026-11-03.
-  brand50: "#eef6f1", // green wash: pressed wash, the Customer choice row
-  brand100: "#e2f0e9", // pale green: icon discs, the selected chip, the active tab pill
-  brand200: "#bfdccd", // a green edge, for brand badges and tinted boxes
-  brand500: "#2f8a68", // the logo and decorative icons only, never text (4.2:1)
-  brand600: "#1d6b50", // primary buttons (white on it 6.42:1)
-  brand700: "#155440", // green text and links (8.85:1 on canvas), pressed
-  brand800: "#0f4232", // primary pressed (white on it 11.4:1)
-  peach: "#e2f0e9", // old name, the same as brand100
-  sand: "#f3f5f2", // chalk: soft bands, chips and notes (inkSoft on it 6.58:1)
-  stone: "#e7eae6", // the Cancelled badge (inkSoft on it 5.95:1)
-  cocoa: "#1f2a30", // slate: dark panels and the Business disc
-  apricot: "#d9b25a", // light brass: icons on slate (7.31:1)
-  brass: "#9c701a", // seals on checks and star ratings: icons only (4.42:1)
+  // Brand: Premium Marketplace action blue (--color-brand-*), approved
+  // 2026-11-05.
+  brand50: "#eff6ff", // blue wash: pressed wash, selected rows, the Customer choice row
+  brand100: "#dbeafe", // pale blue: icon discs, the selected chip, the active tab pill
+  brand200: "#bfdbfe", // a blue edge, for brand badges and tinted boxes
+  brand500: "#3b82f6", // decorative icons only, never text
+  brand600: "#2563eb", // primary buttons (white on it 5.17:1)
+  brand700: "#1d4ed8", // blue text and links (6.41:1 on canvas), pressed
+  brand800: "#1e40af", // primary pressed (white on it 8.72:1)
+  peach: "#dbeafe", // old name, the same as brand100
+  sand: "#eef2f7", // soft bands, chips and notes (inkSoft on it 6.74:1)
+  stone: "#e2e8f0", // the Cancelled badge (inkSoft on it 6.15:1)
+  navy: "#0b1f44", // dark panels, the dashboard header, the mark's square
+  cocoa: "#0b1f44", // old name, the same as navy
+  sun: "#facc15", // yellow: on navy only (the mark's wrench, icons there)
+  apricot: "#facc15", // old name, the same as sun
+  seal: "#1d4ed8", // the blue seal on checks LekkerFix made: icons
+  sealTint: "#eff6ff",
+  sealInk: "#1e3a8a", // text on sealTint 9.52:1
+  brass: "#1d4ed8", // old name for the check seal, the same as seal
+  star: "#facc15", // star ratings: the fill
+  starEdge: "#a16207", // star ratings: the outline (4.92:1 on white, icon only)
 
   // Text, lines and backgrounds
-  ink: "#1f2a30", // body text and headings: 14.7:1 on canvas
-  inkSoft: "#4d595f", // secondary text and hints: 7.22:1 (6.58:1 on sand)
-  line: "#d5dad6", // hairlines: card edges and dividers (decoration only)
-  lineStrong: "#6f7b76", // edges of things you tap: inputs, chips, secondary buttons (4.4:1 on canvas)
-  canvas: "#ffffff", // white: every screen's background
-  placeholder: "#5f6b70", // 5.49:1 on the white inputs; always "For example: ..."
-  focusRing: "#1f2a30", // 3dp ring around whatever has keyboard focus
-  pressed: "rgba(31, 42, 48, 0.06)", // a light ink tint for pressed rows
-  backdrop: "rgba(31, 42, 48, 0.4)",
+  ink: "#0f172a", // body text: 17.1:1 on canvas
+  heading: "#0b1f44", // titles: 15.5:1 on canvas
+  inkSoft: "#475569", // secondary text and hints: 7.24:1 (6.74:1 on sand)
+  line: "#e2e8f0", // hairlines: card edges and dividers (decoration only)
+  lineStrong: "#64748b", // edges of things you tap: inputs, chips, secondary buttons (4.55:1 on canvas)
+  canvas: "#f8fafc", // every screen's background, under white cards
+  placeholder: "#64748b", // 4.76:1 on the white inputs; always "For example: ..."
+  focusRing: "#0f172a", // 3dp ring around whatever has keyboard focus
+  pressed: "rgba(11, 31, 68, 0.06)", // a light navy tint for pressed rows
+  backdrop: "rgba(11, 31, 68, 0.45)",
 
-  // Text on dark surfaces (cocoa, brand700)
+  // Text on dark surfaces (navy, brand700)
   onDark: "#ffffff",
-  onDarkSoft: "#c9d2d6",
+  onDarkSoft: "#cbd5e1",
 
   // Status. Never shown by colour alone: always with an icon and words.
-  success: "#166534", // leaf: white on it 7.13:1, icons on successTint 6.32:1
-  successTint: "#e9f4ec",
-  successInk: "#14532d", // text on successTint 8.08:1
-  danger: "#b3261e", // alarm: emergency and errors, white on it 6.54:1
-  dangerTint: "#fbe9e7",
-  dangerInk: "#7a1a14", // text on dangerTint 9.02:1
-  wait: "#6e4e00", // waiting on someone: text on waitTint 6.72:1
-  waitTint: "#fbf0d2",
-  info: "#1f4f7a", // information and "Accepted": text on infoTint 7.28:1
-  infoTint: "#e5eef6",
+  success: "#15803d", // leaf: white on it 5.02:1, icons on successTint 4.57:1
+  successTint: "#dcfce7",
+  successInk: "#14532d", // text on successTint 8.3:1
+  danger: "#b91c1c", // alarm: emergency and errors, white on it 6.47:1
+  dangerTint: "#fef2f2",
+  dangerInk: "#7f1d1d", // text on dangerTint 9.16:1
+  wait: "#713f12", // waiting on someone: text on waitTint 8.07:1
+  waitTint: "#fef9c3",
+  info: "#1e3a8a", // information and "Accepted": text on infoTint 8.49:1
+  infoTint: "#dbeafe",
 
   // Tailwind's palette, as used on the website before the redesign. New
   // code uses the tokens above.
@@ -86,9 +95,9 @@ export type ColorName = keyof typeof colors;
 // Businesses' avatar colours: every Tailwind class in AVATAR_COLORS
 // (src/lib/server/businesses.ts), one shade darker (the -700 hex), so the
 // white initials on them pass 4.5:1. The default (orange-500, from the old
-// look) shows as slate, like the website.
+// look) shows as navy, like the website.
 export const avatarColors: Record<string, string> = {
-  "bg-orange-500": "#1f2a30",
+  "bg-orange-500": "#0b1f44",
   "bg-sky-600": "#0069a8",
   "bg-emerald-600": "#007a55",
   "bg-violet-600": "#7008e7",
@@ -133,10 +142,10 @@ export const mainTarget = 56;
 export const radii = {
   sm: 4,
   md: 6,
-  badge: 4, // badges
-  input: 6, // inputs, chips, notices
-  card: 8, // cards, tiles, choice rows
-  panel: 12, // big panels, the Ask card
+  badge: 6, // badges
+  input: 10, // buttons, inputs, chips, notices
+  card: 14, // cards, tiles, choice rows
+  panel: 16, // big panels, the Ask card
   full: 9999, // round marks only (radio choices, counts); buttons use input
   // The website's Tailwind names, kept for the screens that use them.
   lg: 10,
@@ -145,32 +154,30 @@ export const radii = {
   "3xl": 28,
 } as const;
 
-// Archivo, bundled in assets/fonts and loaded in app/_layout.tsx (the
-// website loads the same family). One family name per file, so weights are
-// picked by name, never with fontWeight. Titles use the semi-expanded width,
-// like the website's headings.
+// Plus Jakarta Sans, bundled in assets/fonts and loaded in
+// app/_layout.tsx (the website loads the same family). One family name per
+// file, so weights are picked by name, never with fontWeight. Titles use
+// the extra bold, like the website's headings.
 export const fonts = {
-  regular: "Archivo-Regular",
-  semibold: "Archivo-SemiBold",
-  bold: "Archivo-Bold",
-  extrabold: "Archivo-ExtraBold",
-  titleBold: "ArchivoSemiExpanded-Bold",
-  title: "ArchivoSemiExpanded-ExtraBold",
+  regular: "PlusJakartaSans-Regular",
+  semibold: "PlusJakartaSans-SemiBold",
+  bold: "PlusJakartaSans-Bold",
+  extrabold: "PlusJakartaSans-ExtraBold",
+  titleBold: "PlusJakartaSans-Bold",
+  title: "PlusJakartaSans-ExtraBold",
 } as const;
 
 // The files behind each name, for useFonts in app/_layout.tsx.
 export const fontFiles = {
-  [fonts.regular]: require("../../assets/fonts/Archivo-Regular.ttf"),
-  [fonts.semibold]: require("../../assets/fonts/Archivo-SemiBold.ttf"),
-  [fonts.bold]: require("../../assets/fonts/Archivo-Bold.ttf"),
-  [fonts.extrabold]: require("../../assets/fonts/Archivo-ExtraBold.ttf"),
-  [fonts.titleBold]: require("../../assets/fonts/ArchivoSemiExpanded-Bold.ttf"),
-  [fonts.title]: require("../../assets/fonts/ArchivoSemiExpanded-ExtraBold.ttf"),
+  [fonts.regular]: require("../../assets/fonts/PlusJakartaSans-Regular.ttf"),
+  [fonts.semibold]: require("../../assets/fonts/PlusJakartaSans-SemiBold.ttf"),
+  [fonts.bold]: require("../../assets/fonts/PlusJakartaSans-Bold.ttf"),
+  [fonts.extrabold]: require("../../assets/fonts/PlusJakartaSans-ExtraBold.ttf"),
 };
 
 // The type scale in sp at the phone's default text size (it grows with the
 // phone's font size setting). Each step carries the regular face, so text
-// inputs that use a step directly get Archivo too.
+// inputs that use a step directly get Plus Jakarta Sans too.
 export const type = {
   xs: { fontSize: 16, lineHeight: 21, fontFamily: fonts.regular }, // tab labels, counters: never below 16sp
   sm: { fontSize: 16, lineHeight: 22, fontFamily: fonts.regular }, // badges, small print
@@ -184,8 +191,8 @@ export const type = {
 
 export type TextSize = keyof typeof type;
 
-// The weight names screens use. fontFor turns one into an Archivo face;
-// medium has no file of its own and uses semibold.
+// The weight names screens use. fontFor turns one into a Plus Jakarta Sans
+// face; medium has no file of its own and uses semibold.
 export const weights = {
   normal: "400",
   medium: "500",
@@ -197,25 +204,27 @@ export type TextWeight = keyof typeof weights;
 
 const titleSizes: TextSize[] = ["2xl", "3xl", "4xl"];
 
-// The Archivo face for a weight at a size: bold titles (2xl and up) use the
-// semi-expanded width.
+// The Plus Jakarta Sans face for a weight at a size: bold titles (2xl and
+// up) use the extra bold.
 export function fontFor(weight: TextWeight, size: TextSize = "base") {
   if (weight === "bold") return titleSizes.includes(size) ? fonts.title : fonts.bold;
   if (weight === "medium" || weight === "semibold") return fonts.semibold;
   return fonts.regular;
 }
 
-// Slightly tight tracking (-0.005em), for headings.
+// Tracked in slightly, for headings: -0.02em on titles (2xl and up), like
+// the website's, and -0.01em below that.
 export function tight(size: TextSize) {
-  return -0.005 * type[size].fontSize;
+  return (titleSizes.includes(size) ? -0.02 : -0.01) * type[size].fontSize;
 }
 
-// Cool slate shadows, used sparingly. Old Android draws elevation in grey,
-// so whatever has a shadow also has a 1px `line` edge.
+// Soft navy shadows, used sparingly: cards, menus and floating panels. Old
+// Android draws elevation in grey, so whatever has a shadow also has a 1px
+// `line` edge.
 export const shadows = {
-  card: { shadowColor: "#1f2a30", shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
-  panel: { shadowColor: "#1f2a30", shadowOpacity: 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
-  raised: { shadowColor: "#1f2a30", shadowOpacity: 0.14, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
+  card: { shadowColor: "#0b1f44", shadowOpacity: 0.07, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
+  panel: { shadowColor: "#0b1f44", shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 3 },
+  raised: { shadowColor: "#0b1f44", shadowOpacity: 0.18, shadowRadius: 26, shadowOffset: { width: 0, height: 12 }, elevation: 6 },
 } as const;
 
 // A soft shadow for things that float (the panel shadow).

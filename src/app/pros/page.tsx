@@ -15,10 +15,10 @@ export default function ProsPage() {
       <h1 className="sr-only">Find a business in {site.city}</h1>
       <Suspense
         fallback={
-          <div className="mt-16 grid" aria-hidden>
+          <div className="mt-16 grid gap-3" aria-hidden>
             {[0, 1, 2].map((i) => (
-              <div key={i} className="flex gap-4 border-b border-line py-4">
-                <div className="size-22 shrink-0 animate-pulse rounded-badge bg-sand lg:h-21 lg:w-28" />
+              <div key={i} className="flex gap-4 rounded-card border border-line bg-white p-4">
+                <div className="size-22 shrink-0 animate-pulse rounded-input bg-sand lg:h-27 lg:w-36" />
                 <div className="h-6 w-1/2 animate-pulse rounded-badge bg-sand" />
               </div>
             ))}

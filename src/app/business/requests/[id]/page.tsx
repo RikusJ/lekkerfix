@@ -204,7 +204,7 @@ function ReviewCard({ review, customer }: { review: NonNullable<Lead["review"]>;
   return (
     <section className={cardClass()} aria-labelledby="review-heading">
       <h2 id="review-heading" className="heading-3 flex items-center gap-2">
-        <Star className="size-6 text-brass" aria-hidden />
+        <Star className="size-6 fill-star text-star-edge" aria-hidden />
         {capitalise(customer)}&apos;s review
       </h2>
       <div className="mt-2">

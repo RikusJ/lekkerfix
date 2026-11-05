@@ -64,8 +64,8 @@ export function LeadTabs({ tabs, initial }: { tabs: LeadTab[]; initial: string }
               onKeyDown={(e) => onKeyDown(e, i)}
               className={`flex min-h-16 min-w-0 cursor-pointer flex-col items-center justify-center rounded-input px-1 py-2 text-center text-ink transition ${
                 selected
-                  ? "border-2 border-brand-600 bg-brand-100 shadow-[inset_0_-5px_0_var(--color-brand-600)]"
-                  : "border-[1.5px] border-control bg-white hover:border-ink hover:bg-brand-50"
+                  ? "border-2 border-brand-600 bg-brand-50 text-heading shadow-[inset_0_-5px_0_var(--color-brand-600)]"
+                  : "border-[1.5px] border-control bg-white hover:border-brand-600 hover:bg-brand-50"
               }`}
             >
               <span className="price text-2xl font-extrabold leading-7">{tab.count}</span>

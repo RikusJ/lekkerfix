@@ -3,13 +3,13 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 
 // Choices such as Morning or Afternoon, and filters: rounded rectangles (so
-// they never look like the pill buttons), 48px tall. One selected style
-// everywhere: a 2px green edge, a pale green fill and a check mark.
+// they never look like buttons), 48px tall. One selected style everywhere:
+// a 2px blue edge, a pale blue fill and a check mark.
 
 export function chipClass(selected: boolean, className = "") {
   return [
     "inline-flex min-h-12 shrink-0 cursor-pointer items-center gap-2 rounded-input py-2 text-left text-[1.0625rem] font-semibold leading-tight text-ink transition [&_svg]:size-5 [&_svg]:shrink-0",
-    selected ? "border-2 border-brand-600 bg-brand-100 pl-3 pr-4" : "border-[1.5px] border-control bg-white px-4 hover:border-ink hover:bg-brand-50",
+    selected ? "border-2 border-brand-600 bg-brand-50 pl-3 pr-4 text-heading" : "border-[1.5px] border-control bg-white px-4 hover:border-heading hover:bg-brand-50",
     className,
   ]
     .filter(Boolean)

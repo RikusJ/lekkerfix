@@ -38,7 +38,7 @@ function MenuButton({
   return (
     <Button
       ref={ref}
-      variant="on-dark-outline"
+      variant="secondary"
       aria-expanded={open}
       aria-controls={controls || undefined}
       onClick={onClick}

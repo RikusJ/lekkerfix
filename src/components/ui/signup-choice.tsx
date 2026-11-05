@@ -3,8 +3,8 @@ import { ChevronRight, House, Wrench } from "lucide-react";
 import { Notice } from "./notice";
 
 // The two ways to sign up. They look the same everywhere, on the website
-// and in the app: the customer with a house on a green tile, the business
-// with a wrench on a slate tile.
+// and in the app: the customer with a house on a blue tile, the business
+// with a yellow wrench on a navy tile.
 
 export const signupPaths = {
   customer: {
@@ -25,7 +25,7 @@ export function SignupDisc({ kind, className = "size-12 rounded-card sm:size-14"
   const Icon = kind === "customer" ? House : Wrench;
   return (
     <span
-      className={`grid shrink-0 place-items-center ${kind === "customer" ? "bg-brand-600 text-white" : "bg-cocoa text-apricot"} ${className}`}
+      className={`grid shrink-0 place-items-center ${kind === "customer" ? "bg-brand-600 text-white" : "bg-navy text-sun"} ${className}`}
       aria-hidden
     >
       <Icon className="size-[55%]" strokeWidth={2} />
@@ -39,7 +39,7 @@ function ChoiceRow({ kind, href, compact }: { kind: Kind; href: string; compact:
     <Link
       href={href}
       data-testid={`choose-${kind}`}
-      className={`flex items-center gap-3 rounded-card border-2 border-control text-ink transition hover:border-ink hover:shadow-card sm:gap-4 ${
+      className={`flex items-center gap-3 rounded-card border border-line text-ink shadow-card transition hover:border-brand-600 hover:shadow-panel sm:gap-4 ${
         kind === "customer" ? "bg-brand-50" : "bg-white"
       } ${compact ? "min-h-[4.5rem] px-3.5 py-3" : "min-h-24 py-4 pl-3.5 pr-3 sm:pl-[18px] sm:pr-4"}`}
     >

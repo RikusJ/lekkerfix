@@ -35,7 +35,7 @@ async function Choose() {
           <button
             type="submit"
             data-testid={`welcome-${kind}`}
-            className={`flex min-h-24 w-full items-center gap-3 rounded-card border-2 border-control py-4 pl-3.5 pr-3 text-left text-ink transition hover:border-ink hover:shadow-card sm:gap-4 sm:pl-[18px] sm:pr-4 ${
+            className={`flex min-h-24 w-full items-center gap-3 rounded-card border-2 border-control py-4 pl-3.5 pr-3 text-left text-ink transition hover:border-brand-600 hover:shadow-card sm:gap-4 sm:pl-[18px] sm:pr-4 ${
               kind === "customer" ? "bg-brand-50" : "bg-white"
             }`}
           >

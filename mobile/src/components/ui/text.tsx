@@ -12,10 +12,14 @@ export type TextProps = RNTextProps & {
   tabular?: boolean;
 };
 
-// Text in the app's type scale, in Archivo (bold titles 2xl and up in its
-// semi-expanded width): <Text size="sm" color="inkSoft">. Body text is the
+// Titles (2xl and up) are navy unless a colour is given; other text is ink.
+const titleSizes: TextSize[] = ["2xl", "3xl", "4xl"];
+
+// Text in the app's type scale, in Plus Jakarta Sans (bold titles 2xl and up
+// in its extra bold): <Text size="sm" color="inkSoft">. Body text is the
 // default (17/26). Scales with the phone's font size setting.
-export function Text({ size = "base", weight = "normal", color = "ink", align, tracking, tabular, style, ...props }: TextProps) {
+export function Text({ size = "base", weight = "normal", color, align, tracking, tabular, style, ...props }: TextProps) {
+  const tone: ColorName = color ?? (titleSizes.includes(size) ? "heading" : "ink");
   return (
     <RNText
       {...props}
@@ -23,7 +27,7 @@ export function Text({ size = "base", weight = "normal", color = "ink", align, t
         type[size],
         {
           fontFamily: fontFor(weight, size),
-          color: colors[color],
+          color: colors[tone],
           textAlign: align,
           letterSpacing: tracking === "tight" ? tight(size) : undefined,
           fontVariant: tabular ? ["tabular-nums"] : undefined,

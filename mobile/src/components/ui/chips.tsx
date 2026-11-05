@@ -56,7 +56,7 @@ export function Chips<V extends string = string>(
   );
 }
 
-// The one selected look, used everywhere: a pale green fill, a 2dp green
+// The one selected look, used everywhere: a pale blue fill, a 2dp blue
 // edge and a check.
 export function Chip({
   selected,
@@ -112,7 +112,7 @@ export function Chip({
 }
 
 // A bigger option card with a line of detail, like the website's request
-// form choices. Picked: the same pale green fill, green edge and check as
+// form choices. Picked: the same pale blue fill, blue edge and check as
 // a Chip.
 export function Choice({
   selected,

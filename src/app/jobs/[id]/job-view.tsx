@@ -184,6 +184,8 @@ function Header({ job, service }: { job: CustomerJob; service?: Service }) {
 function Tracker({ job }: { job: CustomerJob }) {
   const stages = ["Sent", "Accepted", "Time agreed", "Done"];
   const reached = { waiting: 1, accepted: 2, appointment: 3, completed: 4, cancelled: 0 }[jobStage(job)];
+  // Blue while the job is under way, green once it's completed.
+  const fill = reached === 4 ? "bg-leaf" : "bg-brand-600";
   return (
     <ol aria-label="Progress" className="grid grid-cols-4 gap-1 pt-1">
       {stages.map((s, i) => {
@@ -193,14 +195,14 @@ function Tracker({ job }: { job: CustomerJob }) {
           <li key={s} aria-current={next ? "step" : undefined} className="relative flex flex-col items-center text-center">
             {i > 0 && (
               <span
-                className={`absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 ${done ? "bg-leaf" : "bg-line"}`}
+                className={`absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 ${done ? fill : "bg-line"}`}
                 aria-hidden
               />
             )}
             <span
               className={`relative z-[1] grid size-8 place-items-center rounded-full text-badge font-bold ${
                 done
-                  ? "bg-leaf text-white"
+                  ? `${fill} text-white`
                   : next
                     ? "border-2 border-brand-600 bg-white text-brand-700"
                     : "border-2 border-line bg-white text-ink-soft"
@@ -686,11 +688,18 @@ function Booked({
   const { pending, error, act } = useAction();
   return (
     <section className="space-y-4">
-      <div className="rounded-card bg-leaf-tint p-5 text-leaf-ink sm:p-7">
-        <span className="grid size-12 place-items-center rounded-card bg-white text-leaf [&_svg]:size-7" aria-hidden>
+      {/* Navy with a yellow icon, like the "Appointment confirmed" badge;
+          green once the business marks it completed. */}
+      <div
+        className={`rounded-card p-5 sm:p-7 ${done ? "bg-leaf-tint text-leaf-ink" : "focus-on-dark bg-navy text-on-dark-soft"}`}
+      >
+        <span
+          className={`grid size-12 place-items-center rounded-card [&_svg]:size-7 ${done ? "bg-white text-leaf" : "bg-white/10 text-sun"}`}
+          aria-hidden
+        >
           {done ? <CircleCheck /> : <CalendarCheck />}
         </span>
-        <h2 className="heading-panel mt-4">
+        <h2 className={`heading-panel mt-4 ${done ? "" : "text-on-dark"}`}>
           {confirmed
             ? "This job is done"
             : done
@@ -713,7 +722,7 @@ function Booked({
         </p>
         {!done && startsAt && (
           <div className="mt-4 flex flex-wrap gap-3">
-            <ButtonLink href={`/jobs/${job.id}/calendar`} variant="secondary" iconStart={<CalendarPlus />}>
+            <ButtonLink href={`/jobs/${job.id}/calendar`} variant="sun" iconStart={<CalendarPlus />}>
               Add to calendar
             </ButtonLink>
             <ButtonLink
@@ -727,7 +736,7 @@ function Booked({
               })}
               target="_blank"
               rel="noreferrer"
-              variant="tertiary"
+              variant="on-dark-outline"
             >
               Google Calendar
             </ButtonLink>
@@ -1020,7 +1029,7 @@ function ReviewBox({ job, business }: { job: CustomerJob; business: JobBusiness 
             >
               <input type="radio" name="rating" value={n} checked={rating === n} onChange={() => setRating(n)} className="sr-only" />
               <Star
-                className={`size-10 ${n <= rating ? "fill-brass text-brass" : "fill-none text-control"}`}
+                className={`size-10 ${n <= rating ? "fill-star text-star-edge" : "fill-none text-control"}`}
                 strokeWidth={1.75}
                 aria-hidden
               />
@@ -1164,7 +1173,7 @@ function ComplaintBox({
             <label
               key={r.value}
               className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-input border-2 px-4 py-2.5 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ink ${
-                reason === r.value ? "border-brand-600 bg-brand-100" : "border-control bg-white hover:border-ink"
+                reason === r.value ? "border-brand-600 bg-brand-50" : "border-control bg-white hover:border-brand-600"
               }`}
             >
               <input type="radio" name="reason" value={r.value} checked={reason === r.value} onChange={() => setReason(r.value)} className="size-5 accent-brand-600" />

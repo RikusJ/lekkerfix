@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, MapPinOff, SearchX, Siren, SlidersHorizontal, Users } from "lucide-react";
 import { useCatalog } from "@/components/catalog-provider";
-import { ProRow, ProRowHeader } from "@/components/pro-row";
+import { ProRow } from "@/components/pro-row";
 import { ServiceIcon, ServiceIconDisc } from "@/components/service-icon";
 import { ButtonLink, CardLink, Chip, ChipLink, EmptyState, Notice, chipClass } from "@/components/ui";
 import {
@@ -198,7 +198,7 @@ export function ProSearch() {
       ) : (
         <>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <h2 className={`heading-3 min-w-0 ${n > 0 ? "" : "sr-only"}`} aria-live="polite">
+            <h2 className={`heading-panel min-w-0 ${n > 0 ? "" : "sr-only"}`} aria-live="polite">
               {n > 0 && (
                 <>
                   {heading}
@@ -225,8 +225,7 @@ export function ProSearch() {
 
           {n > 0 ? (
             <div className="mt-6">
-              <ProRowHeader distance={rows.some((r) => r.km !== undefined)} />
-              <ul>
+              <ul className="grid gap-3">
                 {rows.map((r) => (
                   <li key={r.business.slug}>
                     <ProRow
@@ -285,7 +284,7 @@ function DayTabs({ day, when, href }: { day?: string; when: ProsQuery["when"]; h
           scroll={false}
           aria-current={on ? "true" : undefined}
           className={`inline-flex min-h-12 items-center whitespace-nowrap px-1 text-body-sm transition ${
-            on ? "font-bold text-ink shadow-[inset_0_-3px_0_var(--color-ink)]" : "text-ink-soft hover:text-ink"
+            on ? "font-bold text-heading shadow-[inset_0_-3px_0_var(--color-brand-600)]" : "text-ink-soft hover:text-heading"
           }`}
           data-testid={`day-tab-${key}`}
         >

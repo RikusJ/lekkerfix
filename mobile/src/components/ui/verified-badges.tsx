@@ -8,7 +8,7 @@ import { Text } from "./text";
 type Checked = { checks: BusinessChecks; licence: string; insuredFor: string };
 
 // Only the checks the LekkerFix team has confirmed for this business, like
-// src/components/verified-badges.tsx, each with the brass seal. Trades with a
+// src/components/verified-badges.tsx, each with the blue seal. Trades with a
 // register show the licence; home help shows the background check.
 export function VerifiedBadges({ business, compact = false }: { business: Checked; compact?: boolean }) {
   const { checks, licence, insuredFor } = business;
@@ -30,7 +30,7 @@ export function VerifiedBadges({ business, compact = false }: { business: Checke
   );
 }
 
-// The checks as lines with the brass seal, like a ledger: the business's
+// The checks as lines with the blue seal, like a ledger: the business's
 // page (the website's <CheckLedger>).
 export function CheckLedger({ business }: { business: Checked }) {
   const { checks, licence, insuredFor } = business;
@@ -48,7 +48,7 @@ export function CheckLedger({ business }: { business: Checked }) {
           style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}
         >
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Icon size={24} color={colors.brass} strokeWidth={2.25} />
+            <Icon size={24} color={colors.seal} strokeWidth={2.25} />
           </View>
           <Text size="lg" weight="semibold" style={{ flex: 1, minWidth: 0 }}>
             {label}

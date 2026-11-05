@@ -1,5 +1,5 @@
 // A business's page, like the website's /pros/[slug]: their photos to
-// swipe, who they are, what LekkerFix checked (a ledger with brass seals),
+// swipe, who they are, what LekkerFix checked (a ledger with blue seals),
 // tabs that jump to each part, then their price list with a Request button
 // on each line, reviews, about and where they work. Request (the footer)
 // starts a request for anything.
@@ -167,7 +167,7 @@ export default function ProScreen() {
           return (
             <View key={s.slug} style={{ gap: 8 }}>
               {offered.length > 1 ? <Heading size="xl">{s.name}</Heading> : null}
-              <View style={{ borderTopWidth: 2, borderTopColor: colors.ink }}>
+              <View style={{ borderTopWidth: 1, borderTopColor: colors.line }}>
                 {listed.map((l) => (
                   <ServiceLine
                     key={l.id}

@@ -57,16 +57,32 @@ Keep these four ideas separate in code, copy and docs: the customer's **preferre
 
 ## Design
 
-### The current look is not the final look
+### The approved look: "Premium Marketplace"
 
 | | Website | App |
 |---|---|---|
 | Tokens | `src/app/globals.css` (`@theme`, heading utilities) | `mobile/src/lib/theme.ts` |
 | UI kit | `src/components/ui/` | `mobile/src/components/ui/` |
-| Font | Archivo (`next/font`, `src/app/layout.tsx`) | Archivo (`assets/fonts`, loaded in `app/_layout.tsx`) |
+| Font | Plus Jakarta Sans (`next/font`, `src/app/layout.tsx`) | Plus Jakarta Sans (`assets/fonts`, loaded in `app/_layout.tsx`) |
 | Icons | `lucide-react` | `lucide-react-native` |
 
-**Approved identity: "Workbench"** (chosen by the owner on 2026-11-03). Slate and white, fynbos green for actions, brass for the seals on checks and for stars, Archivo with semi-expanded headings, small corners, mostly flat. Prices, ratings and checks line up so customers can compare. The previews and the audit behind it are in the "LekkerFix design directions" artifact (https://claude.ai/artifact/6SWkXWnD9SDqnzdLae4qFR). It's rolled out on both platforms: tokens and fonts, the UI kits, every screen, and the mark (a brass wrench on slate) in the logo, app icon, splash screen and favicon. If you find a leftover of the old look (pill buttons, large corners, orange), move it to Workbench; don't copy it. The two token files hold the same values: change both together. Light mode only; no dark mode without approval.
+**Approved identity: "Premium Marketplace"** (Concept A, approved by the owner on 2026-11-05; it replaces "Workbench" from 2026-11-03). The concepts, previews and comparison are in the "LekkerFix marketplace concepts" canvas (https://claude.ai/artifact/HcUMLTGikKrCcFqEAuAPqg). It was rolled out to the website and the app in six stages (PR #28). The two token files hold the same values: change both together. The app keeps its own names for a few things (`cocoa`, `apricot` and `brass` point at navy, yellow and the seal blue, as on the website).
+
+- **Colours** (tokens in `globals.css`; the old names such as `cocoa`, `brass`, `peach` still work and point at the new values):
+  - Navy `#0B1F44` (`navy`): the hero, dark bands, the footer, the mark's square, the dashboard header.
+  - Action blue `#2563EB` (`brand-600`): every primary button; `brand-700` `#1D4ED8` for links and blue text; `brand-50`/`brand-100` (`#EFF6FF`/`#DBEAFE`) for washes, selected states and icon discs.
+  - Yellow `#FACC15` (`sun`): on navy only (the mark's wrench, icons and the one `sun` button there) and for stars. Never text or icons on white.
+  - Page `#F8FAFC` (`canvas`) with white cards; `sand` `#EEF2F7` for soft bands; lines `#E2E8F0`; input edges `#64748B` (`control`).
+  - Text: ink `#0F172A`, `heading` `#0B1F44`, `ink-soft` `#475569`; on navy `on-dark` white and `on-dark-soft` `#CBD5E1`.
+  - Checks LekkerFix made: a blue seal on pale blue (`seal`, `seal-tint`, `seal-ink`). Stars: yellow with a dark gold edge (`star`, `star-edge`).
+  - Status keeps an icon and words: waiting amber, accepted blue (`info`), appointment confirmed navy with a yellow icon, completed green, cancelled grey, errors red (`alarm`).
+- **Type:** Plus Jakarta Sans for everything. Headings 800 (heading-3 700), tracked in slightly (`heading-display` 40/60px, `heading-1` 34/48, `heading-2` 30/36, `heading-panel` 26/30, `heading-3` 20/22). Body 18px, dashboards and hints 17px, nothing under 16px. Prices use the `price` utility (even-width figures, never broken over two lines).
+- **Shape and depth:** corners 6px badges, 10px buttons, inputs and chips, 14px cards, 16px panels and the hero photo. White cards have a 1px `line` edge and a soft navy shadow; tappable cards turn their edge blue on hover. Shadows only on cards, menus and the hero's floating card.
+- **Spacing and width:** the page container is 1312px wide with 16/24/40px gutters (phone/tablet/desktop); sections are 64px apart on phones, 96px on desktops.
+- **Components:** buttons `primary` (blue, one per view), `secondary` (white with a light edge), `tertiary` (underlined text), `danger`, `sun` (yellow, on navy only), `on-dark`/`on-dark-outline`. The header is white with a hairline and keeps the 2026-10-29 layout (logo, search except on the home page, For businesses on wide screens, Menu; My account only when signed in; no Log in button). The footer is navy.
+- **Photos:** only the businesses' own photos (cover and work photos from Supabase), never stock photos of people in LekkerFix branding: LekkerFix doesn't employ the trades. Where a business has no photo, show its initials or the service's icon, not a stock picture.
+
+If you find a leftover of an older look (green actions, slate, brass, Archivo on the website, pill buttons, orange), move it to Premium Marketplace; don't copy it. Not approved yet, so don't add them: an About page, a Help menu in the header, a header Log in or account link for signed-out visitors, and search filters by check. Light mode only; no dark mode without approval.
 
 ### Standards every design must meet
 

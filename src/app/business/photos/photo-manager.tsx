@@ -243,7 +243,7 @@ function PickTile({ loading, onPick }: { loading: boolean; onPick: (files: File[
         type="button"
         onClick={picker.open}
         disabled={loading}
-        className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-input border-2 border-dashed border-control bg-white px-2 text-center font-bold text-brand-700 transition hover:border-ink hover:bg-brand-50 disabled:cursor-wait"
+        className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-input border-2 border-dashed border-control bg-white px-2 text-center font-bold text-brand-700 transition hover:border-brand-600 hover:bg-brand-50 disabled:cursor-wait"
         data-testid="add-work-photos"
       >
         <ImagePlus className="size-8" aria-hidden />

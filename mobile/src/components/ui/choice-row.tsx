@@ -5,12 +5,12 @@ import { focusOutline, useFocusRing } from "./focus";
 import { Text } from "./text";
 
 // The two ways to sign up always look the same, on the website and in the
-// app: the Customer row on the green wash with a white house on a green tile,
-// the Contractor or Business row on white with a brass wrench on a slate
+// app: the Customer row on the blue wash with a white house on a blue tile,
+// the Contractor or Business row on white with a yellow wrench on a navy
 // tile.
 const variants = {
   customer: { bg: colors.brand50, pressed: colors.brand100, disc: colors.brand600, iconColor: colors.white, icon: House },
-  business: { bg: colors.white, pressed: colors.brand50, disc: colors.cocoa, iconColor: colors.apricot, icon: Wrench },
+  business: { bg: colors.white, pressed: colors.brand50, disc: colors.navy, iconColor: colors.sun, icon: Wrench },
 } as const;
 
 // One big row that is one button: a disc with an icon, a title, one line

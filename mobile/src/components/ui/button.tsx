@@ -5,31 +5,44 @@ import { colors, mainTarget, radii, touchTarget } from "@/lib/theme";
 import { focusOutline, useFocusRing } from "./focus";
 import { Text } from "./text";
 
-// Workbench: every button is a rectangle with 6dp corners, never a pill.
-// primary: green with white words, the one main action on a screen
+// Premium Marketplace: every button is a rectangle with 10dp corners, never
+// a pill.
+// primary: blue with white words, the one main action on a screen
 // brand: the same as primary (the name from before the redesign)
 // secondary: white with a line around it (Log in, See all services)
 // danger: red, for deleting, and the main button of the emergency form
 // emergency: white with a red line and a siren, beside the main action
 // ghost: underlined words in the brand colour, for links
-// light, outlineLight: on dark panels and the slate header (cocoa or brand700)
-export type ButtonVariant = "primary" | "brand" | "dark" | "secondary" | "danger" | "emergency" | "ghost" | "light" | "outlineLight";
+// sun: yellow with navy words, the main action on a navy panel only
+// light, outlineLight: on navy panels and the navy header
+export type ButtonVariant =
+  | "primary"
+  | "brand"
+  | "dark"
+  | "secondary"
+  | "danger"
+  | "emergency"
+  | "ghost"
+  | "sun"
+  | "light"
+  | "outlineLight";
 
 type Look = { bg: string; pressed: string; text: string; border?: string; pressedBorder?: string; ripple: string; onDark?: boolean; underline?: boolean };
 
 const RIPPLE_LIGHT = "rgba(255, 255, 255, 0.25)";
-const RIPPLE_DARK = "rgba(31, 42, 48, 0.06)";
+const RIPPLE_DARK = "rgba(11, 31, 68, 0.06)";
 
 const primary: Look = { bg: colors.brand600, pressed: colors.brand800, text: colors.white, ripple: RIPPLE_LIGHT };
 const looks: Record<ButtonVariant, Look> = {
   primary,
   brand: primary,
-  // Slate: neutral main actions that shouldn't compete with the green one.
-  dark: { bg: colors.ink, pressed: colors.black, text: colors.white, ripple: RIPPLE_LIGHT },
-  secondary: { bg: colors.white, pressed: colors.sand, text: colors.ink, border: colors.lineStrong, pressedBorder: colors.ink, ripple: RIPPLE_DARK },
+  // Navy: neutral main actions that shouldn't compete with the blue one.
+  dark: { bg: colors.navy, pressed: colors.black, text: colors.white, ripple: RIPPLE_LIGHT },
+  secondary: { bg: colors.white, pressed: colors.brand50, text: colors.heading, border: colors.lineStrong, pressedBorder: colors.heading, ripple: RIPPLE_DARK },
   danger: { bg: colors.danger, pressed: colors.dangerInk, text: colors.white, ripple: RIPPLE_LIGHT },
   emergency: { bg: colors.white, pressed: colors.dangerTint, text: colors.danger, border: colors.danger, ripple: RIPPLE_DARK },
   ghost: { bg: colors.transparent, pressed: colors.brand50, text: colors.brand700, ripple: RIPPLE_DARK, underline: true },
+  sun: { bg: colors.sun, pressed: "#fde047", text: colors.navy, ripple: RIPPLE_DARK, onDark: true },
   light: { bg: colors.onDark, pressed: colors.brand100, text: colors.brand700, ripple: RIPPLE_DARK, onDark: true },
   outlineLight: { bg: colors.transparent, pressed: "rgba(255, 255, 255, 0.14)", text: colors.onDark, border: colors.onDarkSoft, pressedBorder: colors.onDark, ripple: RIPPLE_LIGHT, onDark: true },
 };
@@ -111,7 +124,7 @@ export function Button({
           paddingVertical: 8,
           borderRadius: radii.input,
           backgroundColor: pressed && !inactive ? look.pressed : look.bg,
-          borderWidth: look.border ? 2 : 0,
+          borderWidth: look.border ? 1.5 : 0,
           borderColor: pressed && !inactive && look.pressedBorder ? look.pressedBorder : look.border,
           flexDirection: "row",
           alignItems: "center",

@@ -1,4 +1,4 @@
-// The home screen (Workbench, like the website's): the slate hero with one
+// The home screen (Premium Marketplace, like the website's): the navy hero with one
 // search (what, where and when), then who you are (the sign-up choice, or a
 // slim bar once logged in), the newest businesses to swipe through, popular
 // services (every service a tap away), typical prices, how it works and the
@@ -100,7 +100,7 @@ export default function HomeScreen() {
 
           <View style={{ gap: 4 }}>
             <Heading>How it works</Heading>
-            <View style={{ borderTopWidth: 2, borderTopColor: colors.ink }}>
+            <View style={{ borderTopWidth: 1, borderTopColor: colors.line }}>
               {steps.map((s, i) => (
                 <View key={s.title} style={{ flexDirection: "row", gap: 14, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line }}>
                   <View
@@ -132,7 +132,7 @@ export default function HomeScreen() {
                   style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 16, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}
                 >
                   <View style={{ paddingTop: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                    <Icon size={24} color={colors.brass} strokeWidth={2.25} />
+                    <Icon size={24} color={colors.seal} strokeWidth={2.25} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                     <Text size="lg" weight="bold">
@@ -154,7 +154,7 @@ export default function HomeScreen() {
   );
 }
 
-// The top of the page edge to edge on slate, like the website's hero, with
+// The top of the page edge to edge on navy, like the website's hero, with
 // the white search card on it.
 function Hero({ children }: { children: ReactNode }) {
   return (
@@ -194,7 +194,7 @@ function TypicalPrices({ rows }: { rows: { service: Service; text: string }[] })
   return (
     <View style={{ gap: 4 }} testID="home-prices">
       <Heading>{`Typical prices on ${site.name}`}</Heading>
-      <View style={{ borderTopWidth: 2, borderTopColor: colors.ink }}>
+      <View style={{ borderTopWidth: 1, borderTopColor: colors.line }}>
         {rows.map((row) => (
           <PriceLine key={row.service.slug} {...row} />
         ))}

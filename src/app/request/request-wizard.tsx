@@ -430,7 +430,7 @@ function Booking({
               aria-pressed={emergency}
               onClick={() => update({ emergency: !draft.emergency }, "day")}
               className={`flex min-h-14 items-center gap-3 rounded-card border-2 p-4 text-left transition ${
-                emergency ? "border-alarm bg-alarm-tint" : "border-control bg-white hover:border-ink"
+                emergency ? "border-alarm bg-alarm-tint" : "border-control bg-white hover:border-brand-600"
               }`}
               data-testid="request-emergency"
             >
@@ -504,7 +504,7 @@ function Booking({
                           aria-checked={on}
                           onClick={() => update({ timeWindow: slot.value })}
                           className={`flex min-h-14 items-center justify-between gap-3 rounded-card border-2 px-4 py-3 text-left font-bold transition ${
-                            on ? "border-brand-600 bg-brand-100" : "border-control bg-white hover:border-ink"
+                            on ? "border-brand-600 bg-brand-100" : "border-control bg-white hover:border-brand-600"
                           }`}
                         >
                           {slot.label}
@@ -768,7 +768,7 @@ function DayStrip({ id, days, value, onChange }: { id: string; days: string[]; v
             aria-label={formatDay(day)}
             onClick={() => onChange(day)}
             className={`flex w-[4.5rem] shrink-0 flex-col items-center rounded-input border-2 py-2 leading-tight transition ${
-              on ? "border-brand-600 bg-brand-600 text-white" : "border-control bg-white text-ink hover:border-ink hover:bg-brand-50"
+              on ? "border-brand-600 bg-brand-600 text-white" : "border-control bg-white text-ink hover:border-brand-600 hover:bg-brand-50"
             }`}
             data-testid={`request-day-${i}`}
           >

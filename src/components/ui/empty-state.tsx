@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cardClass } from "./card";
 
-// "Nothing here yet": a pale green icon tile, a short heading that says what is
+// "Nothing here yet": a light blue icon tile, a short heading that says what is
 // missing, one line on what happens next, and the action that fixes it.
 export function EmptyState({
   icon,

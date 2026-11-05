@@ -25,7 +25,7 @@ const PILL = { width: 64, height: 34 };
 // never touch (the tab's own padding is given back with negative margins).
 const labelWidth = (screenWidth: number) => screenWidth / 4 - 2;
 
-// The current tab gets a pale green box behind a deep green icon (and a
+// The current tab gets a pale blue box behind a deep blue icon (and a
 // bold label), so it never relies on colour alone.
 function tabIcon(Icon: LucideIcon) {
   function TabIcon({ focused }: { color: ColorValue; focused: boolean }) {
@@ -120,7 +120,7 @@ export default function TabsLayout() {
     <ReportLines.Provider value={report}>
       <Tabs
         screenOptions={{
-          // The slate header, the same as the stack's in app/_layout.tsx.
+          // The navy header, the same as the stack's in app/_layout.tsx.
           headerStyle: { backgroundColor: colors.cocoa },
           headerTintColor: colors.onDark,
           headerTitleStyle: { ...typeScale.xl, fontFamily: fonts.bold, color: colors.onDark },
@@ -128,7 +128,7 @@ export default function TabsLayout() {
           tabBarLabelPosition: "below-icon",
           tabBarLabel: TabLabel,
           tabBarIconStyle: PILL,
-          // Counts (tabBarBadge on a tab): green with white figures, at the
+          // Counts (tabBarBadge on a tab): blue with white figures, at the
           // pill's top right, a fixed size so the number stays inside it.
           tabBarBadgeStyle: {
             backgroundColor: colors.brand600,
