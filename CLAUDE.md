@@ -12,6 +12,8 @@ Planned launch areas: **Windhoek (Namibia)** and **the Western Cape (South Afric
 
 The repo is `RikusJ/fixora` (the product's first name); the product is written "LekkerFix". `README.md` and `mobile/README.md` hold the product flow, setup and code maps: read the relevant one before working on an area.
 
+**Where the project stands and what comes next** is the "Launch roadmap" at the end of this file. It is the source of truth for progress, open decisions and launch planning: read "Do next" before starting work, and keep it current (see "Keeping the roadmap current").
+
 ## Architecture
 
 - **Website** (repo root): Next.js 16 App Router with Cache Components, React 19, TypeScript, Tailwind CSS 4, lucide-react, Supabase (Postgres and Auth) via `@supabase/ssr`, PayFast for business subscriptions (`src/lib/server/billing/`, `docs/subscriptions.md`). Pages in `src/app/`, server-only data code in `src/lib/server/`, the JSON API for the app in `src/app/api/v1/` (contract: `src/lib/api/contract.ts`), database changes as numbered SQL files in `supabase/migrations/` (the owner runs them by hand in the Supabase SQL Editor, so say so when a change adds one).
@@ -137,3 +139,191 @@ Design work isn't done until it has been seen. Where a browser is available, run
 - A new migration: say it must be run in Supabase before deploying, and run `npm run test:db` if a Postgres is available.
 - A change to subscriptions or PayFast: `npm test`.
 - Update `README.md` / `mobile/README.md` when behaviour, setup or commands change.
+- Update the "Launch roadmap" below when the work finishes a task, changes a plan or follows from a decision.
+
+# Launch roadmap
+
+The plan from today's state to a public website, then the apps, then the full launch. Last reviewed **2026-11-05** against the code (lint, both typechecks, `npm test` and `npm run build` pass on that date). Nothing is live yet: no public website, no store listings, no live payments.
+
+**Labels.** Who: **[Claude]** development work, **[You]** something rikus does personally, **[Provider]** an outside account or approval process (CIPC, bank, PayFast, Apple, Google...). When: **Now** can start today; **Waits** needs another task first (named). **[Approval]** needs rikus's explicit yes before anyone does it. Statuses: Not started, In progress, Blocked, Awaiting approval, Completed. Tick a box only after checking it; write *needs checking* when a step may be done but nobody has confirmed it.
+
+## Keeping the roadmap current
+
+- Update this roadmap in the same change whenever rikus approves, changes, postpones or removes a feature, requirement, price, design, launch area, or a business, hosting, payment or publishing decision, and whenever a milestone is verified done.
+- Reconcile, don't append: change the task, status, dependencies and "Do next" so nothing outdated or contradictory remains, and fix the matching rule earlier in this file too.
+- Add a line to the decision log (date, what changed, why). Never invent progress, dates, approvals or decisions: an unknown decision is **Awaiting rikus's decision**.
+- Keep "Do next" to five actions. Keep the roadmap short: done detail belongs in the decision log or the READMEs.
+
+## Where we are (2026-11-05)
+
+**Current phase: 1 and 2 (getting the website ready), with phase 3 (the company) able to start in parallel.**
+
+Built and merged (checked in the code): search with typo-tolerant service and place suggestions, results, business profiles, the request flow without an account, optional customer accounts (email and Google), business sign-up and admin approval with admin-confirmed checks (ID, background, licence, insurance; ticked by the team, no document upload), services, prices and photos, accept or turn down, estimates, appointments, moving and cancelling, completion and customer confirmation, messages, reviews, complaints, emails through Resend (logged only until a key is set), day-before reminders, account deletion on web and app, privacy page, rate limits, the app API, the Expo app for customers and businesses, the Premium Marketplace look on web and app (PR #28), and Solo/Team subscriptions through PayFast (PR #29, enforcement off by default).
+
+Not built, or found missing in this review:
+- **No Terms of use page.** Only `/privacy` exists, and it doesn't name who runs LekkerFix, doesn't list Resend, PayFast or Google sign-in, and refers to South Africa's POPIA only.
+- **No email to a business when it's approved,** although `/business/subscription` says "We email you then" (`src/app/admin/actions.ts` only changes the status).
+- **Windhoek isn't supported:** places, the address box, WhatsApp links and the privacy policy are Cape Town / South Africa only (see "Markets").
+- Photos are stored as text inside the database (`src/lib/server/photos.ts`); fine for a small start, but they fill the database quickly.
+- No error monitoring, analytics or uptime check; no security headers in `next.config.ts`; no CAPTCHA (rate limits only); no CI.
+- The app has no push notifications, no `ios.bundleIdentifier` and no EAS project yet, and hasn't been tried on an iPhone or on Android with large text.
+- `README.md` and `mobile/README.md` still say Node 20; Supabase's library and `npm test` need Node 22 (22.18+ for the tests).
+- `vercel.json` doesn't pin a region, so Vercel would run the site in the US, far from both Supabase and users.
+
+Needs checking by rikus (can't be seen from the code): which of the nine migrations have run in the Supabase project (migration 9 hasn't), whether that project is meant to become production, whether `hello@lekkerfix.com` receives mail, and the Supabase Auth settings (site URL, redirect URLs, Confirm email, Google).
+
+## Do next
+
+1. **[You] Now:** in Supabase, check which migrations have run and run the missing ones in order, including `20261105090000_business_subscriptions.sql`. Then decide the questions under "Decisions waiting for rikus", starting with company ownership and the first launch area.
+2. **[Claude] Now, [Approval]:** fix the website gaps above that need no outside account: the approval email, Node 22 in the READMEs, a pinned Vercel region, security headers, and a first draft of the Terms page and privacy-policy updates for rikus (and ideally a lawyer) to review.
+3. **[You] Now:** create a Vercel account, import `RikusJ/fixora` without a domain, add the Supabase and `CRON_SECRET` variables, and open a preview deployment; create a PayFast **sandbox** account (no company needed).
+4. **[Claude + You] Waits for 3:** test every journey on the preview (customer, business, admin, subscriptions in the sandbox) on a phone and a computer, and fix what breaks.
+5. **[You] Now, in parallel:** settle ownership, then register the company at CIPC and open its bank account; these take the longest and unlock PayFast live, D-U-N-S and the store accounts.
+
+**Focus now:** a website that works end to end on a preview deployment, the legal pages, and starting the company. **Leave until later:** app store accounts and submissions, iOS setup, in-app purchase, push notifications, analytics, Windhoek support (unless it launches first), and moving photos to Storage (before traffic grows).
+
+## Decisions waiting for rikus
+
+| Decision | Options | Blocks |
+| --- | --- | --- |
+| Company ownership (shareholders, directors) | Not assumed; rikus to settle before registering | CIPC, bank, PayFast live, D-U-N-S, store organisation accounts, the operator named in privacy and terms |
+| Who runs LekkerFix until the company exists | The company only (wait), or rikus personally for a soft launch | Going live with a named operator (POPIA) |
+| First launch area | Western Cape areas first (code is ready for Cape Town); Windhoek first or together (needs Windhoek places, +264 WhatsApp, address box and a Namibian privacy check first) | Phase 1 market work, Phase 8 |
+| Which Western Cape areas | To be chosen | Places list, business recruitment |
+| When businesses start paying | A: free at launch, switch billing on later; B: free "founding" period for early businesses, then required; C: required from day one (needs PayFast live first) | `SUBSCRIPTIONS_REQUIRED`, Phase 5 order |
+| Namibian businesses' plans | Pay in rand through PayFast, or another provider | Windhoek billing |
+| Production hosting | Vercel Pro (recommended 2026-10-26; Hobby is for non-commercial use) with Supabase Pro in London or Paris; or other | Phase 4 |
+| Business email | Forwarding to Gmail, or a mailbox (Google Workspace, Zoho...) | Support address, store accounts |
+| Store accounts | Organisation accounts (need the company and D-U-N-S) or a personal Google account first (needs 12 testers for 14 days) | Phase 6 |
+| iOS bundle identifier | `com.lekkerfix.app` (matches Android) or other; permanent after the first upload | First iOS build |
+| Terms of use content | Draft by Claude, reviewed by rikus and ideally a lawyer | Going live |
+
+## Phase 1: Website readiness
+
+**Status:** In progress. **Who:** mostly [Claude], reviews by [You]. **Depends on:** nothing. **Done when:** every journey below works on a preview deployment at phone, tablet and desktop width, the gaps found are fixed or deliberately deferred, and rikus has looked at it.
+
+- [x] Premium Marketplace look rolled out on web and app (PR #28, approved 2026-11-05).
+- [x] Lint, typechecks, tests and a production build pass (2026-11-05).
+- [ ] [Claude] Now: send the business an email when the team approves it (copy already promises one).
+- [ ] [Claude] Now, [Approval]: draft a Terms of use page and update `/privacy` (operator once decided, PayFast, Resend, Google sign-in, Namibia if it launches there); link Terms from the footer, sign-up and the app. Ideally reviewed by a lawyer [You].
+- [ ] [Claude] Now: README and mobile README say Node 22; small fixes from the review.
+- [ ] [Claude + You] Waits for Phase 4's preview: walk through every page and journey signed out, as a customer, as a business and as an admin, at about 390, 768 and 1440 px; forms, errors, empty states, keyboard focus, zoom and large text; booking from request to review; turning down and handing back.
+- [ ] [Claude] Waits for the walk-through: fix bugs found; accessibility (WCAG 2.2 AA), speed (Lighthouse) and security checks.
+- [ ] [Claude] Waits for the launch-area decision: market settings for the chosen areas (Western Cape places beyond the metro if needed; Windhoek places, +264 WhatsApp and address box if Windhoek launches).
+- Not for launch unless rikus approves: About page, Help menu, header account link, filtering by check, maps on results, quotes, calendars.
+
+## Phase 2: Backend, database and security
+
+**Status:** In progress (rules exist; review not done). **Who:** [Claude], with [You] in the Supabase dashboard. **Depends on:** nothing; the production checks wait for Phase 4. **Done when:** migrations are all run in production, access rules are reviewed, auth emails come from LekkerFix's own sender, and secrets live only in Vercel and Supabase.
+
+- [x] Row level security on every table; database tests for subscriptions (`npm run test:db`).
+- [ ] [You] Now: run any missing migrations (1 to 9) in Supabase, in order.
+- [ ] [Claude] Now: review every policy, trigger and `security definer` function and the `/api/v1` endpoints for who can read and change what; extend the database tests beyond subscriptions.
+- [ ] [Claude] Now, [Approval]: security headers (content security policy and others) in `next.config.ts`; pin the Vercel region next to Supabase in `vercel.json`.
+- [ ] [You] Waits for Resend (Phase 4): turn on Confirm email and set custom SMTP in Supabase Auth, sender name "LekkerFix".
+- [ ] [You] Waits for the domain: Supabase Auth site URL and redirect URLs for `https://www.lekkerfix.com`, the app and Expo Go; Google sign-in published with `lekkerfix.com`.
+- [ ] [Claude] Later, [Approval]: move photos to Supabase Storage before traffic grows (new migration; no change to how people use it).
+- [ ] [You + Provider] Waits for hosting: Supabase Pro for production (daily backups) and a test of restoring a backup.
+- Rules: no destructive database changes or workflow changes without rikus's approval; secrets never in `NEXT_PUBLIC_`/`EXPO_PUBLIC_` variables, the repo or docs.
+
+## Phase 3: Company and administration
+
+**Status:** Blocked: awaiting the ownership decision. **Who:** [You] and [Provider]. **Runs in parallel** with Phases 1 and 2. **Done when:** the company exists with its documents, bank account, tax registration, business email and a contact address, ready for PayFast, Apple and Google.
+
+- [ ] [You] Now: agree ownership and roles (shareholders, directors, any agreement between founders). Nothing below assumes rikus is the only owner.
+- [ ] [You + Provider] Waits for ownership: reserve the name and register a private company (Pty) Ltd at CIPC; keep the registration certificate (CoR 14.3) and the MOI. Check the LekkerFix trademark at CIPC at the same time (lekkerfix.co.za belongs to someone else).
+- [ ] [You + Provider] Waits for CIPC: open a business bank account in the company's name (PayFast pays out into it).
+- [ ] [You + Provider] Waits for CIPC: income tax is registered with SARS through CIPC; confirm it, and ask an accountant about VAT (compulsory above SARS's turnover threshold), provisional tax and annual CIPC returns.
+- [ ] [You + Provider] Waits for CIPC: apply for a free D-U-N-S number (Dun & Bradstreet) in the company's exact legal name; Apple and Google organisation accounts need it, and it can take weeks.
+- [ ] [You] Now: domain email (`hello@lekkerfix.com` forwarding or a mailbox, plus a support address); Porkbun two-factor login and auto-renew.
+- [ ] [You] Waits for CIPC: a company address and phone number you're willing to show publicly (stores, PayFast and the privacy policy show them).
+- [ ] [You + Provider] Waits for the launch-area decision: if launching in Windhoek, ask an adviser whether a Namibian registration or data-protection steps are needed.
+
+## Phase 4: Domain and public website
+
+**Status:** Not started (domain bought). **Who:** [You] for accounts and settings, [Claude] for code and checks. **Depends on:** a preview can start now; going live needs Phases 1 and 2, and the legal pages from Phase 1. Payments are not needed to go live if billing starts off.
+
+Needed before going live:
+- [x] `lekkerfix.com` bought at Porkbun (2026-10-17); `www.lekkerfix.com` chosen as the main address.
+- [ ] [You] Now: Vercel account, import the repo, preview deployment (no domain yet). Production use needs Vercel Pro [Approval: cost].
+- [ ] [You] Waits for the hosting decision: production Supabase project (Pro, London or Paris), migrations 1 to 9, `npm run create-admin`.
+- [ ] [You] Production variables in Vercel: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL=https://www.lekkerfix.com`, `CRON_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`; PayFast and `SUBSCRIPTIONS_REQUIRED` per Phase 5 (see `.env.example`).
+- [ ] [You] Resend: verify `notifications.lekkerfix.com` with the DNS records at Porkbun; use it for Supabase's SMTP too.
+- [ ] [You] Point `lekkerfix.com` and `www` at Vercel at Porkbun; Vercel issues HTTPS and redirects the bare domain to `www`.
+- [ ] [Claude + You] Deploy, then test on the live address on a phone and a computer: sign-up and login (email and Google), password reset, business sign-up, approval, services and photos, a real request from search to review, emails arriving, crons running (Vercel's cron log).
+- [ ] [Claude] Check nothing points at localhost or a PC address, and the site works with no development machine running.
+
+Soon after going live (not required to go live):
+- [ ] [Claude] Waits for [Approval]: error monitoring (for example Sentry) and privacy-friendly analytics (for example Vercel Analytics); both need privacy-policy lines.
+- [ ] [You] An uptime check on the home page and `/api/payfast/notify`.
+
+## Phase 5: Payments and subscriptions
+
+**Status:** In progress: code built (PR #29); accounts not started; **when businesses start paying is awaiting rikus's decision.** **Who:** [Claude] code and tests, [You] and [Provider] for PayFast. **Done when:** a live R 80 payment made by rikus is activated by PayFast's notification, appears in admin, and is cancelled again; and the chosen start option is switched on.
+
+The plans (decided 2026-11-05): Solo R 80 a month (one person), Team R 120 a month (two or more people in the business), per business, monthly by card through PayFast, chosen only after LekkerFix approves the business. How it works: `docs/subscriptions.md`.
+
+Order:
+1. [x] Plans, checkout, verified notifications (signature, sender, merchant, PayFast validation, amount, once only), renewals, failed payments with 7 days' grace, pausing, cancellation to the end of the paid month, entitlements (`canTakeNewWork`, `listableBusinessIds`), admin view, emails, tests.
+2. [ ] [You] Now: PayFast **sandbox** account; [Claude + You] Waits for a preview deployment: run the sandbox test plan in `docs/subscriptions.md` and fix what differs.
+3. [ ] [You + Provider] Waits for the company and bank account: live PayFast merchant account in the company's name, verified (company documents, director ID, bank confirmation); enable Recurring Billing; set the passphrase.
+4. [ ] [You] Waits for 3: live keys and `PAYFAST_MODE=live` in Vercel Production; one real R 80 payment, check, cancel, refund in PayFast.
+5. [ ] [You] Waits for the decision below: switch billing on, tell businesses, and later set `SUBSCRIPTIONS_REQUIRED=true` on the date announced.
+
+Start options (**Awaiting rikus's decision**): A, launch free and switch billing on once PayFast live is ready; B, a free founding period for early businesses, then plans required; C, plans required from day one (going live waits for steps 3 and 4). A and B let the website go live before the company and PayFast are ready.
+
+The apps (decided 2026-11-05): the apps never sell plans; they show the plan's status only, with no prices, buy buttons or links to where plans are sold. Google Play allows apps that only use what was bought elsewhere when nothing can be bought in the app. Apple requires in-app purchase for unlocking digital features (guideline 3.1.1); the closest exception is 3.1.3(f), free companion apps to a paid web tool, with no purchasing or calls to action in the app. If Apple's review objects, the fallback is Apple's in-app purchase for the same plans (needs a development build and store products) [Approval]. Payments from customers to businesses are physical services outside both stores' billing, and stay outside LekkerFix for now.
+
+## Phase 6: Mobile apps
+
+A separate release from the website, after it. **Status:** In progress: the app is built and runs in Expo Go; store readiness not started. **Who:** [Claude] app work, [You] devices and store accounts, [Provider] Apple and Google review. **Depends on:** the live website (the app's API address must be `https://`), the privacy policy and terms, and the company plus D-U-N-S for organisation accounts. **Done when:** the apps are approved and live on Google Play and the App Store.
+
+- [x] Customer and business screens, Premium Marketplace look, icon, splash, Plus Jakarta Sans, account deletion in the app, minimal permissions (camera, location while open).
+- [ ] [You] Now: try the app in Expo Go on a real Android phone and an iPhone, with large text; [Claude] fix what you find.
+- [ ] [Claude] Waits for the iOS identifier decision: `ios.bundleIdentifier` in `app.json`, iOS settings in `eas.json`, iOS permission texts; README for iOS.
+- [ ] [You] Waits for the live website: an Expo account, EAS project, production variables (`EXPO_PUBLIC_API_URL=https://www.lekkerfix.com`, Supabase URL and publishable key) on expo.dev.
+- [ ] [Claude] Later, [Approval]: push notifications (would need a development build and EAS project; emails cover it for now).
+- [ ] [You + Provider] [Approval] Waits for the company and D-U-N-S: Google Play Console organisation account (US$25 once) and Apple Developer Program as an organisation (US$99 a year). A personal Google account works without a company but must run a closed test with 12 testers for 14 days first. Nobody creates these without rikus's go-ahead.
+- [ ] [Claude + You] Store material: screenshots, short and full descriptions, privacy policy link, Google's Data safety form, Apple's privacy labels, content rating, support URL, reviewer test logins (customer and business), notes explaining the plans are status-only.
+- [ ] [You] [Approval] Build with EAS (`production`), test the build, submit through internal or closed testing first, then for review. `com.lekkerfix.app` is permanent after the first upload.
+- Updates later: small fixes by over-the-air update (`eas update`); native changes need a new build and review.
+
+## Phase 7: Final checks before launch
+
+**Status:** Not started. **Who:** [Claude + You]. **Depends on:** Phases 1, 2 and 4 (5 and 6 when included). **Done when:** every box is ticked on the live site.
+
+- [ ] Website loads on `https://www.lekkerfix.com` and `lekkerfix.com` redirects; HTTPS valid.
+- [ ] Sign-up, confirmation email, login, Google login, password reset, account deletion (customer and business).
+- [ ] Business sign-up, admin approval and checks, approval email, services, prices and photos; listed in search for the launch areas.
+- [ ] Request without an account and with one; accept with an estimate, turn down, hand back, appointment, move, cancel, complete, confirm, review, complaint.
+- [ ] Messages, call and WhatsApp links (South African and, if launching there, Namibian numbers); every email arrives, from LekkerFix, not in spam; the day-before reminder runs.
+- [ ] Subscriptions behave as decided (off, or live and tested); sandbox can't unlock anything in production.
+- [ ] Access: a business sees only its own requests, customers see nothing of other customers, admin pages refuse non-admins, secrets only on the server.
+- [ ] Phones: the site on Android and iPhone browsers; the app on both if it launches together.
+- [ ] Privacy policy and terms published with the operator's name and address; `hello@lekkerfix.com` answered.
+- [ ] Error monitoring on and alerting someone; backups on; who to call and how to roll back a bad deploy (Vercel's instant rollback) written down.
+
+## Phase 8: Launch and after
+
+**Status:** Not started. **Who:** mostly [You]. **Depends on:** Phase 7.
+
+- [ ] [You] Waits for the area decision: choose the first areas (Windhoek and the Western Cape are planned; the Western Cape areas aren't chosen yet).
+- [ ] [You] Before opening to customers: sign up and approve businesses by hand in those areas (advice from 2026-10-26: about 30 to 50 businesses across about 5 services in one area), helped by the "For businesses" page.
+- [ ] [You] Then customers: local word of mouth, community groups and the businesses themselves sharing their LekkerFix page.
+- [ ] [You] Support: answer `hello@lekkerfix.com` and complaints in `/admin/complaints` within 2 working days, as the site promises.
+- [ ] [Claude + You] Watch errors, emails and payments weekly; fix bugs in small PRs; keep this roadmap current.
+- [ ] Apps launch when Phase 6 is done; more areas and markets after the first area works.
+
+## Decision log
+
+Newest first. Only decisions rikus made or confirmed.
+
+- **2026-11-05:** Roadmap added to CLAUDE.md as the source of truth for progress (rikus's request).
+- **2026-11-05:** Business subscriptions: Solo R 80, Team R 120, per business, PayFast; a plan can only be chosen after LekkerFix approves the business; the apps only show status and never sell plans (PR #29).
+- **2026-11-05:** Premium Marketplace approved as the identity, replacing Workbench; no header account link, About page, Help menu or check filters without separate approval (PR #28).
+- **2026-11-03:** Launch markets Windhoek and the Western Cape (Cape Town isn't the only one); Android and iOS; accepted job separate from confirmed appointment (PR #23); ask before adding maps to results.
+- **2026-10-27:** No quotes: customers choose a business; messages, reviews and complaints added.
+- **2026-10-18:** Optional customer accounts; requesting without an account stays.
+- **2026-10-17:** Name LekkerFix; `lekkerfix.com` bought at Porkbun; Android ID `com.lekkerfix.app`.
+- **2026-10-14:** Native Expo app rather than a wrapped website; keep Supabase.
+- **2026-10-12:** Supabase as the database; customers pay businesses directly.
