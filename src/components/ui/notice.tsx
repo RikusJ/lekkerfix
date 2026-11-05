@@ -4,7 +4,7 @@ import { CircleAlert, CircleCheck, Info } from "lucide-react";
 // A short note in a tinted box, always with an icon:
 //   leaf  "You don't need an account to ask for help." (and other good news)
 //   peach "Requests you made on this phone will be saved to your account."
-//         (information to act on; blue since Workbench, "info" is the same)
+//         (information to act on; blue, "info" is the same)
 //   sand  "Requests you send are saved on this phone." (plain information)
 //   alarm problems; pass role="alert" when it appears after an action.
 // Other props (id, data-testid, aria-*) go on the box.
