@@ -42,6 +42,7 @@ import { createUserClient } from "@/lib/supabase/server";
 
 const CHECK_FIELDS = "Please check the highlighted fields.";
 const NO_BUSINESS = "Set up your business first.";
+const SUBSCRIPTION_NEEDED = "Your LekkerFix plan isn't active, so you can't accept new requests. Choose a plan under Subscription.";
 
 async function ownBusiness(next: string) {
   const account = await requireBusinessAccount(next);
@@ -174,7 +175,9 @@ export async function acceptRequest(_: FormState, form: FormData): Promise<FormS
   const values = typedValues(form);
   if (!estimate || Object.keys(errors).length) return { error: CHECK_FIELDS, fields: errors, values };
 
-  if (!(await acceptLead(business, leadId, estimate, message, appointment))) {
+  const accepted = await acceptLead(business, leadId, estimate, message, appointment);
+  if (accepted === "subscription") return { error: SUBSCRIPTION_NEEDED, values };
+  if (!accepted) {
     return { error: "This request isn't waiting for you any more. Reload the page to see the latest.", values };
   }
   refresh();

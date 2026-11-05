@@ -4,6 +4,7 @@ import { emptyCatalog } from "@/lib/data";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSecretClient } from "@/lib/supabase/server";
 import { serviceIcons, type Business, type Catalog, type Listing, type PriceType, type Rating, type Service } from "@/lib/types";
+import { listableBusinessIds } from "./billing/entitlements";
 import { photoAddresses } from "./photos";
 
 // Every page that shows categories, businesses or listings depends on this
@@ -228,7 +229,11 @@ export async function getCatalog(): Promise<Catalog> {
 
   const services = (categories.data as CategoryRow[]).map(toService);
   const active = new Set(services.map((s) => s.slug));
-  const businessRows = businesses.data ?? [];
+  // Once subscriptions are required, only businesses whose plan is paid up
+  // (or in its grace period) are listed. The daily billing check and every
+  // payment refresh this list when that changes.
+  const listable = await listableBusinessIds(db);
+  const businessRows = (businesses.data ?? []).filter((b) => !listable || listable.has(b.id));
   const approved = new Set(businessRows.map((b) => b.id));
   const listed = (listings.data ?? [])
     .filter((l) => approved.has(l.business_id) && active.has(l.category))

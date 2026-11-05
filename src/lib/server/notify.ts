@@ -4,6 +4,7 @@ import { appointmentText } from "@/lib/appointments";
 import { estimateText } from "@/lib/jobs";
 import { createSecretClient } from "@/lib/supabase/server";
 import type { EstimatePart, Party } from "@/lib/types";
+import { subscriptionsRequired } from "./billing/settings";
 
 // Emails that tell people something happened: a new request for the
 // business a customer chose, its answer and estimate for the customer, the
@@ -595,4 +596,99 @@ export async function sendReminders(now = new Date()) {
     }
   }
   return jobs.length;
+}
+
+// --- Subscriptions ---------------------------------------------------------------
+
+// Emails to the business about its LekkerFix plan. PayFast also emails its
+// own receipts and card notices; these say what it means on LekkerFix.
+
+const subscriptionLink = () => `${siteUrl()}/business/subscription`;
+
+function sastDay(iso: string | null) {
+  if (!iso) return "";
+  return new Date(Date.parse(iso) + 2 * 3600_000).toLocaleDateString("en-ZA", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function planEmail(what: string, businessId: string, write: (business: Contact) => Email) {
+  later(what, async () => {
+    const business = await businessContact(businessId);
+    if (business) await sendEmail(write(business));
+  });
+}
+
+export function subscriptionStarted(businessId: string, plan: string) {
+  const name = plan === "team" ? "Team" : "Solo";
+  planEmail("subscription started", businessId, (b) => ({
+    to: b.email,
+    subject: `Your LekkerFix ${name} plan is active`,
+    lines: [
+      `Hi ${b.firstName},`,
+      `Thank you. PayFast confirmed your first payment, and your ${name} plan for ${b.name} is active. It renews every month until you cancel it.`,
+      "You can see your plan, payments and next payment date on your dashboard.",
+    ],
+    button: { label: "See your plan", url: subscriptionLink() },
+  }));
+}
+
+export function subscriptionPaymentFailed(businessId: string, graceUntil: string | null) {
+  planEmail("payment failed", businessId, (b) => ({
+    to: b.email,
+    subject: "Your LekkerFix payment didn't go through",
+    lines: [
+      `Hi ${b.firstName},`,
+      `PayFast couldn't take this month's payment for ${b.name}. It will try your card again over the next few days, so make sure there's money available, or give PayFast another card.`,
+      graceUntil && subscriptionsRequired()
+        ? `Nothing changes for your customers until ${sastDay(graceUntil)}. If it's still unpaid by then, your business is hidden from search until it's paid. Nothing is deleted.`
+        : "Your business keeps working for now. Nothing is deleted.",
+    ],
+    button: { label: "See your plan", url: subscriptionLink() },
+  }));
+}
+
+export function subscriptionSuspended(businessId: string) {
+  planEmail("subscription paused", businessId, (b) => ({
+    to: b.email,
+    subject: "Your LekkerFix plan is paused",
+    lines: [
+      `Hi ${b.firstName},`,
+      subscriptionsRequired()
+        ? `We didn't receive this month's payment for ${b.name}, so it's hidden from search and can't accept new requests for now. You can still finish the jobs you've accepted. Your details, services, photos and reviews are all kept.`
+        : `We didn't receive this month's payment for ${b.name}, so your plan is paused. Your details, services, photos and reviews are all kept.`,
+      "Choose a plan again on your dashboard to switch everything back on.",
+    ],
+    button: { label: "Choose a plan", url: subscriptionLink() },
+  }));
+}
+
+export function subscriptionCancelling(businessId: string, paidUntil: string | null) {
+  planEmail("subscription cancelled", businessId, (b) => ({
+    to: b.email,
+    subject: "Your LekkerFix plan is cancelled",
+    lines: [
+      `Hi ${b.firstName},`,
+      `You cancelled the LekkerFix plan for ${b.name}. PayFast won't take any more payments.`,
+      paidUntil
+        ? `Everything keeps working until ${sastDay(paidUntil)}, the end of the month you've paid for. Your details are kept, and you can choose a plan again whenever you like.`
+        : "Your details are kept, and you can choose a plan again whenever you like.",
+    ],
+    button: { label: "See your plan", url: subscriptionLink() },
+  }));
+}
+
+export function subscriptionEnded(businessId: string) {
+  planEmail("subscription ended", businessId, (b) => ({
+    to: b.email,
+    subject: "Your LekkerFix plan has ended",
+    lines: [
+      `Hi ${b.firstName},`,
+      `The LekkerFix plan for ${b.name} has ended. Your details, services, photos and reviews are kept, and you can choose a plan again whenever you like.`,
+    ],
+    button: { label: "Choose a plan", url: subscriptionLink() },
+  }));
 }

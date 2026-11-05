@@ -14,6 +14,7 @@ import {
   CalendarDays,
   Circle,
   CircleCheck,
+  CreditCard,
   Hourglass,
   Images,
   Inbox,
@@ -25,9 +26,10 @@ import {
   UserRound,
   type LucideIcon,
 } from "lucide-react-native";
-import type { LeadsResponse } from "@shared/api/contract";
+import type { LeadsResponse, SubscriptionResponse } from "@shared/api/contract";
 import { site } from "@shared/config";
 import { getService } from "@shared/data";
+import { getPlan, subscriptionLabel } from "@shared/subscriptions";
 import type { Account, OwnBusiness, OwnListing } from "@shared/types";
 import { Badge, Button, Card, EmptyState, ErrorView, Heading, LoadingView, Notice, Screen, Text, Title } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -47,6 +49,7 @@ export function Dashboard({ account, business, flash }: { account: Account; busi
   const leads = useResource(api.getLeads);
   const listings = useResource(api.getListings);
   const photos = useResource(api.getPhotos);
+  const plan = useResource(api.getSubscription);
   const [refreshing, setRefreshing] = useState(false);
   const service = getService(catalog, business.service);
   // Back in front: pick up an approval (or a pause) as well as new requests.
@@ -55,7 +58,7 @@ export function Dashboard({ account, business, flash }: { account: Account; busi
   async function refresh() {
     setRefreshing(true);
     try {
-      await Promise.all([refreshAccount(), leads.refresh(), listings.refresh(), photos.refresh()]);
+      await Promise.all([refreshAccount(), leads.refresh(), listings.refresh(), photos.refresh(), plan.refresh()]);
     } finally {
       setRefreshing(false);
     }
@@ -98,7 +101,7 @@ export function Dashboard({ account, business, flash }: { account: Account; busi
 
       {refreshError && !refreshing ? <Notice tone="error">{refreshError}</Notice> : null}
 
-      <StatusBanner business={business} />
+      <StatusBanner business={business} plan={plan.data ?? null} />
 
       {approved ? <Requests business={business} leads={leads} /> : checklist}
       {approved ? checklist : <Requests business={business} leads={leads} />}
@@ -120,8 +123,39 @@ function TeamNote({ note }: { note: string }) {
 
 // Where the business stands. Live is one short line with the way to the
 // public page; waiting and paused say what happens next.
-export function StatusBanner({ business }: { business: OwnBusiness }) {
+//
+// The plan only ever shows as a status: the app doesn't sell plans or say
+// where they're sold (Apple's and Google's payment rules), so a business
+// whose plan isn't active is told what that means and how to reach us.
+export function StatusBanner({ business, plan }: { business: OwnBusiness; plan: SubscriptionResponse | null }) {
   const { refresh } = useCatalogState();
+  if (business.status === "approved" && plan && !plan.entitled) {
+    return (
+      <Notice
+        tone="warning"
+        icon={CreditCard}
+        title="Your business isn't listed right now"
+        testID="status-plan-inactive"
+        action={
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={Mail}
+            onPress={() => void Linking.openURL(`mailto:${site.supportEmail}`)}
+            accessibilityLabel={`Email ${site.supportEmail}`}
+            testID="email-support-plan"
+          >
+            {`Email ${site.supportEmail}`}
+          </Button>
+        }
+      >
+        <Text>
+          Your LekkerFix plan isn't active, so customers can't find you and you can't accept new requests. You can still
+          finish the jobs you've accepted. Your details, services and reviews are kept.
+        </Text>
+      </Notice>
+    );
+  }
   if (business.status === "approved") {
     return (
       <Notice
@@ -144,7 +178,9 @@ export function StatusBanner({ business }: { business: OwnBusiness }) {
             See your public page
           </Button>
         }
-      />
+      >
+        {planLine(plan)}
+      </Notice>
     );
   }
   if (business.status === "suspended") {
@@ -181,6 +217,14 @@ export function StatusBanner({ business }: { business: OwnBusiness }) {
       <TeamNote note={business.note} />
     </Notice>
   );
+}
+
+// "Your plan: Solo, Active". Read-only, with no price (store rules).
+function planLine(plan: SubscriptionResponse | null) {
+  const sub = plan?.subscription;
+  if (!sub || sub.status === "cancelled") return undefined;
+  const name = getPlan(sub.plan)?.name ?? "LekkerFix";
+  return <Text testID="plan-status">{`Your plan: ${name}, ${subscriptionLabel(sub)}`}</Text>;
 }
 
 const links: { label: string; detail: string; href: string; icon: LucideIcon; testID: string }[] = [

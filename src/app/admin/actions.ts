@@ -4,6 +4,7 @@ import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { groups } from "@/lib/data";
 import { requireAdmin } from "@/lib/server/auth";
+import { stopBillingForDeletion } from "@/lib/server/billing/store";
 import { CATALOG_TAG } from "@/lib/server/catalog";
 import { checked, int, slugify, text, typedValues, type FormState } from "@/lib/server/form";
 import { resolveComplaint } from "@/lib/server/complaints";
@@ -129,6 +130,10 @@ export async function deleteBusiness(_: FormState, form: FormData): Promise<Form
   const id = text(form, "id", 40);
   if (!isUuid(id)) return { error: "That business no longer exists." };
 
+  // Stop its PayFast payments first, so a deleted business is never charged.
+  if (!(await stopBillingForDeletion(id))) {
+    return { error: "We couldn't stop this business's subscription at PayFast. Try again in a few minutes." };
+  }
   const db = await createUserClient();
   const { error } = await db.from("businesses").delete().eq("id", id);
   if (error) return failed("Couldn't delete the business", error);
@@ -314,6 +319,10 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
   if (readError) return failed("Couldn't load the account", readError);
   if (profile?.role === "admin") return { error: "Remove their admin role first." };
 
+  const { data: owned } = await db.from("businesses").select("id").eq("owner_id", id).maybeSingle();
+  if (owned && !(await stopBillingForDeletion((owned as { id: string }).id))) {
+    return { error: "We couldn't stop this business's subscription at PayFast. Try again in a few minutes." };
+  }
   const { error } = await createSecretClient().auth.admin.deleteUser(id);
   if (error) return failed("Couldn't delete the account", error);
   updateTag(CATALOG_TAG);

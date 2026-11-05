@@ -9,7 +9,8 @@ import { leadChange } from "../lead";
 export const POST = leadChange(async ({ business }, lead, request) => {
   const { estimate, appointment, message, errors } = readAcceptInput(jsonFields(await readBody(request)));
   if (!estimate || Object.keys(errors).length) return fail(400, CHECK_FIELDS, errors);
-  return (await acceptLead(business, lead.id, estimate, message, appointment))
-    ? null
-    : fail(409, "This request is no longer waiting for you.");
+  const accepted = await acceptLead(business, lead.id, estimate, message, appointment);
+  // The app doesn't sell plans (store rules): it only says what's wrong.
+  if (accepted === "subscription") return fail(403, "Your LekkerFix plan isn't active, so you can't accept new requests.");
+  return accepted ? null : fail(409, "This request is no longer waiting for you.");
 });

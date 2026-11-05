@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Ban, ChevronRight, Circle, CircleCheck, Hourglass, Inbox, PartyPopper } from "lucide-react";
+import { ArrowUpRight, Ban, ChevronRight, Circle, CircleCheck, CreditCard, Hourglass, Inbox, PartyPopper } from "lucide-react";
 import { DashboardHeading } from "@/components/dashboard-shell";
 import { Badge, ButtonLink, Card, EmptyState, Notice } from "@/components/ui";
 import { site } from "@/lib/config";
 import { getService } from "@/lib/data";
 import { requireBusinessAccount } from "@/lib/server/auth";
+import { canTakeNewWork } from "@/lib/server/billing/entitlements";
 import { getCatalog } from "@/lib/server/catalog";
 import { leadsFor } from "@/lib/server/jobs";
 import { ownListings } from "@/lib/server/listings";
@@ -26,12 +27,13 @@ export default async function BusinessOverviewPage({ searchParams }: Props) {
   const business = account.business;
   if (!business) return <SetupBusiness account={account} />;
 
-  const [params, catalog, listings, leads, photos] = await Promise.all([
+  const [params, catalog, listings, leads, photos, paidUp] = await Promise.all([
     searchParams,
     getCatalog(),
     ownListings(await createUserClient(), business.id),
     business.status === "approved" ? leadsFor(business) : null,
     ownPhotos(business.id),
+    canTakeNewWork(business.id),
   ]);
   const photoCount = (photos.cover ? 1 : 0) + photos.work.length;
   const service = getService(catalog, business.service);
@@ -55,7 +57,7 @@ export default async function BusinessOverviewPage({ searchParams }: Props) {
           </Notice>
         )}
 
-        <StatusCard business={business} listings={listings} />
+        <StatusCard business={business} listings={listings} paidUp={paidUp} />
       </div>
 
       <Checklist business={business} listings={listings} photoCount={photoCount} />
@@ -132,7 +134,23 @@ export default async function BusinessOverviewPage({ searchParams }: Props) {
 }
 
 // Where the business stands with LekkerFix, and what to do about it.
-function StatusCard({ business, listings }: { business: OwnBusiness; listings: OwnListing[] }) {
+function StatusCard({ business, listings, paidUp }: { business: OwnBusiness; listings: OwnListing[]; paidUp: boolean }) {
+  // Approved, but its plan isn't paid up (once plans are required): hidden
+  // from search until it is.
+  if (business.status === "approved" && !paidUp) {
+    return (
+      <Card tone="sand" className="border-2 border-brand-600">
+        <StatusTitle icon={<CreditCard className="text-brand-700" />}>Choose a plan to go live</StatusTitle>
+        <p className="mt-2">
+          Your business is approved. Customers can find you and send you requests once you have a LekkerFix plan. Your
+          details, services and photos are kept either way.
+        </p>
+        <ButtonLink href="/business/subscription" className="mt-4">
+          See the plans
+        </ButtonLink>
+      </Card>
+    );
+  }
   if (business.status === "approved") {
     return (
       <Card tone="leaf" className="text-leaf-ink">

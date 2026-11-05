@@ -14,7 +14,7 @@ The repo is `RikusJ/fixora` (the product's first name); the product is written "
 
 ## Architecture
 
-- **Website** (repo root): Next.js 16 App Router with Cache Components, React 19, TypeScript, Tailwind CSS 4, lucide-react, Supabase (Postgres and Auth) via `@supabase/ssr`. Pages in `src/app/`, server-only data code in `src/lib/server/`, the JSON API for the app in `src/app/api/v1/` (contract: `src/lib/api/contract.ts`), database changes as numbered SQL files in `supabase/migrations/` (the owner runs them by hand in the Supabase SQL Editor, so say so when a change adds one).
+- **Website** (repo root): Next.js 16 App Router with Cache Components, React 19, TypeScript, Tailwind CSS 4, lucide-react, Supabase (Postgres and Auth) via `@supabase/ssr`, PayFast for business subscriptions (`src/lib/server/billing/`, `docs/subscriptions.md`). Pages in `src/app/`, server-only data code in `src/lib/server/`, the JSON API for the app in `src/app/api/v1/` (contract: `src/lib/api/contract.ts`), database changes as numbered SQL files in `supabase/migrations/` (the owner runs them by hand in the Supabase SQL Editor, so say so when a change adds one).
 - **App** (`mobile/`): Expo SDK 58, React Native 0.88, Expo Router, TypeScript, lucide-react-native. It has no database of its own: it calls the website's `/api/v1` and signs in with the same Supabase project. Everything must run in Expo Go. Android and iOS are both targets; today's build setup and docs are Android-only.
 - **Shared code:** the app imports the pure modules in `src/lib/` (search, places, prices, jobs, appointments, config, types, the API contract...) as `@shared/*`. A change there changes both platforms, so check it against both. Those files must not import packages or server code (`mobile/README.md`, "Code shared with the website").
 - **Before working in `mobile/`, read `mobile/AGENTS.md` and follow it.**
@@ -28,9 +28,11 @@ The repo is `RikusJ/fixora` (the product's first name); the product is written "
 | root | `npx next typegen`, then `npx tsc --noEmit` | Typecheck (no script for it). On a fresh clone `typegen` must run first, or `tsc` fails on the generated `PageProps` types; `npm run dev`/`build` also generate them. |
 | root | `npm run create-admin` | Makes an admin account from `.env.local`. |
 | `mobile/` | `npm run start` / `android` / `web` | Expo dev server, Android, or the app in a browser. |
+| root | `npm test` | Node's test runner on `tests/*.test.ts` (PayFast and subscriptions; Node 22.18+). |
+| root | `DATABASE_URL=... npm run test:db` | Every migration plus `tests/database/*.test.sql` on a throwaway Postgres 16+ (never Supabase). |
 | `mobile/` | `npm run typecheck` | `tsc --noEmit` for the app. |
 
-There are **no automated tests, no visual test setup and no CI**. Don't claim a check ran unless you ran it.
+The automated tests cover subscriptions only. There's **no visual test setup and no CI**. Don't claim a check ran unless you ran it.
 
 ## Product rules
 
@@ -41,6 +43,16 @@ Confirmed decisions:
 - **Customer accounts are optional.** Requesting without an account (a private link to the request) must keep working. Accounts are customer or business, chosen at sign-up.
 - **Maps:** don't add a map to search results without asking first.
 - **Payments:** customers pay businesses directly. Prices are shown and saved with a request, but nothing is paid in the app. This is the current model, not a permanent limit.
+
+### Business subscriptions
+
+Businesses pay LekkerFix a monthly plan (added 2026-11-05; how it works: `docs/subscriptions.md`). Solo R 80 (one person) and Team R 120 (two or more), per business, monthly, by card through PayFast's hosted checkout. No per-seat charges, annual plans, free trials, or fees for cancelling or changing plan without the owner's approval.
+- A plan is active only after PayFast's notification passes every check on the server (`src/lib/server/billing/`). Never activate from a redirect, the browser or the app, and never store card details or put PayFast credentials in `NEXT_PUBLIC_` variables or shared code.
+- Statuses: pending, active, payment_failed, past_due, suspended, cancelled (`src/lib/subscriptions.ts`). Payment problems get a grace period; nothing is deleted. Cancelling runs to the end of the paid month.
+- Enforcement is server-side (`canTakeNewWork`, `listableBusinessIds`) and only when `SUBSCRIPTIONS_REQUIRED=true`: an unpaid business isn't listed and can't accept new requests, but can finish accepted jobs.
+- People in a business (`business_members`, names only, the owner counts as one) decide which plan fits; the database enforces the limit.
+- **The apps never sell plans:** no prices, buy buttons, or links or directions to where plans are sold (Apple 3.1.1/3.1.3, Google Play Payments). They only show the plan's status. In-app purchase needs the owner's decision first; the backend takes other providers in the same table.
+- Prices live in `src/lib/subscriptions.ts` and `subscription_plans` (migration 9): change both.
 
 ### Booking
 
@@ -122,5 +134,6 @@ Design work isn't done until it has been seen. Where a browser is available, run
 
 - Root: `npm run lint`, then `npx next typegen` and `npx tsc --noEmit`. App: `npm run typecheck` in `mobile/` plus the checks in `mobile/AGENTS.md`.
 - A change to `src/lib/` shared code: typecheck both.
-- A new migration: say it must be run in Supabase before deploying.
+- A new migration: say it must be run in Supabase before deploying, and run `npm run test:db` if a Postgres is available.
+- A change to subscriptions or PayFast: `npm test`.
 - Update `README.md` / `mobile/README.md` when behaviour, setup or commands change.

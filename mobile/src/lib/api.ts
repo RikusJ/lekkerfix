@@ -37,6 +37,7 @@ import type {
   DeclineInput,
   LeadResponse,
   LeadsResponse,
+  SubscriptionResponse,
   ListingActiveInput,
   ListingInput,
   ListingResponse,
@@ -320,6 +321,9 @@ export const api = {
 
   // Empty lists until the business is approved.
   getLeads: () => request<LeadsResponse>("/business/leads", { auth: true }),
+  // The business's LekkerFix plan, read-only. The app never sells plans or
+  // points to where they're sold (Apple's and Google's payment rules).
+  getSubscription: () => request<SubscriptionResponse>("/business/subscription", { auth: true }),
   getLead: (leadId: string) => request<LeadResponse>(`/business/leads/${id(leadId)}`, { auth: true }),
   // Accepts a request with an estimate of when the business can do it. Not
   // an appointment: that is agreed afterwards and set with setAppointment.

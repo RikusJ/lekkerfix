@@ -14,8 +14,9 @@ This repository holds the website (Next.js, at the root) and the Android and iOS
 2. **An admin reviews it** at `/admin/businesses`, ticks the checks they've confirmed (ID, background, licence, insurance) and approves it. Only confirmed checks are shown to customers.
 3. **The business adds its services, prices and photos** at `/business/services` and `/business/photos`: a fixed price, a starting price, an hourly rate or no set price, plus a logo, a cover photo and up to 12 photos of its work. Approved businesses appear in search, on the home page and on their profile at `/pros/[slug]`, with their photos and star rating.
 4. **A customer requests a job from a business**: they search for what they need, where and when (the home page), see the businesses that do it there with their photos and prices (`/pros`), open one (`/pros/[slug]`) and press Book on one of its services. The request (`/request`) has three steps: the service (one of the business's listed services, or "Something else" to describe work it doesn't list, with the price agreed directly), the preferred day and time of day (or "As soon as possible" for services that take emergency call-outs), then the details to confirm (the problem, photos, the address and how to reach them). `/request` without a business sends them to `/pros`. Customers don't need an account: their request gets a private link (`/jobs/[id]`). Customers who want one can sign up at `/signup/customer` (with an email or with Google): their requests are then saved to it, so they see them on any device, and their details are filled in next time.
-5. **The business accepts or turns it down** from `/business/requests`. It sees the customer's name, number and address straight away, so it can call or WhatsApp them first, then accept or say why it can't (the customer then chooses another, and this business can't be chosen for that request again). Accepting means the business will do the work: it gives an estimated day or days, not an appointment. The two then agree the exact time by message or phone, and the business enters it as the appointment: see [Booking: how it works](#booking-how-it-works). The two can send messages on the request from the start. The customer pays the business directly; online payments aren't built yet.
-6. **Afterwards** the business marks the job completed, and the customer confirms it (then leaves a star review, which shows on the business's profile) or reports a problem. If the business didn't do what it should, the customer logs a complaint; the LekkerFix team sees it at `/admin/complaints` and answers within 2 working days.
+5. **The business accepts or turns it down** from `/business/requests`. It sees the customer's name, number and address straight away, so it can call or WhatsApp them first, then accept or say why it can't (the customer then chooses another, and this business can't be chosen for that request again). Accepting means the business will do the work: it gives an estimated day or days, not an appointment. The two then agree the exact time by message or phone, and the business enters it as the appointment: see [Booking: how it works](#booking-how-it-works). The two can send messages on the request from the start. The customer pays the business directly; LekkerFix doesn't take customer payments.
+6. **Businesses pay LekkerFix a monthly plan** (Solo R 80 for one person, Team R 120 for two or more) at `/business/subscription`, by card through PayFast. Once plans are required (`SUBSCRIPTIONS_REQUIRED`), a business needs a paid-up plan to be listed and accept new requests. See [Business subscriptions](docs/subscriptions.md).
+7. **Afterwards** the business marks the job completed, and the customer confirms it (then leaves a star review, which shows on the business's profile) or reports a problem. If the business didn't do what it should, the customer logs a complaint; the LekkerFix team sees it at `/admin/complaints` and answers within 2 working days.
 
 ## Booking: how it works
 
@@ -52,9 +53,10 @@ The app's older builds keep working: accepting with a day and time (the old way)
 | Everyone | Sign up as a customer or a business (email or Google), log in, reset password | `/signup`, `/login`, `/forgot-password`, `/welcome` |
 | Businesses | Sign up | `/signup/business` |
 | Businesses | Requests (accept with an estimate, turn down, set the appointment, hand back, mark completed, messages), schedule, services and prices, photos, business profile | `/business` |
+| Businesses | Subscription: choose, pay for, change or cancel a plan, the people in the business, payments | `/business/subscription` |
 | Customers and businesses | Delete their account (also in the app) | `/account/delete` |
 | Everyone | Privacy policy (also linked in the app and for Google Play) | `/privacy` |
-| Admin | Approve and check businesses, edit service categories, see requests and accounts, answer complaints, hide reviews | `/admin` |
+| Admin | Approve and check businesses, edit service categories, see requests and accounts, answer complaints, hide reviews, see subscriptions and PayFast notifications | `/admin` |
 
 ## Set up (Windows PowerShell)
 
@@ -63,7 +65,7 @@ You need Node.js 20 or newer and a free Supabase account.
 ### 1. Create the Supabase project
 
 1. Go to [supabase.com/dashboard](https://supabase.com/dashboard) and create a new project. Pick the region closest to your customers and save the database password somewhere safe.
-2. In the project, open **SQL Editor**, click **New query**, and run the eight files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
+2. In the project, open **SQL Editor**, click **New query**, and run the nine files in `supabase/migrations` in order. From the project folder in PowerShell, this copies the first one so you can paste it:
 
    ```powershell
    Get-Content supabase\migrations\20261012150000_initial_schema.sql -Raw | Set-Clipboard
@@ -111,7 +113,13 @@ You need Node.js 20 or newer and a free Supabase account.
    Get-Content supabase\migrations\20261104090000_job_estimates.sql -Raw | Set-Clipboard
    ```
 
-   All eight are safe to run again later. If you set up the project before a file existed, run just the newer ones, in order, **before** you deploy the code that needs them: the site reads the columns they add, so logging in and the app's signed-in screens fail until they have run.
+   Then the ninth, which adds business subscriptions (plans, PayFast payments and the people in a business). It only adds new tables:
+
+   ```powershell
+   Get-Content supabase\migrations\20261105090000_business_subscriptions.sql -Raw | Set-Clipboard
+   ```
+
+   All nine are safe to run again later. If you set up the project before a file existed, run just the newer ones, in order, **before** you deploy the code that needs them: the site reads the columns they add, so logging in and the app's signed-in screens fail until they have run.
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `http://localhost:3000` (your real domain once the site is live) and add these under **Redirect URLs**: `http://localhost:3000/**` (and `https://www.lekkerfix.com/**` once live), plus `lekkerfix://auth-callback` and `exp://**` for the app (see "Sign in with Google" below).
 4. While you're testing, you can turn off **Confirm email** under **Authentication > Sign In / Providers > Email**, so a new account can log in straight away. Turn it back on before you launch, and set up your own email sender under **Authentication > Emails > SMTP Settings**, with `LekkerFix` as the **Sender name**: Supabase's built-in sender only sends a few emails an hour (and every customer and business sign-up sends one), and the sender name is what people see on their sign-up and password reset emails.
 
@@ -145,6 +153,10 @@ LekkerFix emails people when something happens: a new request for the business t
 
 Customers who send a request without an account can give an email address for news about it (it's optional); without one they see the news on their request's page instead (it updates by itself).
 
+### Business subscriptions (optional while testing)
+
+Businesses pay for a Solo or Team plan through PayFast's secure checkout. Until `PAYFAST_MERCHANT_ID`, `PAYFAST_MERCHANT_KEY` and `PAYFAST_PASSPHRASE` are set, they can see the plans but not pay, and nothing else changes. Start with a PayFast sandbox account; the steps, every setting and a test plan are in [docs/subscriptions.md](docs/subscriptions.md). PayFast must reach `/api/payfast/notify` over the internet, so test payments on a Vercel preview deployment, not `localhost`. The daily subscription check runs from `vercel.json` with the same `CRON_SECRET` as the reminders.
+
 ### 3. Install, create your admin account, and run
 
 ```powershell
@@ -167,6 +179,7 @@ To make someone else an admin later, run `npm run create-admin` again with their
 - A request goes to the one business the customer chose. If that business turns it down or leaves LekkerFix, it goes to nobody until the customer chooses another; a business that turned a request down can't be chosen for it again.
 - Complaints go to the LekkerFix team only, never to the business. Admins can hide a review that breaks the rules; hidden reviews don't count in the rating.
 - Every account is a business account (admins too) or a customer account, chosen at sign-up and fixed after that (`profiles.account_type`); support can change it in the SQL Editor. A customer account can never own a business (a database trigger), and customers are kept out of the business area and the business endpoints.
+- Business subscriptions, payments and PayFast notifications are written only by the server, after PayFast's notification passes every check (docs/subscriptions.md). Owners read their own; admins read all; customers see none. Card details never reach LekkerFix.
 - Customers with an account read their own requests through their own session (row level security); only the server links a request to an account (`jobs.customer_id`), when a signed-in customer sends it or saves it with its link. A request is never saved to a login whose email isn't confirmed yet: with **Confirm email** on, the request a customer signs up from (`/signup/customer?job=<id>`) waits in that browser (an httpOnly cookie, never in the email) and is saved when they open the confirmation link or log in there; in another browser, the request's page still offers *Save to my account*. Signing up with an email that already has a login, confirmed or not, answers that there's already an account (log in, or reset the password). Businesses never see which account a request belongs to. Deleting a customer account cancels their requests that aren't booked yet; the rest stay, without the account, and still open with their links.
 - `SUPABASE_SECRET_KEY` is only used on the server and must never be put in a `NEXT_PUBLIC_` variable.
 
@@ -181,7 +194,8 @@ The app (`mobile/`) talks to the website through a JSON API under `/api/v1`. `sr
 
 ## Not built yet
 
-- Online payments: customers pay businesses directly for now.
+- Online payments from customers: customers pay businesses directly for now. (Businesses' own LekkerFix plans are paid online: see docs/subscriptions.md.)
+- Buying plans in the app: the app only shows a business's plan. See "The apps" in docs/subscriptions.md.
 - SMS and WhatsApp notifications. Emails go through Resend; customers without an email keep their request's link.
 - Photos are stored in the database, shrunk on the phone or in the browser before they're sent (under 400 KB for a request, 600 KB for a business photo). Move them to Supabase Storage before traffic grows.
 
@@ -222,6 +236,7 @@ The support address is `supportEmail` in `src/lib/config.ts`: `hello@lekkerfix.c
 ## Code map
 
 - `supabase/migrations/`: tables, access rules, triggers and the starting service categories.
+- `src/lib/server/billing/`: business subscriptions and PayFast (docs/subscriptions.md).
 - `src/lib/server/`: everything that talks to Supabase (`catalog.ts` for the public catalog, `auth.ts`, `jobs.ts` for requests, messages, reviews and complaints, plus the dashboards' data).
 - `src/lib/supabase/`: the Supabase clients and environment settings. `src/proxy.ts` keeps sign-ins fresh.
 - `src/app/`: pages. `business/` and `admin/` are the dashboards.
@@ -232,7 +247,7 @@ The support address is `supportEmail` in `src/lib/config.ts`: `hello@lekkerfix.c
 
 ## Stack
 
-- Website: Next.js 16.4 (App Router, Cache Components), React 19.3, TypeScript, Tailwind CSS 4, lucide-react icons, Supabase (Postgres and Auth) via `@supabase/ssr`, hosted on Vercel (`vercel.json` holds the reminder cron).
+- Website: Next.js 16.4 (App Router, Cache Components), React 19.3, TypeScript, Tailwind CSS 4, lucide-react icons, Supabase (Postgres and Auth) via `@supabase/ssr`, PayFast for business subscriptions, hosted on Vercel (`vercel.json` holds the reminder and subscription crons).
 - App: Expo SDK 58, React Native 0.88, Expo Router, TypeScript, lucide-react-native, run in Expo Go.
 
 ## Commands
@@ -246,5 +261,7 @@ At the root:
 | `npm run lint` | ESLint (skips `mobile/`) |
 | `npx next typegen`, then `npx tsc --noEmit` | Typechecks the website (there's no script for it). `typegen` writes the route types (like `PageProps`) into `.next/`; without it, or a `dev`/`build` run first, `tsc` fails on a fresh clone |
 | `npm run create-admin` | Creates an admin account, or makes an account an admin |
+| `npm test` | The automated tests (PayFast signatures and the subscription lifecycle; Node 22.18 or newer) |
+| `npm run test:db` | Runs every migration and the database tests on a throwaway Postgres: `DATABASE_URL=postgres://... npm run test:db` (never your Supabase project) |
 
-The app's commands are in [`mobile/README.md`](mobile/README.md). There are no automated tests or CI yet: check changes with the linter, the typecheckers and by trying them.
+The app's commands are in [`mobile/README.md`](mobile/README.md). There's no CI yet. The automated tests cover subscriptions only; check other changes with the linter, the typecheckers and by trying them.

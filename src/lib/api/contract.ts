@@ -29,6 +29,7 @@ import type {
   RequestListItem,
   Review,
 } from "../types";
+import type { SubscriptionSummary } from "../subscriptions";
 
 export type ApiError = {
   error: string;
@@ -227,6 +228,20 @@ export type ClaimRequestsInput = { ids: string[] };
 export type ClaimRequestsResponse = MyRequestsResponse & { added: number };
 
 // --- The signed-in business ----------------------------------------------------
+
+// GET /api/v1/business/subscription -> SubscriptionResponse
+//   The business's LekkerFix plan, read-only. The app never sells or links
+//   to plans (Apple's and Google's payment rules): businesses choose, pay,
+//   change and cancel on the website. `entitled` says whether the paid
+//   features work now (listing, accepting new requests); `required` whether
+//   a plan is needed at all yet. Accepting a request answers 403 when the
+//   plan isn't paid up and plans are required.
+export type SubscriptionResponse = {
+  subscription: SubscriptionSummary | null;
+  activePeople: number; // the owner included
+  entitled: boolean;
+  required: boolean;
+};
 
 // POST /api/v1/business BusinessInput -> 201 BusinessResponse (for an account that has no business yet; 409 if it has one)
 // PATCH /api/v1/business BusinessInput -> BusinessResponse
