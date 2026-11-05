@@ -36,7 +36,7 @@ function NavList({ items, label, pathname }: { items: NavItem[]; label?: string;
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-12 items-center gap-2.5 rounded-input border-2 px-3.5 py-2 text-[1.0625rem] leading-tight transition [&_svg]:size-[1.375rem] [&_svg]:shrink-0 ${
                   active
-                    ? "border-brand-600 bg-brand-100 font-bold text-ink [&_svg]:text-brand-700"
+                    ? "border-brand-600 bg-brand-50 font-bold text-heading [&_svg]:text-brand-700"
                     : "border-transparent font-semibold text-ink max-lg:border-line max-lg:bg-white hover:bg-white hover:text-ink lg:hover:border-line [&_svg]:text-ink-soft"
                 }`}
               >
@@ -53,7 +53,7 @@ function NavList({ items, label, pathname }: { items: NavItem[]; label?: string;
 
 // The business area's menu on a phone: a bar along the bottom of the screen
 // with the first `keep` items and More, which opens the rest above it. Like
-// the app's tab bar: the current item gets a pale green box behind its icon
+// the app's tab bar: the current item gets a pale blue box behind its icon
 // and a bold name, so it never relies on colour. Hidden on wide screens,
 // where the side menu shows.
 export function DashboardTabBar({ items, label, keep = 4 }: { items: NavItem[]; label?: string; keep?: number }) {
@@ -72,7 +72,7 @@ function isCurrent(item: NavItem, pathname: string) {
   return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
-const tabClass = "flex min-h-16 w-full min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 pb-1.5 pt-2 text-center leading-tight";
+const tabClass = "flex min-h-16 w-full min-w-0 flex-col items-center justify-center gap-0.5 px-0 pb-1.5 pt-2 text-center leading-tight";
 
 function TabFace({ icon, label, active }: { icon: ReactNode; label: string; active: boolean }) {
   return (
@@ -83,7 +83,7 @@ function TabFace({ icon, label, active }: { icon: ReactNode; label: string; acti
       >
         {icon}
       </span>
-      <span className={`max-w-full text-[1rem] tracking-[-0.01em] [overflow-wrap:anywhere] ${active ? "font-bold text-ink" : "font-medium text-ink-soft"}`}>
+      <span className={`max-w-full text-[1rem] tracking-[-0.03em] [overflow-wrap:anywhere] ${active ? "font-bold text-ink" : "font-medium text-ink-soft"}`}>
         {label}
       </span>
     </>

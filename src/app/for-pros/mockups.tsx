@@ -94,10 +94,9 @@ export function ProfileExample() {
       <p className="mt-5 font-bold">Services</p>
       <ul className="mt-1">
         {exampleServices.map((s) => (
-          <li key={s.name} className="flex items-baseline gap-2 border-b border-line py-2.5 last:border-0">
+          <li key={s.name} className="flex items-baseline justify-between gap-3 border-b border-line py-2.5 last:border-0">
             <span>{s.name}</span>
-            <span className="min-w-6 flex-1 translate-y-[-0.3em] border-b-2 border-dotted border-control" />
-            <span className="price font-bold">{s.price}</span>
+            <span className="price font-bold text-heading">{s.price}</span>
           </li>
         ))}
       </ul>

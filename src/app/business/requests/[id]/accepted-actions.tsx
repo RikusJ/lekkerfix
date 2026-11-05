@@ -166,7 +166,7 @@ function HandBackForm({ leadId, customer, onClose }: { leadId: string; customer:
             <label
               key={r.value}
               className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-input border-2 bg-white px-4 py-2.5 text-ink has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ink ${
-                reason === r.value ? "border-brand-600" : "border-control hover:border-ink"
+                reason === r.value ? "border-brand-600" : "border-control hover:border-brand-600"
               }`}
             >
               <input

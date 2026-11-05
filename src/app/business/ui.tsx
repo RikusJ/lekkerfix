@@ -129,7 +129,7 @@ export function ChoiceCards<T extends string>({
         {options.map((o) => (
           <label
             key={o.value}
-            className="flex min-h-14 cursor-pointer items-start gap-3 rounded-input border-2 border-control bg-white p-4 transition hover:border-ink hover:bg-brand-50 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-100"
+            className="flex min-h-14 cursor-pointer items-start gap-3 rounded-input border-2 border-control bg-white p-4 transition hover:border-brand-600 hover:bg-brand-50 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50"
           >
             {/* Uncontrolled on purpose: React resets a form after its action
                 to each input's default, so the default follows the choice. */}
@@ -172,7 +172,7 @@ export function CheckRow({
   defaultChecked?: boolean;
 }) {
   return (
-    <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-input border-2 border-control bg-white p-4 transition hover:border-ink hover:bg-brand-50 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-100">
+    <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-input border-2 border-control bg-white p-4 transition hover:border-brand-600 hover:bg-brand-50 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
       <input
         type="checkbox"
         name={name}

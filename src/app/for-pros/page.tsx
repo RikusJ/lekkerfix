@@ -32,10 +32,10 @@ export const metadata: Metadata = {
   description: `List your services and prices, add photos of your work, and get chosen by customers nearby. For tradespeople, cleaners, domestic workers, gardeners and every home-service business in ${site.launchAreas}.`,
 };
 
-// The page for businesses (Workbench): the slate hero with a real-size
+// The page for businesses (Premium Marketplace): the navy hero with a real-size
 // example request, what you get, your page as customers compare it, how a
 // job goes (with the real stage labels), the checks, every kind of service,
-// joining in four steps, questions, and a slate band to finish. No motion
+// joining in four steps, questions, and a navy panel to finish. No motion
 // beyond opening a question.
 
 const pillars = [
@@ -120,7 +120,7 @@ const questions = [
 export default function ForProsPage() {
   return (
     <>
-      <section aria-labelledby="for-pros-title" className="focus-on-dark bg-cocoa pb-14 pt-10 text-on-dark md:pb-20 md:pt-16">
+      <section aria-labelledby="for-pros-title" className="focus-on-dark bg-navy pb-14 pt-10 text-on-dark md:pb-20 md:pt-16">
         <div className={`${containerClass()} grid items-center gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]`}>
           <div className="min-w-0">
             <p className="text-lg font-bold text-apricot">{site.name} for businesses</p>
@@ -151,7 +151,7 @@ export default function ForProsPage() {
       </section>
 
       <section aria-labelledby="pillars-title" className={`${containerClass()} pt-14 md:pt-20`}>
-        <h2 id="pillars-title" className="heading-3 border-b-2 border-ink pb-3 md:text-[1.75rem] md:leading-tight">
+        <h2 id="pillars-title" className="heading-2">
           Everything you need to run your jobs
         </h2>
         <ul className="grid md:grid-cols-3 md:gap-8">
@@ -193,7 +193,7 @@ export default function ForProsPage() {
       </section>
 
       <section aria-labelledby="job-title" className={`${containerClass()} pt-14 md:pt-20`}>
-        <h2 id="job-title" className="heading-3 border-b-2 border-ink pb-3 md:text-[1.75rem] md:leading-tight">
+        <h2 id="job-title" className="heading-2">
           How a job goes
         </h2>
         <ol className="grid lg:grid-cols-4 lg:gap-8">
@@ -235,7 +235,7 @@ export default function ForProsPage() {
       </section>
 
       <section aria-labelledby="services-title" className={`${containerClass()} pt-14 md:pt-20`}>
-        <h2 id="services-title" className="heading-3 border-b-2 border-ink pb-3 md:text-[1.75rem] md:leading-tight">
+        <h2 id="services-title" className="heading-2">
           For every home service
         </h2>
         <ul>
@@ -256,13 +256,13 @@ export default function ForProsPage() {
       </section>
 
       <section id="how-joining-works" aria-labelledby="joining-title" className={`${containerClass()} scroll-mt-24 pt-14 md:pt-20`}>
-        <h2 id="joining-title" className="heading-3 border-b-2 border-ink pb-3 md:text-[1.75rem] md:leading-tight">
+        <h2 id="joining-title" className="heading-2">
           How joining works
         </h2>
         <ol className="grid sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-4">
           {joining.map((step, i) => (
             <li key={step.title} className="flex gap-4 border-b border-line py-5 sm:block sm:border-0 sm:pt-6">
-              <span className="grid size-10 shrink-0 place-items-center rounded-input bg-cocoa text-lg font-extrabold text-white" aria-hidden>
+              <span className="grid size-10 shrink-0 place-items-center rounded-input bg-navy text-lg font-extrabold text-sun" aria-hidden>
                 {i + 1}
               </span>
               <div>
@@ -275,10 +275,10 @@ export default function ForProsPage() {
       </section>
 
       <section aria-labelledby="questions-title" className={`${containerClass("text")} py-14 md:py-20`}>
-        <h2 id="questions-title" className="heading-3 border-b-2 border-ink pb-3 md:text-[1.75rem] md:leading-tight">
+        <h2 id="questions-title" className="heading-2">
           Questions businesses ask
         </h2>
-        <div>
+        <div className="mt-4 border-t border-line">
           {questions.map(({ q, a }) => (
             <details key={q} className="group border-b border-line">
               <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-bold focus-visible:outline-offset-0 [&::-webkit-details-marker]:hidden">
@@ -291,8 +291,8 @@ export default function ForProsPage() {
         </div>
       </section>
 
-      <section aria-labelledby="join-title" className="focus-on-dark bg-cocoa py-14 text-on-dark md:py-20">
-        <div className={`${containerClass()} grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_auto]`}>
+      <section aria-labelledby="join-title" className={`${containerClass()} pb-16 md:pb-24`}>
+        <div className="focus-on-dark grid items-center gap-8 rounded-panel bg-navy p-6 text-on-dark sm:p-10 lg:grid-cols-[minmax(0,1fr)_auto]">
           <div className="min-w-0">
             <h2 id="join-title" className="heading-2 text-on-dark">
               Start getting requests
@@ -302,7 +302,7 @@ export default function ForProsPage() {
             </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <ButtonLink href={signupPaths.business.href} size="lg" icon={<ArrowRight aria-hidden />}>
+            <ButtonLink href={signupPaths.business.href} variant="sun" size="lg" icon={<ArrowRight aria-hidden />}>
               {signupPaths.business.title}
             </ButtonLink>
             <ButtonLink href="/login" variant="on-dark-outline" size="lg">
