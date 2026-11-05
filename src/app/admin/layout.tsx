@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
-import { Building2, Flag, Inbox, LayoutDashboard, Shapes, Users } from "lucide-react";
+import { Building2, CreditCard, Flag, Inbox, LayoutDashboard, Shapes, Users } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard-shell";
 import type { NavItem } from "@/components/dashboard-nav";
 
@@ -16,6 +16,7 @@ const nav: NavItem[] = [
   { href: "/admin/complaints", label: "Complaints", icon: <Flag /> },
   { href: "/admin/services", label: "Services", icon: <Shapes /> },
   { href: "/admin/accounts", label: "Accounts", icon: <Users /> },
+  { href: "/admin/subscriptions", label: "Subscriptions", icon: <CreditCard /> },
 ];
 
 // Static frame: each page checks the session itself, inside loading.tsx's

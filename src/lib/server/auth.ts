@@ -6,6 +6,7 @@ import { isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supaba
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSecretClient, createTokenClient, createUserClient } from "@/lib/supabase/server";
 import type { Account, AccountKind, Role } from "@/lib/types";
+import { stopBillingForDeletion } from "./billing/store";
 import { OWN_BUSINESS_COLUMNS, toOwnBusiness, type OwnBusinessRow } from "./businesses";
 
 const PROFILE_COLUMNS = "email, full_name, role, account_type, kind_chosen, phone, address, location_label, lat, lng";
@@ -93,12 +94,18 @@ export async function getAccountFromToken(token: string) {
 export const ADMIN_NOT_DELETABLE = "Admin accounts can't be deleted here. Ask another admin to remove your admin role first.";
 
 // Deletes a person's own login, and with it their profile, business,
-// services and photos. A customer's requests stay, without an account; the
+// services and photos (a business's subscription is cancelled at PayFast
+// first). A customer's requests stay, without an account; the
 // database cancels the ones not booked yet (supabase/migrations, part 4).
 // Admins can't: another admin removes their role first. Returns false for an
 // admin.
 export async function deleteOwnAccount(account: Account) {
   if (account.role === "admin") return false;
+  // Stop a business's PayFast payments first, so a deleted business is
+  // never charged again. Its payment records stay, without the business.
+  if (account.business && !(await stopBillingForDeletion(account.business.id))) {
+    throw new Error(`Couldn't stop the subscription of business ${account.business.id} at PayFast`);
+  }
   const { error } = await createSecretClient().auth.admin.deleteUser(account.id);
   if (error) throw new Error(`Couldn't delete account ${account.id}: ${error.message}`);
   return true;

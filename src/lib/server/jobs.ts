@@ -1,6 +1,7 @@
 import "server-only";
 import { distanceKm } from "@/lib/places";
 import { createSecretClient } from "@/lib/supabase/server";
+import { canTakeNewWork } from "./billing/entitlements";
 import * as notify from "./notify";
 import { photoUrl } from "./photos";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -810,7 +811,8 @@ async function quietBusinessMessage(jobId: string, businessId: string, message: 
 // can do the work. That is not an appointment: starts_at stays empty until
 // the two agree a time and the business enters it (setAppointment). A
 // message to the customer can go with it. False when the request is no
-// longer waiting for them.
+// longer waiting for them, "subscription" when the business's plan isn't
+// paid up (once subscriptions are required).
 //
 // `startsAt` is for app builds from before estimates, which accept with an
 // exact time: the job is then accepted and the appointment set at once.
@@ -823,6 +825,9 @@ export async function acceptLead(
 ) {
   const found = await findLead(business, leadId);
   if (!found || found.lead.status !== "open") return false;
+  // New work needs a paid-up plan once subscriptions are required. Jobs
+  // already accepted carry on either way, so customers aren't let down.
+  if (!(await canTakeNewWork(business.id))) return "subscription" as const;
   const db = createSecretClient();
   const now = new Date().toISOString();
   const { data, error } = await db
