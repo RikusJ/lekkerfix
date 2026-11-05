@@ -247,7 +247,7 @@ export default function FindScreen() {
               ) : null}
 
               {rows.length > 0 ? (
-                <View style={{ borderTopWidth: 2, borderTopColor: colors.ink }}>
+                <View style={{ borderTopWidth: 1, borderTopColor: colors.line }}>
                   {rows.map((r) => (
                     <ProRow
                       key={r.business.slug}

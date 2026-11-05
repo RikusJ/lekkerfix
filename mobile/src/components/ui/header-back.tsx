@@ -7,7 +7,7 @@ import { Text } from "./text";
 const PRESSED = "rgba(255, 255, 255, 0.14)";
 
 // The header's back button, with the word: "← Back" (48dp), white on the
-// slate header. The stack in app/_layout.tsx shows it on every screen that
+// navy header. The stack in app/_layout.tsx shows it on every screen that
 // can go back.
 export function HeaderBack({ onPress, testID = "header-back" }: { onPress: () => void; testID?: string }) {
   const { focused, focusProps } = useFocusRing();

@@ -112,7 +112,7 @@ export function Screen({
             borderTopColor: colors.line,
             backgroundColor: colors.white,
             // A soft shadow upwards, so the footer floats over what scrolls.
-            shadowColor: "#4a2c14",
+            shadowColor: "#0b1f44",
             shadowOpacity: 0.06,
             shadowRadius: 16,
             shadowOffset: { width: 0, height: -4 },

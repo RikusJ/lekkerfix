@@ -106,8 +106,8 @@ iOS is a target but isn't set up yet. Before the first iOS build: add `ios.bundl
 - **Backup is off** (`android.allowBackup: false`), so the saved login, request links and contact details aren't copied to Google Drive and restored on another phone.
 - **Privacy policy:** the website's `/privacy` page, linked from For pros, sign-up, the request form's last step and Account. Give its full address (`https://your-site/privacy`) in the Play Console, for the store listing and the Data safety form.
 - **Keyboard:** Android apps now draw edge to edge, so Android no longer shrinks the screen for the keyboard. `<Screen>` adds space for it itself, on Android as on iOS. After changing it, check the request form, the accept form, messages and sign-up on a real phone.
-- **Icon and splash screen:** the Workbench mark, a brass wrench (`#d9b25a`) on slate (`#1f2a30`), the same as the website's logo and favicon. The sources are in `assets/source/*.svg`; the PNGs are drawn from them at the sizes `app.json` names (Android's monochrome icon is `monochrome-icon.png`).
-- **Fonts:** Archivo (regular, semibold, bold, extra bold, and semi-expanded bold and extra bold for titles) is bundled in `assets/fonts/` (SIL Open Font License, `OFL.txt`) and loaded with `expo-font` in `app/_layout.tsx`, which keeps the splash screen up until it's ready. This works in Expo Go. Pick a face through the `Text` component's `weight` (see `fontFor` in `src/lib/theme.ts`), not `fontWeight`.
+- **Icon and splash screen:** the Premium Marketplace mark, a yellow wrench (`#facc15`) on navy (`#0b1f44`), the same as the website's logo and favicon. The sources are in `assets/source/*.svg`; the PNGs are drawn from them at the sizes `app.json` names (Android's monochrome icon is `monochrome-icon.png`).
+- **Fonts:** Plus Jakarta Sans (regular, semibold, bold and extra bold; titles use extra bold) is bundled in `assets/fonts/` (SIL Open Font License, `OFL.txt`) and loaded with `expo-font` in `app/_layout.tsx`, which keeps the splash screen up until it's ready. This works in Expo Go. Pick a face through the `Text` component's `weight` (see `fontFor` in `src/lib/theme.ts`), not `fontWeight`.
 
 ## Code map
 
@@ -123,7 +123,7 @@ iOS is a target but isn't set up yet. Before the first iOS build: add `ios.bundl
   - `catalog.tsx`: services, businesses and listings (`useCatalog()`), kept on the phone so the app opens offline.
   - `my-requests.ts`: the requests made on this phone.
   - `routes.ts`: links between screens.
-  - `env.ts`: the `.env` settings. `theme.ts`: the design tokens (colours, spacing, type), the same values as the website's `src/app/globals.css`. Change both together. The current look isn't final: see the root `CLAUDE.md` before restyling.
+  - `env.ts`: the `.env` settings. `theme.ts`: the design tokens (colours, spacing, type), the same values as the website's `src/app/globals.css`. Change both together. The approved look is Premium Marketplace: see the root `CLAUDE.md` ("Design") before restyling.
 - `src/components/ui/`: the UI kit (buttons, fields, cards, notices, the "What do you need?" and "Where?" boxes...), all exported from `@/components/ui`.
 - `src/components/customer/`, `src/components/business/`: parts used by the customer and business screens.
 

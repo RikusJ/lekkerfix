@@ -44,10 +44,13 @@ const waiting: Look = { bg: colors.waitTint, text: colors.wait, icon: Clock };
 const peach: Look = { bg: colors.brand100, text: colors.brand700 };
 const success: Look = { bg: colors.successTint, text: colors.successInk, icon: CircleCheck, iconColor: colors.success };
 const info: Look = { bg: colors.infoTint, text: colors.info, icon: Info };
-// A check the LekkerFix team made (Licence checked, Insured): the brass seal
-// and ink words, so a check never looks like a request's status.
-const check: Look = { bg: colors.sand, text: colors.ink, icon: BadgeCheck, iconColor: colors.brass, border: colors.line };
-const done: Look = { bg: colors.white, text: colors.ink, icon: CircleCheck, border: colors.lineStrong };
+// A check the LekkerFix team made (Licence checked, Insured): the blue seal
+// on pale blue, like the website, so a check never looks like a request's
+// status.
+const check: Look = { bg: colors.sealTint, text: colors.sealInk, icon: BadgeCheck, iconColor: colors.seal };
+// A confirmed appointment is navy with a yellow icon; a completed job green.
+const booked: Look = { bg: colors.navy, text: colors.onDark, icon: CalendarCheck, iconColor: colors.sun };
+const done: Look = success;
 const alarm: Look = { bg: colors.dangerTint, text: colors.dangerInk, iconColor: colors.danger };
 
 const tones: Record<BadgeTone, Look> = {
@@ -57,11 +60,11 @@ const tones: Record<BadgeTone, Look> = {
   warning: waiting,
   danger: { ...alarm, icon: CircleAlert },
   info,
-  dark: { bg: colors.cocoa, text: colors.onDark },
+  dark: { bg: colors.navy, text: colors.onDark },
   waiting,
   choose: peach,
   accepted: { ...info, icon: Handshake },
-  booked: { ...success, icon: CalendarCheck },
+  booked,
   done,
   cancelled: { bg: colors.stone, text: colors.inkSoft, icon: CircleX },
   emergency: { ...alarm, icon: Siren },

@@ -134,7 +134,7 @@ function AccountHub({ flash }: { flash: Flash | null }) {
             importantForAccessibility="no-hide-descendants"
             style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: colors.cocoa, alignItems: "center", justifyContent: "center" }}
           >
-            <BriefcaseBusiness size={26} color={colors.apricot} />
+            <BriefcaseBusiness size={26} color={colors.sun} />
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text size="lg" weight="bold">

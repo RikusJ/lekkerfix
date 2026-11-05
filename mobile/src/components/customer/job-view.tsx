@@ -559,7 +559,7 @@ export function ReviewBox({ job, business, onJob }: { job: CustomerJob; business
               style={({ pressed }) => ({ width: 52, height: 52, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}
               testID={`review-star-${n}`}
             >
-              <Star size={38} strokeWidth={1.75} color={n <= rating ? colors.brass : colors.lineStrong} fill={n <= rating ? colors.brass : "none"} />
+              <Star size={38} strokeWidth={1.75} color={n <= rating ? colors.starEdge : colors.lineStrong} fill={n <= rating ? colors.star : "none"} />
             </Pressable>
           ))}
           {rating > 0 ? (

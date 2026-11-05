@@ -63,10 +63,10 @@ Keep these four ideas separate in code, copy and docs: the customer's **preferre
 |---|---|---|
 | Tokens | `src/app/globals.css` (`@theme`, heading utilities) | `mobile/src/lib/theme.ts` |
 | UI kit | `src/components/ui/` | `mobile/src/components/ui/` |
-| Font | Plus Jakarta Sans (`next/font`, `src/app/layout.tsx`) | Archivo until the app's rollout stage (`assets/fonts`, loaded in `app/_layout.tsx`) |
+| Font | Plus Jakarta Sans (`next/font`, `src/app/layout.tsx`) | Plus Jakarta Sans (`assets/fonts`, loaded in `app/_layout.tsx`) |
 | Icons | `lucide-react` | `lucide-react-native` |
 
-**Approved identity: "Premium Marketplace"** (Concept A, approved by the owner on 2026-11-05; it replaces "Workbench" from 2026-11-03). The concepts, previews and comparison are in the "LekkerFix marketplace concepts" canvas (https://claude.ai/artifact/HcUMLTGikKrCcFqEAuAPqg). It is being rolled out in stages, one pull request each: foundations (tokens, font, mark, UI kit, header, footer), home page, search results and business page, customer area, business area, then the app. Until the app's stage lands, the app still shows Workbench; after it, the two token files hold the same values again: change both together.
+**Approved identity: "Premium Marketplace"** (Concept A, approved by the owner on 2026-11-05; it replaces "Workbench" from 2026-11-03). The concepts, previews and comparison are in the "LekkerFix marketplace concepts" canvas (https://claude.ai/artifact/HcUMLTGikKrCcFqEAuAPqg). It was rolled out to the website and the app in six stages (PR #28). The two token files hold the same values: change both together. The app keeps its own names for a few things (`cocoa`, `apricot` and `brass` point at navy, yellow and the seal blue, as on the website).
 
 - **Colours** (tokens in `globals.css`; the old names such as `cocoa`, `brass`, `peach` still work and point at the new values):
   - Navy `#0B1F44` (`navy`): the hero, dark bands, the footer, the mark's square, the dashboard header.

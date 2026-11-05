@@ -261,7 +261,7 @@ export function ReviewCard({ review, customer }: { review: NonNullable<Lead["rev
   return (
     <Card style={{ gap: 8 }} testID="lead-review">
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Star size={22} color={colors.brass} />
+        <Star size={22} color={colors.starEdge} fill={colors.star} />
         <Heading size="lg">{`${capitalise(customer)}'s review`}</Heading>
       </View>
       <Stars value={review.rating} size={24} />

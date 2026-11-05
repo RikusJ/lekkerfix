@@ -100,7 +100,7 @@ export function ProCard({
           </Text>
           {business.rating ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <Star size={18} color={colors.brass} fill={colors.brass} />
+              <Star size={18} color={colors.starEdge} fill={colors.star} />
               <Text weight="bold" tabular>
                 {business.rating.average.toFixed(1)}
               </Text>
@@ -114,7 +114,7 @@ export function ProCard({
   );
 }
 
-// A business in the results, as a row of the comparison list (Workbench,
+// A business in the results, as a row of the comparison list (Premium Marketplace,
 // like the website's <ProRow> on a phone): a square photo, the name and
 // where they are, the lowest price on the right, then the rating, the
 // distance and how many checks we confirmed. Rows are divided by hairlines.
@@ -204,7 +204,7 @@ export function ProRow({
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 14, rowGap: 4 }}>
           {business.rating ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <Star size={18} color={colors.brass} fill={colors.brass} />
+              <Star size={18} color={colors.starEdge} fill={colors.star} />
               <Text weight="bold" tabular>
                 {business.rating.average.toFixed(1)}
               </Text>
@@ -216,7 +216,7 @@ export function ProRow({
           {km !== undefined ? <Text color="inkSoft">{formatKm(km)}</Text> : null}
           {checks ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <BadgeCheck size={18} color={colors.brass} strokeWidth={2.25} />
+              <BadgeCheck size={18} color={colors.seal} strokeWidth={2.25} />
               <Text color="inkSoft">{`${checks} ${checks === 1 ? "check" : "checks"}`}</Text>
             </View>
           ) : null}
