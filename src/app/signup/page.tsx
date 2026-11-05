@@ -22,7 +22,7 @@ const cards = [
     needs: "your name, mobile number and email.",
     fine: "Your number and address only go to the business you choose.",
     FineIcon: LockKeyhole,
-    band: "bg-brand-100",
+    band: "bg-brand-50",
   },
   {
     kind: "business",
@@ -93,7 +93,7 @@ function ChoiceCard({ kind, who, title, gives, needs, fine, FineIcon, band }: (t
       data-testid={`choose-${kind}`}
       aria-labelledby={`${id}-cue`}
       aria-describedby={`${id}-gives ${id}-needs`}
-      className="group flex h-full flex-col overflow-hidden rounded-panel border-2 border-control bg-white text-ink shadow-card transition hover:border-ink hover:shadow-panel"
+      className="group flex h-full flex-col overflow-hidden rounded-panel border border-line bg-white text-ink shadow-card transition hover:border-brand-600 hover:shadow-panel"
     >
       {/* Side by side, both bands are as tall as a two-line title. */}
       <span className={`flex items-center gap-4 px-5 py-5 sm:gap-5 sm:px-7 sm:py-6 md:min-h-[9.375rem] ${band}`}>
