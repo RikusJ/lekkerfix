@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { PublicChrome } from "@/components/public-chrome";
@@ -8,13 +8,12 @@ import { getCatalog } from "@/lib/server/catalog";
 import { site } from "@/lib/config";
 import "./globals.css";
 
-// One family for everything (variable weight). The width axis is loaded too:
-// headings use Archivo's semi-expanded width (see the heading utilities in
-// globals.css).
-const archivo = Archivo({
-  variable: "--font-archivo",
+// One family for everything (variable weight 200 to 800): Plus Jakarta Sans,
+// sturdy at large sizes and easy to read at 18px. See the heading utilities
+// in globals.css.
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
-  axes: ["wdth"],
   display: "swap",
 });
 
@@ -27,13 +26,13 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1f2a30",
+  themeColor: "#0b1f44",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const catalog = await getCatalog();
   return (
-    <html lang="en-ZA" className={`${archivo.variable} h-full`}>
+    <html lang="en-ZA" className={`${jakarta.variable} h-full`}>
       <body className="flex min-h-full flex-col font-sans">
         <CatalogProvider catalog={catalog}>
           {/* The business and admin areas swap these for their own slim header. */}

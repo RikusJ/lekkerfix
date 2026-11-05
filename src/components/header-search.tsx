@@ -66,7 +66,7 @@ function ForPath() {
             setOpenFor(pathname);
             setOpen((o) => !o);
           }}
-          className="flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-input bg-white px-4 text-left text-ink"
+          className="flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-input border-[1.5px] border-control bg-white px-4 text-left text-ink hover:border-heading"
           data-testid="header-search-open"
         >
           {open ? <X className="size-[1.375rem] shrink-0" aria-hidden /> : <Search className="size-[1.375rem] shrink-0" aria-hidden />}

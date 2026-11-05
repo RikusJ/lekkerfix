@@ -9,7 +9,7 @@ import { requestHref } from "@/lib/urls";
 type Width = "wide" | "text" | "form";
 
 const widths: Record<Width, string> = {
-  wide: "max-w-[1200px]", // every page and the header
+  wide: "max-w-[1312px]", // every page and the header
   text: "max-w-[44rem]", // reading pages, about 68 characters a line
   form: "max-w-xl", // one-column forms
 };
@@ -37,8 +37,8 @@ const sectionTones: Record<SectionTone, string> = {
   canvas: "",
   white: "bg-white",
   sand: "bg-sand",
-  ember: "bg-brand-700 text-on-dark focus-on-dark", // the business band
-  cocoa: "bg-cocoa text-on-dark focus-on-dark",
+  ember: "bg-brand-700 text-on-dark focus-on-dark", // the blue band
+  cocoa: "bg-navy text-on-dark focus-on-dark", // navy
 };
 
 // A full-width band with the page container inside: 64px top and bottom on

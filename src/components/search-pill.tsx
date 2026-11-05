@@ -19,10 +19,10 @@ export const emptySearch: SearchValues = { what: { q: "" }, where: { label: "" }
 // the box.
 const bare = "border-0! bg-transparent! rounded-input! shadow-none! min-h-13!";
 
-// The search bar: what, where and when in one white box with the green
-// Search button at its end (Workbench: small corners, hairlines between the
-// parts). On phones the three stack with the button under them. It sets
-// ink text and an ink focus ring, so it also works on the slate header. "lg" is the home page's big one, "sm" the
+// The search bar: what, where and when in one white box with the blue
+// Search button at its end, hairlines between the parts. On phones the
+// three stack with the button under them. It sets ink text and an ink focus
+// ring, so it also works on the navy hero. "lg" is the home page's big one, "sm" the
 // header's. Searching opens the results (/pros); a business picked from the
 // suggestions opens its page, and one of its services goes straight to
 // booking it.
@@ -81,7 +81,7 @@ export function SearchPill({
     <div
       role="search"
       aria-label="Find a business"
-      className={`focus-on-light flex flex-col rounded-card border border-line bg-white text-ink ${large ? "" : "[&_button[aria-label=Clear]]:hidden"} shadow-card max-md:p-2 md:flex-row md:items-center md:p-1.5 ${className}`}
+      className={`focus-on-light flex flex-col rounded-card border bg-white text-ink ${large ? "border-line" : "border-control [&_button[aria-label=Clear]]:hidden"} shadow-card max-md:p-2 md:flex-row md:items-center md:p-1.5 ${className}`}
     >
       <ServiceSearch
         id={`${idPrefix}-what`}

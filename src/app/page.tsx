@@ -137,7 +137,7 @@ export default async function Home() {
             <dl className="mt-8 grid gap-5">
               {promises.map((p) => (
                 <div key={p.big} className="border-l-4 border-brand-600 pl-4">
-                  <dt className="text-xl font-bold [font-stretch:112.5%]">{p.big}</dt>
+                  <dt className="text-xl font-bold">{p.big}</dt>
                   <dd className="mt-0.5 text-ink-soft">{p.small}</dd>
                 </div>
               ))}
@@ -146,7 +146,7 @@ export default async function Home() {
           <ul className="self-start divide-y divide-line rounded-card border border-line bg-white">
             {checks.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex gap-4 p-5">
-                <Icon className="mt-0.5 size-7 shrink-0 text-brass" strokeWidth={2.25} aria-hidden />
+                <Icon className="mt-0.5 size-7 shrink-0 text-seal" strokeWidth={2.25} aria-hidden />
                 <div>
                   <h3 className="text-lg font-bold">{title}</h3>
                   <p className="mt-1 text-body-sm text-ink-soft">{text}</p>

@@ -71,7 +71,7 @@ export function ProRow({
       </span>
 
       <span className="col-start-2 row-start-1 min-w-0 lg:col-auto lg:row-auto">
-        <span className="block text-lg leading-snug font-bold [font-stretch:108%] group-hover:underline lg:text-xl">{business.name}</span>
+        <span className="block text-lg leading-snug font-bold group-hover:underline lg:text-xl">{business.name}</span>
         <span className="block text-body-sm text-ink-soft">
           {service?.pro ?? "Home services"} in {business.base}
         </span>
@@ -90,7 +90,7 @@ export function ProRow({
           {checks.length ? (
             checks.slice(0, 3).map(({ icon: Icon, label }) => (
               <span key={label} className="inline-flex items-center gap-1.5 text-base font-semibold text-ink">
-                <Icon className="size-5 shrink-0 text-brass" strokeWidth={2.25} aria-hidden />
+                <Icon className="size-5 shrink-0 text-seal" strokeWidth={2.25} aria-hidden />
                 {label}
               </span>
             ))
@@ -101,7 +101,7 @@ export function ProRow({
         <span className="lg:text-right">
           {business.rating ? (
             <span className="inline-flex flex-wrap items-center gap-x-1 lg:justify-end">
-              <Star className="size-[1.125rem] shrink-0 fill-brass text-brass" aria-hidden />
+              <Star className="size-[1.125rem] shrink-0 fill-star text-star-edge" aria-hidden />
               <span className="font-bold text-ink tabular-nums">{business.rating.average.toFixed(1)}</span>
               <span className="whitespace-nowrap lg:w-full lg:text-base">
                 <span className="lg:hidden">(</span>
@@ -117,7 +117,7 @@ export function ProRow({
         {km !== undefined && <span className="price lg:text-right lg:text-ink">{formatKm(km)}</span>}
         {checks.length > 0 && (
           <span className="inline-flex items-center gap-1 lg:hidden">
-            <BadgeCheck className="size-[1.125rem] shrink-0 text-brass" strokeWidth={2.25} aria-hidden />
+            <BadgeCheck className="size-[1.125rem] shrink-0 text-seal" strokeWidth={2.25} aria-hidden />
             {checks.length} {checks.length === 1 ? "check" : "checks"}
           </span>
         )}

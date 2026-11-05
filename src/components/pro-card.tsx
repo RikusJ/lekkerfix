@@ -61,7 +61,7 @@ export function ProCard({
         <h3 className="min-w-0 text-lg font-bold leading-snug group-hover:underline">{business.name}</h3>
         {business.rating && (
           <span className="flex shrink-0 items-center gap-1 font-bold">
-            <Star className="size-[1.125rem] fill-brass text-brass" aria-hidden />
+            <Star className="size-[1.125rem] fill-star text-star-edge" aria-hidden />
             {business.rating.average.toFixed(1)}
           </span>
         )}

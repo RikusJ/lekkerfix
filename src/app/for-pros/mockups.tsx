@@ -86,7 +86,7 @@ export function ProfileExample() {
           { icon: ShieldCheck, label: "Insured" },
         ].map(({ icon: Icon, label }) => (
           <li key={label} className="flex items-center gap-3 py-2">
-            <Icon className="size-5 shrink-0 text-brass" strokeWidth={2.25} />
+            <Icon className="size-5 shrink-0 text-seal" strokeWidth={2.25} />
             {label}
           </li>
         ))}
