@@ -1,12 +1,32 @@
 # LekkerFix
 
-LekkerFix connects people with checked local businesses for everything a home needs, from plumbers and electricians to domestic workers, nannies, cleaners, builders, gardeners, pool technicians, security installers and movers.
+**A home-services booking platform connecting customers with trusted local service providers.**
 
-Real businesses sign up, are approved by the LekkerFix team, and list their own services and prices. Customers search for what they need, where and when, compare businesses by price, photos and reviews, request a job from the business they choose (one of its listed services, or "Something else" they describe), and talk to it directly. The business accepts or turns the request down. There are no quotes: for anything without a set price, the two agree the price directly. Customers pay the business directly; LekkerFix doesn't take payments (yet).
+LekkerFix is an independent SaaS project focused on simplifying how people find, compare and book local home services. It brings customers and service businesses together through a platform where businesses manage their profiles, services, pricing and bookings, while customers can discover providers and request services directly.
 
-Planned launch areas are **Windhoek (Namibia)** and **the Western Cape (South Africa)**. The code is currently set up for Cape Town only: see [Markets](#markets).
+The platform is being developed for the South African and Namibian markets, with planned launch areas in the Western Cape and Windhoek.
 
-This repository holds the website (Next.js, at the root) and the Android and iOS app (Expo, in [`mobile/`](mobile/README.md)), which share the website's logic. Everything is stored in [Supabase](https://supabase.com) (Postgres and Supabase Auth). Instructions for Claude Code are in [`CLAUDE.md`](CLAUDE.md); [`AGENTS.md`](AGENTS.md) and [`mobile/AGENTS.md`](mobile/AGENTS.md) hold the framework rules for coding agents.
+## Project Overview
+
+LekkerFix includes:
+- **Customer experience:** Search for services, compare providers, view pricing and photos, and book jobs.
+- **Business dashboard:** Manage business profiles, services, prices, photos, bookings and subscriptions.
+- **Admin dashboard:** Review businesses, manage service categories and handle customer complaints.
+- **Booking management:** Track requests, accept jobs, arrange appointments, communicate and manage completion.
+- **Mobile application:** Android and iOS apps built with Expo, sharing core logic with the website.
+
+## Technology Stack
+
+- Next.js, React and TypeScript
+- Tailwind CSS
+- Supabase (PostgreSQL and Authentication)
+- Expo and React Native
+- PayFast
+- Vercel
+
+This repository contains the website and mobile application, along with database migrations, API functionality and project documentation.
+
+[Continue with your existing detailed README below this point.]
 
 ## How it works
 
